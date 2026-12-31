@@ -20,6 +20,9 @@ struct VideoDetailScreen: View {
     @State private var isPlayerFullscreenPresented = false
     @State private var addedDownloadLinkID: String?
     @State private var pendingAutomaticDownload: DownloadQueueRecord?
+    /// Owned here so a layout change, which moves the comments to the other
+    /// column, keeps the loaded comments and sort instead of fetching again.
+    @State private var commentsModel = HanimeCommentsModel()
 
     private var displayVideo: HanimeVideo? {
         switch state {
@@ -59,6 +62,7 @@ struct VideoDetailScreen: View {
             isPlayerFullscreenPresented = false
             addedDownloadLinkID = nil
             pendingAutomaticDownload = nil
+            commentsModel = HanimeCommentsModel()
             Task { await loadVideoIfNeeded() }
         }
         .onChange(of: services.siteSession.lastCookieSyncAt) {
@@ -98,50 +102,44 @@ struct VideoDetailScreen: View {
     }
 
     private func loadedView(_ video: HanimeVideo, layout: HanaVideoDetailAdaptiveLayout) -> some View {
-        Group {
-            if layout.usesSideBySideLayout {
-                // Each column scrolls edge to edge so its indicator sits on the column edge;
-                // the page padding lives in the scroll content margins instead.
-                HStack(spacing: 0) {
-                    ScrollView {
-                        primaryColumn(video)
-                    }
-                    .contentMargins(.leading, layout.horizontalPadding, for: .scrollContent)
-                    .contentMargins(.trailing, layout.columnSpacing / 2, for: .scrollContent)
-                    .contentMargins(.bottom, layout.bottomContentPadding, for: .scrollContent)
-                    .refreshable {
-                        await loadVideo(forceRefresh: true)
-                    }
-                    .frame(width: layout.horizontalPadding + layout.playerColumnWidth + layout.columnSpacing / 2)
-
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 20) {
-                            topSwitchBar
-                            secondaryColumn(video)
-                        }
-                    }
-                    .contentMargins(.leading, layout.columnSpacing / 2, for: .scrollContent)
-                    .contentMargins(.trailing, layout.horizontalPadding, for: .scrollContent)
-                    .contentMargins(.bottom, layout.bottomContentPadding, for: .scrollContent)
-                    .refreshable {
-                        await loadVideo(forceRefresh: true)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        primaryColumn(video)
+        let isSideBySide = layout.usesSideBySideLayout
+        // One tree for both layouts: the first scroll view and the player in it keep
+        // their place when the screen rotates or unfolds, so playback and expanded
+        // text survive. Each column scrolls edge to edge so its indicator sits on the
+        // column edge; the page padding lives in the scroll content margins instead.
+        return HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    primaryColumn(video)
+                    if !isSideBySide {
                         topSwitchBar
                         secondaryColumn(video)
                     }
-                    .frame(width: layout.contentWidth, alignment: .topLeading)
-                    .padding(.horizontal, layout.horizontalPadding)
-                    .padding(.vertical, layout.verticalPadding)
                 }
+            }
+            .contentMargins(.leading, layout.horizontalPadding, for: .scrollContent)
+            .contentMargins(.trailing, isSideBySide ? layout.columnSpacing / 2 : layout.horizontalPadding, for: .scrollContent)
+            .contentMargins(.top, layout.verticalPadding, for: .scrollContent)
+            .contentMargins(.bottom, isSideBySide ? layout.bottomContentPadding : layout.verticalPadding, for: .scrollContent)
+            .refreshable {
+                await loadVideo(forceRefresh: true)
+            }
+            .frame(width: isSideBySide ? layout.horizontalPadding + layout.playerColumnWidth + layout.columnSpacing / 2 : nil)
+
+            if isSideBySide {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        topSwitchBar
+                        secondaryColumn(video)
+                    }
+                }
+                .contentMargins(.leading, layout.columnSpacing / 2, for: .scrollContent)
+                .contentMargins(.trailing, layout.horizontalPadding, for: .scrollContent)
+                .contentMargins(.bottom, layout.bottomContentPadding, for: .scrollContent)
                 .refreshable {
                     await loadVideo(forceRefresh: true)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
         .overlay(alignment: .bottom) {
@@ -261,7 +259,7 @@ struct VideoDetailScreen: View {
         case .details:
             RelatedVideosSection(videos: video.relatedVideos, showsTitle: false)
         case .comments:
-            HanimeCommentsSection(videoCode: video.videoCode, title: video.title, showsTitle: false)
+            HanimeCommentsSection(model: commentsModel, videoCode: video.videoCode, title: video.title, showsTitle: false)
         }
     }
 
@@ -479,21 +477,30 @@ private extension View {
     /// With two columns side by side the player already says what the page is,
     /// so the title goes. The bar spans both columns but would only follow
     /// whichever scroll view the system picked (the right one), so neither moves it.
-    @ViewBuilder
+    /// Neither modifier branches around the page, so switching layouts keeps its state.
     func sideBySideNavigationBar(_ isSideBySide: Bool) -> some View {
 #if os(iOS)
-        if !isSideBySide {
-            self
-        } else if #available(iOS 27.0, *) {
-            toolbar(removing: .title)
-                .toolbarMinimizationBehavior(.never, for: .navigationBar)
-        } else {
-            toolbar(removing: .title)
+        background {
+            if isSideBySide {
+                Color.clear.toolbar(removing: .title)
+            }
         }
+        .navigationBarMinimizationDisabled(isSideBySide)
 #else
         self
 #endif
     }
+
+#if os(iOS)
+    @ViewBuilder
+    func navigationBarMinimizationDisabled(_ isDisabled: Bool) -> some View {
+        if #available(iOS 27.0, *) {
+            toolbarMinimizationBehavior(isDisabled ? .never : .automatic, for: .navigationBar)
+        } else {
+            self
+        }
+    }
+#endif
 }
 
 private struct HanaVideoDetailAdaptiveLayout {
