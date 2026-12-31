@@ -41,33 +41,6 @@ final class HanimeRepository {
         return try parser.parseCurrentUser(html)
     }
 
-    func login(email: String, password: String) async throws -> HanimeUserProfile {
-        let loginHTML = try await httpClient.html(
-            for: .login(),
-            cachePolicy: .reloadIgnoringLocalCacheData,
-            automaticallyResolvesCloudflareChallenges: false
-        )
-        let csrfToken = try parser.parseCSRFToken(loginHTML)
-        _ = try await httpClient.postForm(
-            to: .login(),
-            fields: [
-                "_token": csrfToken,
-                "email": email,
-                "password": password
-            ],
-            csrfToken: csrfToken,
-            additionalSuccessStatusCodes: [302],
-            automaticallyResolvesCloudflareChallenges: false
-        )
-
-        guard let user = try await currentUser(
-            automaticallyResolvesCloudflareChallenges: false
-        ) else {
-            throw HanaNetworkError.authenticationFailed
-        }
-        return user
-    }
-
     func search(query: String, page: Int = 1) async throws -> [HanimeInfo] {
         try await search(criteria: HanimeSearchCriteria(query: query), page: page)
     }

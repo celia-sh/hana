@@ -87,11 +87,6 @@ struct HanimeHTMLParser {
         )
     }
 
-    func parseCSRFToken(_ html: String) throws -> String? {
-        let body = try documentBody(from: html)
-        return try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
-    }
-
     func parseAccountVideoList(_ html: String) throws -> HanimeAccountVideoList {
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
