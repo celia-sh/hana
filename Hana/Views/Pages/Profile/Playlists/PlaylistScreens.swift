@@ -98,17 +98,12 @@ struct PlaylistsScreen: View {
                         .disabled(selectedListCodes.isEmpty || isMutating)
                     } else {
                         Menu {
-                            ForEach(PlaylistListSort.allCases) { value in
-                                Button {
-                                    sort = value
-                                } label: {
-                                    if sort == value {
-                                        Label(value.title, systemImage: "checkmark")
-                                    } else {
-                                        Text(value.title)
-                                    }
+                            Picker("排序", selection: $sort) {
+                                ForEach(PlaylistListSort.allCases) { value in
+                                    Text(value.title).tag(value)
                                 }
                             }
+                            .pickerStyle(.inline)
                         } label: {
                             Label("排序", systemImage: "arrow.up.arrow.down")
                         }
@@ -628,17 +623,12 @@ struct RemotePlaylistDetailScreen: View {
                         .disabled(selectedVideoCodes.isEmpty || isDeleting)
                     } else {
                         Menu {
-                            ForEach(AccountVideoListSort.allCases) { value in
-                                Button {
-                                    sort = value
-                                } label: {
-                                    if sort == value {
-                                        Label(value.title, systemImage: "checkmark")
-                                    } else {
-                                        Text(value.title)
-                                    }
+                            Picker("排序", selection: $sort) {
+                                ForEach(AccountVideoListSort.allCases) { value in
+                                    Text(value.title).tag(value)
                                 }
                             }
+                            .pickerStyle(.inline)
                         } label: {
                             Label("排序", systemImage: "arrow.up.arrow.down")
                         }
