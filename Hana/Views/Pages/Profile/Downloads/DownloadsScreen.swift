@@ -891,13 +891,13 @@ private struct DownloadMoveGroupSheet: View {
                     }
                 }
             }
-            .navigationTitle("移动分组")
+            .hanaSheetChrome(title: "移动分组")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") { dismiss() }
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: "保存", systemImage: "checkmark") {
+                    HanaSheetActionButton(title: "保存", systemImage: "checkmark") {
                         onMove(item, selectedGroupName)
                         dismiss()
                     }
@@ -945,10 +945,10 @@ private struct DownloadGroupManagementSheet: View {
                     }
                 }
             }
-            .navigationTitle("分组管理")
+            .hanaSheetChrome(title: "分组管理")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: "完成", systemImage: "checkmark") { dismiss() }
+                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") { dismiss() }
                 }
             }
             .alert("重命名分组", isPresented: renameAlertBinding) {
@@ -1024,7 +1024,7 @@ private struct LocalVideoPlayerSheet: View {
 #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: "完成", systemImage: "checkmark") {
+                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
                         dismiss()
                     }
                 }

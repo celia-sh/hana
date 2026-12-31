@@ -53,25 +53,18 @@ struct SiteCredentialLoginSheet: View {
                         .textContentType(.password)
                 }
             }
-            .navigationTitle("账号密码登录")
+            .hanaSheetChrome(title: "账号密码登录")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isSubmitting)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    HanaSheetActionButton(title: "登录", systemImage: "key", isWorking: isSubmitting) {
                         Task { await submit() }
-                    } label: {
-                        if isSubmitting {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "key")
-                        }
                     }
-                    .accessibilityLabel("登录")
                     .disabled(isSubmitting || !canSubmit)
                 }
             }

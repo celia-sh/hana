@@ -25,9 +25,9 @@ struct DisciplineModeAllowedDaysGrid: View {
     let accessibilityLabels: [Int: String]
     @Binding var allowedDayNumbers: Set<Int>
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 72), spacing: 10)
-    ]
+    // Seven columns, like a calendar week: a weekly cycle fits on one row and longer
+    // cycles wrap into whole weeks.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
     init(
         cycleLengthDays: Int,
@@ -42,19 +42,26 @@ struct DisciplineModeAllowedDaysGrid: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 10) {
+        LazyVGrid(columns: columns, spacing: 6) {
             ForEach(1...cycleLengthDays, id: \.self) { day in
+                let isAllowed = allowedDayNumbers.contains(day)
                 Button {
                     toggle(day)
                 } label: {
                     Text(dayLabels[day] ?? "\(day)")
                         .font(.callout.weight(.semibold))
+                        .foregroundStyle(isAllowed ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 38)
+                        .frame(height: 34)
+                        .background(
+                            isAllowed ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.bordered)
-                .tint(allowedDayNumbers.contains(day) ? Color.pink : Color.gray)
+                .buttonStyle(.plain)
                 .accessibilityLabel(accessibilityLabels[day] ?? "第 \(day) 天")
+                .accessibilityAddTraits(isAllowed ? .isSelected : [])
             }
         }
         .onChange(of: cycleLengthDays) { _, newValue in

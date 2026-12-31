@@ -537,7 +537,7 @@ struct VideoPlaylistPickerSheet: View {
                     }
                 }
             }
-            .navigationTitle("播放清单")
+            .hanaSheetChrome(title: "播放清单")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {
@@ -553,7 +553,7 @@ struct VideoPlaylistPickerSheet: View {
                 }
 
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "完成", systemImage: "checkmark") {
+                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
                         onApply(draftPlaylists)
                     }
                     .disabled(isWorking)
@@ -695,10 +695,10 @@ private struct VideoPlaylistCreationPage: View {
                     .lineLimit(3...6)
             }
         }
-        .navigationTitle("新建播放清单")
+        .hanaSheetChrome(title: "新建播放清单")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                HanaToolbarIconButton(
+                HanaSheetActionButton(
                     title: "创建并加入当前视频",
                     systemImage: "checkmark"
                 ) {

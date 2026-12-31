@@ -851,22 +851,22 @@ private struct HanimeSearchFilterSheet: View {
                     }
                 }
             }
-            .navigationTitle("筛选")
+            .hanaSheetChrome(title: "筛选")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
 
                 ToolbarItem(placement: .destructiveAction) {
-                    HanaToolbarIconButton(title: "重置", systemImage: "eraser", role: .destructive) {
+                    HanaSheetActionButton(title: "重置", systemImage: "eraser", role: .destructive) {
                         draft = HanimeSearchCriteria.empty.applyingLockedQuery(lockedQuery)
                     }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: "完成", systemImage: "checkmark") {
+                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
                         criteria = draft.applyingLockedQuery(lockedQuery)
                         dismiss()
                         onSearch()

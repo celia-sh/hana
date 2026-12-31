@@ -39,14 +39,14 @@ struct SiteWebSessionSheet: View {
                     }
                 )
             }
-            .navigationTitle(flow.title)
+            .hanaSheetChrome(title: flow.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark", action: onCancel)
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel, action: onCancel)
                 }
                 if flow.kind == .login {
                     ToolbarItem(placement: .confirmationAction) {
-                        HanaToolbarIconButton(title: "完成", systemImage: "checkmark") {
+                        HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
                             onComplete(cookies)
                         }
                     }

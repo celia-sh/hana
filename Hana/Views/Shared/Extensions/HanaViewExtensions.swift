@@ -64,6 +64,40 @@ extension View {
 #endif
     }
 
+    /// Titles a sheet and gives it the platform's sheet layout. iOS uses the inline
+    /// navigation bar title. macOS sheets have no title bar, so the title sits at the
+    /// top of the content, and forms use the grouped style (as in System Settings)
+    /// instead of the default right-aligned label column.
+    @ViewBuilder
+    func hanaSheetChrome(title: String) -> some View {
+#if os(macOS)
+        formStyle(.grouped)
+            .navigationTitle(title)
+            .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
+            }
+#else
+        navigationTitle(title)
+            .hanaInlineNavigationTitleDisplayMode()
+#endif
+    }
+
+    /// macOS sheets size to their content; give text-entry sheets a comfortable width.
+    @ViewBuilder
+    func hanaMacOSSheetFrame(width: CGFloat) -> some View {
+#if os(macOS)
+        frame(width: width)
+#else
+        self
+#endif
+    }
+
     @ViewBuilder
     func hanaInlineNavigationTitleDisplayMode() -> some View {
 #if os(iOS)
