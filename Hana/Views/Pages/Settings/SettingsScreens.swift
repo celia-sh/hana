@@ -1125,17 +1125,16 @@ private struct NetworkSettingsScreen: View {
                 }
             }
 
-            Section("验证") {
-                Button {
-                    services.siteSession.requestLogin()
-                } label: {
-                    Label("登录站点", systemImage: "person.crop.circle")
-                }
+            // Signing in and out live on 我的; this stays as the reset for a broken
+            // Cloudflare or cookie state, which also signs out.
+            Section {
                 Button(role: .destructive) {
                     Task { await services.logout() }
                 } label: {
-                    Label("清除站点登录状态", systemImage: "trash")
+                    Label("清除站点 Cookie", systemImage: "trash")
                 }
+            } footer: {
+                Text("Cloudflare 验证反复失败时使用。会同时退出登录。")
             }
         }
         .navigationTitle("网络与站点")
@@ -1318,34 +1317,6 @@ private struct LocalDataSettingsScreen: View {
                 }
             }
 
-            Section("记录数量") {
-                LabeledContent {
-                    Text("\(watchHistory.count)")
-                } label: {
-                    Label("观看历史", systemImage: "clock.arrow.circlepath")
-                }
-                LabeledContent {
-                    Text("\(searchHistory.count)")
-                } label: {
-                    Label("搜索历史", systemImage: "magnifyingglass")
-                }
-                LabeledContent {
-                    Text("\(advancedSearchHistory.count)")
-                } label: {
-                    Label("高级搜索历史", systemImage: "line.3.horizontal.decrease.circle")
-                }
-                LabeledContent {
-                    Text("\(downloadQueue.count)")
-                } label: {
-                    Label("下载队列", systemImage: "arrow.down.circle")
-                }
-                LabeledContent {
-                    Text("\(hKeyframeRecords.count)")
-                } label: {
-                    Label("HKeyframes", systemImage: "bookmark")
-                }
-            }
-
             Section("数据管理") {
                 LocalDataDeletionButton(
                     title: "删除观看历史",
@@ -1357,7 +1328,8 @@ private struct LocalDataSettingsScreen: View {
                 LocalDataDeletionButton(
                     title: "删除搜索历史",
                     systemImage: "magnifyingglass",
-                    count: searchHistory.count + advancedSearchHistory.count,
+                    // Each search writes a record to both tables; count what the search tab lists.
+                    count: advancedSearchHistory.count,
                     target: .searchHistory,
                     pendingDeletion: $pendingDeletion
                 )
@@ -1425,7 +1397,6 @@ private struct LocalDataSettingsScreen: View {
 
     private var totalRecordCount: Int {
         watchHistory.count
-            + searchHistory.count
             + advancedSearchHistory.count
             + downloadQueue.count
             + hKeyframeRecords.count
