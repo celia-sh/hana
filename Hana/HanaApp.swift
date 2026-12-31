@@ -188,7 +188,6 @@ private final class HanaSettingsWindowController {
                 .environment(\.hanaReloadServices, reloadServicesAction)
                 .modelContainer(modelContainer)
                 .frame(minWidth: 680, minHeight: 600)
-                .ignoresSafeArea()
         )
     }
 }

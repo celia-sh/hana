@@ -72,7 +72,7 @@ struct AccountVideoListScreen: View {
             }
         }
         .navigationTitle(title)
-        .searchable(text: $filterText, prompt: "筛选\(title)")
+        .hanaFilterSearchable(text: $filterText, prompt: "筛选\(title)")
         .toolbar {
             if services.siteSession.isLoggedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -193,9 +193,13 @@ struct AccountVideoListScreen: View {
                         }
                     }
                 }
+                // Not on macOS: there the refresh area stayed open as a blank band
+                // above the first row after the list first loaded.
+                #if os(iOS)
                 .refreshable {
                     await loadCurrent(page: 1, append: false)
                 }
+                #endif
             }
         case .failed(let message):
             ContentUnavailableView {

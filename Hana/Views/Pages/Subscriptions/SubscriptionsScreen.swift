@@ -31,7 +31,7 @@ struct SubscriptionsScreen: View {
             }
         }
         .navigationTitle("订阅")
-        .searchable(text: $filterText, prompt: "筛选订阅")
+        .hanaFilterSearchable(text: $filterText, prompt: "筛选订阅")
         .hanaToast($toastMessage)
         .hanaFeedbackAlert($alertMessage)
         .toolbar {
@@ -87,7 +87,7 @@ struct SubscriptionsScreen: View {
             } else {
                 HanaVideoList { layout in
                     if !artists.isEmpty {
-                        Section("订阅作者") {
+                        HanaListSection {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 12) {
                                     ForEach(artists) { artist in
@@ -135,6 +135,9 @@ struct SubscriptionsScreen: View {
                             // card's edges; the margin moves into the scroll content.
                             .contentMargins(.horizontal, 20, for: .scrollContent)
                             .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                            .hanaGroupedCardRow()
+                        } header: {
+                            Text("订阅作者")
                         }
                     }
 
