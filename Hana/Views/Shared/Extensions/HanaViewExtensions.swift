@@ -49,6 +49,39 @@ extension View {
 #endif
     }
 
+    /// Confirmation for a destructive action. The alert hangs off a clear background
+    /// view with its own neutral tint: under the app's pink tint the cancel button
+    /// came out nearly the same colour as the red destructive one, so both read as
+    /// the emphasised choice. The page keeps its tint.
+    func hanaDestructiveAlert<Actions: View, Message: View>(
+        _ title: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions,
+        @ViewBuilder message: () -> Message
+    ) -> some View {
+        let actions = actions()
+        let message = message()
+        return background {
+            Color.clear
+                .alert(title, isPresented: isPresented) {
+                    actions
+                } message: {
+                    message
+                }
+                .tint(.primary)
+        }
+    }
+
+    func hanaDestructiveAlert<Actions: View>(
+        _ title: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        hanaDestructiveAlert(title, isPresented: isPresented, actions: actions) {
+            EmptyView()
+        }
+    }
+
     @ViewBuilder
     func hanaNavigationSubtitle(_ subtitle: String?) -> some View {
 #if os(macOS)
