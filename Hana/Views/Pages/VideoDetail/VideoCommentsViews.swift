@@ -53,6 +53,8 @@ final class HanimeCommentsModel {
     var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
     /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
     var loadGeneration = 0
+    /// 上一次翻页失败的原因；有值时不再自动翻页，等用户点重试。
+    var moreCommentsError: String?
 }
 
 struct HanimeCommentsSection: View {
@@ -132,10 +134,15 @@ struct HanimeCommentsSection: View {
                         }
 
                         // 「最新」是网站顺序，滚到底再加载下一批；其他排序要先拿到全部评论才准确。
-                        HanaInfiniteScrollTrigger(
-                            isActive: page.hasMore,
-                            isLoading: pendingMoreComments != nil
+                        HanaPagingFooter(
+                            hasMore: page.hasMore,
+                            isLoading: pendingMoreComments != nil,
+                            errorMessage: model.moreCommentsError,
+                            pageID: page.comments.count
                         ) {
+                            Task { await loadMoreComments() }
+                        } retry: {
+                            model.moreCommentsError = nil
                             Task { await loadMoreComments() }
                         }
                     }
@@ -290,6 +297,7 @@ struct HanimeCommentsSection: View {
         loadGeneration += 1
         let generation = loadGeneration
         state = .loading
+        model.moreCommentsError = nil
         do {
             let page = try await services.repository.comments(type: commentType, code: targetCode)
             guard generation == loadGeneration else { return }
@@ -344,11 +352,8 @@ struct HanimeCommentsSection: View {
         } catch is CancellationError {
             return false
         } catch {
-            if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
-            } else {
-                alertMessage = .error(error.localizedDescription)
-            }
+            guard generation == loadGeneration else { return false }
+            model.moreCommentsError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             return false
         }
     }

@@ -43,6 +43,7 @@ struct AccountVideoListScreen: View {
     @State private var currentPage = 1
     @State private var isRefreshing = false
     @State private var isLoadingMore = false
+    @State private var loadMoreError: String?
     @State private var isDeleting = false
     @State private var hasPendingAccountRefresh = false
     @State private var toastMessage: HanaToastMessage?
@@ -157,7 +158,7 @@ struct AccountVideoListScreen: View {
             } else if videos.isEmpty {
                 ContentUnavailableView("没有符合条件的内容", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                List {
+                HanaVideoList { layout in
                     if let description = page.description {
                         Section {
                             Text(description)
@@ -166,8 +167,8 @@ struct AccountVideoListScreen: View {
                         }
                     }
 
-                    Section {
-                        if isEditing {
+                    if isEditing {
+                        Section {
                             ForEach(videos) { video in
                                 HanaSelectableRow(
                                     isSelected: selectedVideoCodes.contains(video.videoCode),
@@ -175,42 +176,31 @@ struct AccountVideoListScreen: View {
                                 ) {
                                     toggleSelection(video.videoCode)
                                 } content: {
-                                    accountVideoSelectionRow(video)
+                                    HanaVideoSelectionRowContent(video: video)
                                 }
                                 .onAppear {
                                     preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
                                 }
                             }
-                        } else {
-                            let portraitVideos = videos.filter { $0.style == .compact }
-                            let normalVideos = videos.filter { $0.style == .normal }
-
-                            if !portraitVideos.isEmpty {
-                                HanaVideoGridLinks(videos: portraitVideos) { video in
-                                    preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                                    .padding(.vertical, 4)
-                                    .listRowSeparator(.hidden)
-                            }
-
-                            ForEach(normalVideos) { video in
-                                accountVideoRow(video)
-                                    .onAppear {
-                                        preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                    }
-                            }
-                            .onDelete { offsets in
-                                let videosToDelete = offsets.compactMap { index in
-                                    normalVideos.indices.contains(index) ? normalVideos[index] : nil
-                                }
-                                Task { await deleteVideos(videosToDelete, from: page) }
-                            }
                         }
+                    } else {
+                        HanaVideoSections(videos: videos, layout: layout) { video in
+                            preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
+                        } onDelete: { videosToDelete in
+                            Task { await deleteVideos(videosToDelete, from: page) }
+                        }
+                    }
 
-                        HanaInfiniteScrollTrigger(
-                            isActive: currentPage < page.maxPage,
-                            isLoading: isLoadingMore
+                    Section {
+                        HanaPagingFooter(
+                            hasMore: currentPage < page.maxPage,
+                            isLoading: isLoadingMore,
+                            errorMessage: loadMoreError,
+                            pageID: currentPage
                         ) {
+                            loadNextPageIfNeeded(maxPage: page.maxPage)
+                        } retry: {
+                            loadMoreError = nil
                             loadNextPageIfNeeded(maxPage: page.maxPage)
                         }
                     }
@@ -253,26 +243,6 @@ struct AccountVideoListScreen: View {
             return
         }
         Task { await loadCurrent(page: 1, append: false) }
-    }
-
-    @ViewBuilder
-    private func accountVideoRow(_ video: HanimeInfo) -> some View {
-        NavigationLink(value: HanaRoute.video(video.videoCode)) {
-            HanaVideoListRow(info: video)
-        }
-    }
-
-    @ViewBuilder
-    private func accountVideoSelectionRow(_ video: HanimeInfo) -> some View {
-        switch video.style {
-        case .normal:
-            HanaVideoListRow(info: video)
-        case .compact:
-            HanaVideoGridCard(info: video)
-                .frame(width: HanaVideoGridCard.preferredWidth(for: video))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-        }
     }
 
     private func visibleVideos(from page: HanimeAccountVideoList) -> [HanimeInfo] {
@@ -361,6 +331,7 @@ struct AccountVideoListScreen: View {
             guard !isRefreshing, !isLoadingMore, !isDeleting else { return }
             isRefreshing = true
             hasPendingAccountRefresh = false
+            loadMoreError = nil
             if case .loaded = state {
                 // Keep the current page visible while a refresh replaces it.
             } else {
@@ -394,18 +365,16 @@ struct AccountVideoListScreen: View {
                 } else {
                     alertMessage = .error(error.localizedDescription)
                 }
+            } else if append, case .loaded = previousState {
+                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                if services.siteSession.handle(error) {
-                    state = .failed("需要 Cloudflare 验证")
-                } else {
-                    state = .failed(error.localizedDescription)
-                }
+                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
 
     private func loadNextPageIfNeeded(maxPage: Int) {
-        guard currentPage < maxPage, !isLoadingMore, !isRefreshing else { return }
+        guard currentPage < maxPage, !isLoadingMore, !isRefreshing, loadMoreError == nil else { return }
         Task { await loadCurrent(page: currentPage + 1, append: true) }
     }
 
