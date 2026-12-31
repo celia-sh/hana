@@ -219,7 +219,7 @@ extension View {
     }
 }
 
-enum HanaPasteboard {
+enum Pasteboard {
     static var string: String? {
         get {
 #if canImport(UIKit)

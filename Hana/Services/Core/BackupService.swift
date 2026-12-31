@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-nonisolated struct HanaBackupImportSummary: Equatable, Sendable {
+nonisolated struct BackupImportSummary: Equatable, Sendable {
     var added = 0
     var updated = 0
     var skipped = 0
@@ -15,7 +15,7 @@ nonisolated struct HanaBackupImportSummary: Equatable, Sendable {
 }
 
 @MainActor
-enum HanaBackupService {
+enum BackupService {
     static let restoredDownloadMediaURL = "file://hana-backup/refresh-required"
     static let restoredDownloadMessage = "请打开视频详情重新加入下载队列，以获取当前下载地址。"
 
@@ -24,54 +24,54 @@ enum HanaBackupService {
         defaults: UserDefaults = .standard,
         bundle: Bundle = .main,
         exportedAt: Date = .now
-    ) throws -> HanaBackupArchive {
-        let archive = HanaBackupArchive(
-            schemaVersion: HanaBackupArchive.currentSchemaVersion,
+    ) throws -> BackupArchive {
+        let archive = BackupArchive(
+            schemaVersion: BackupArchive.currentSchemaVersion,
             exportedAt: exportedAt,
             appVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
                 ?? "unknown",
             buildNumber: bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
             settings: makeSettings(defaults: defaults),
             watchHistory: try modelContext.fetch(FetchDescriptor<WatchHistoryRecord>())
-                .map(HanaBackupWatchHistory.init)
+                .map(BackupWatchHistory.init)
                 .sorted { $0.videoCode < $1.videoCode },
             searchHistory: try modelContext.fetch(FetchDescriptor<SearchHistoryRecord>())
-                .map(HanaBackupSearchHistory.init)
+                .map(BackupSearchHistory.init)
                 .sorted { $0.query < $1.query },
             advancedSearchHistory: try modelContext.fetch(FetchDescriptor<AdvancedSearchHistoryRecord>())
-                .map(HanaBackupAdvancedSearchHistory.init)
+                .map(BackupAdvancedSearchHistory.init)
                 .sorted { $0.criteriaKey < $1.criteriaKey },
             favorites: try modelContext.fetch(FetchDescriptor<FavoriteVideoRecord>())
-                .map(HanaBackupFavorite.init)
+                .map(BackupFavorite.init)
                 .sorted { $0.videoCode < $1.videoCode },
             watchLater: try modelContext.fetch(FetchDescriptor<WatchLaterRecord>())
-                .map(HanaBackupWatchLater.init)
+                .map(BackupWatchLater.init)
                 .sorted { $0.videoCode < $1.videoCode },
             playlists: try modelContext.fetch(FetchDescriptor<PlaylistRecord>())
-                .map(HanaBackupPlaylist.init)
+                .map(BackupPlaylist.init)
                 .sorted { $0.id < $1.id },
             playlistItems: try modelContext.fetch(FetchDescriptor<PlaylistItemRecord>())
-                .map(HanaBackupPlaylistItem.init)
+                .map(BackupPlaylistItem.init)
                 .sorted { $0.identity < $1.identity },
             downloadQueue: try modelContext.fetch(FetchDescriptor<DownloadQueueRecord>())
-                .map(HanaBackupDownload.init)
+                .map(BackupDownload.init)
                 .sorted { $0.identity < $1.identity },
             downloadGroups: try modelContext.fetch(FetchDescriptor<DownloadGroupRecord>())
-                .map(HanaBackupDownloadGroup.init)
+                .map(BackupDownloadGroup.init)
                 .sorted { $0.name < $1.name },
             hKeyframes: try modelContext.fetch(FetchDescriptor<HKeyframeRecord>())
-                .map(HanaBackupHKeyframe.init)
+                .map(BackupHKeyframe.init)
                 .sorted { $0.videoCode < $1.videoCode }
         )
         return try archive.validated()
     }
 
     static func importArchive(
-        _ unvalidatedArchive: HanaBackupArchive,
+        _ unvalidatedArchive: BackupArchive,
         modelContext: ModelContext,
         defaults: UserDefaults = .standard,
         beforeTransactionCompletion: () throws -> Void = {}
-    ) throws -> HanaBackupImportSummary {
+    ) throws -> BackupImportSummary {
         let archive = try unvalidatedArchive.validated()
         let disciplineModeData = try archive.settings.disciplineModeConfiguration.map {
             try JSONEncoder().encode($0)
@@ -121,7 +121,7 @@ enum HanaBackupService {
         for record in existingDownloads {
             let identity = downloadIdentity(videoCode: record.videoCode, quality: record.quality)
             guard downloadsByID.updateValue(record, forKey: identity) == nil else {
-                throw HanaBackupError.duplicateRecord("本机下载数据 \(record.videoCode) \(record.quality)")
+                throw BackupError.duplicateRecord("本机下载数据 \(record.videoCode) \(record.quality)")
             }
         }
 
@@ -129,7 +129,7 @@ enum HanaBackupService {
         let existingGroupNames = Set(downloadGroupsByID.keys)
         let availableGroupNames = archiveGroupNames.union(existingGroupNames)
         let advancedSearchSummaries = Set(archive.advancedSearchHistory.map(\.summary))
-        var summary = HanaBackupImportSummary()
+        var summary = BackupImportSummary()
 
         do {
             try modelContext.transaction {
@@ -306,84 +306,84 @@ enum HanaBackupService {
         return summary
     }
 
-    private static func makeSettings(defaults: UserDefaults) -> HanaBackupSettings {
+    private static func makeSettings(defaults: UserDefaults) -> BackupSettings {
         let disciplineModeConfiguration = defaults.data(
-            forKey: HanaSettingsKey.disciplineModeConfiguration
+            forKey: SettingsKey.disciplineModeConfiguration
         )
         .flatMap { try? JSONDecoder().decode(DisciplineModeConfiguration.self, from: $0) }
 
-        return HanaBackupSettings(
-            siteBaseURL: HanaSiteBaseURL.normalized(
-                string(defaults, HanaSettingsKey.siteBaseURL, HanaSiteBaseURL.defaultValue))
-                ?? HanaSiteBaseURL.defaultValue,
+        return BackupSettings(
+            siteBaseURL: SiteBaseURL.normalized(
+                string(defaults, SettingsKey.siteBaseURL, SiteBaseURL.defaultValue))
+                ?? SiteBaseURL.defaultValue,
             appearanceMode: string(
-                defaults, HanaSettingsKey.appearanceMode, HanaAppearanceMode.system.rawValue),
-            themeColor: string(defaults, HanaSettingsKey.themeColor, HanaThemeColor.defaultValue),
-            demoModeEnabled: bool(defaults, HanaSettingsKey.demoModeEnabled, false),
+                defaults, SettingsKey.appearanceMode, AppearanceMode.system.rawValue),
+            themeColor: string(defaults, SettingsKey.themeColor, ThemeColor.defaultValue),
+            demoModeEnabled: bool(defaults, SettingsKey.demoModeEnabled, false),
             defaultVideoQuality: string(
-                defaults, HanaSettingsKey.defaultVideoQuality,
-                HanaVideoQualityPreference.defaultValue.rawValue),
-            allowResumePlayback: bool(defaults, HanaSettingsKey.allowResumePlayback, true),
-            showPlayedIndicator: bool(defaults, HanaSettingsKey.showPlayedIndicator, true),
-            videoLanguage: HanaVideoLanguagePreference.normalizedRawValue(
-                string(defaults, HanaSettingsKey.videoLanguage, HanaVideoLanguagePreference.zhHans.rawValue)
+                defaults, SettingsKey.defaultVideoQuality,
+                VideoQualityPreference.defaultValue.rawValue),
+            allowResumePlayback: bool(defaults, SettingsKey.allowResumePlayback, true),
+            showPlayedIndicator: bool(defaults, SettingsKey.showPlayedIndicator, true),
+            videoLanguage: VideoLanguagePreference.normalizedRawValue(
+                string(defaults, SettingsKey.videoLanguage, VideoLanguagePreference.zhHans.rawValue)
             ),
-            pictureInPictureEnabled: bool(defaults, HanaSettingsKey.pictureInPictureEnabled, true),
-            loopPlaybackEnabled: bool(defaults, HanaSettingsKey.loopPlaybackEnabled, false),
+            pictureInPictureEnabled: bool(defaults, SettingsKey.pictureInPictureEnabled, true),
+            loopPlaybackEnabled: bool(defaults, SettingsKey.loopPlaybackEnabled, false),
             playerLongPressRate: double(
-                defaults, HanaSettingsKey.playerLongPressRate, HanaPlaybackSpeedCatalog.defaultLongPressRate
+                defaults, SettingsKey.playerLongPressRate, PlaybackSpeedCatalog.defaultLongPressRate
             ),
-            hKeyframesEnabled: bool(defaults, HanaSettingsKey.hKeyframesEnabled, true),
-            hKeyframeCountdownSeconds: integer(defaults, HanaSettingsKey.hKeyframeCountdownSeconds, 10),
-            hKeyframeShowPrompt: bool(defaults, HanaSettingsKey.hKeyframeShowPrompt, true),
-            sharedHKeyframesEnabled: bool(defaults, HanaSettingsKey.sharedHKeyframesEnabled, true),
-            sharedHKeyframesPreferred: bool(defaults, HanaSettingsKey.sharedHKeyframesPreferred, false),
+            hKeyframesEnabled: bool(defaults, SettingsKey.hKeyframesEnabled, true),
+            hKeyframeCountdownSeconds: integer(defaults, SettingsKey.hKeyframeCountdownSeconds, 10),
+            hKeyframeShowPrompt: bool(defaults, SettingsKey.hKeyframeShowPrompt, true),
+            sharedHKeyframesEnabled: bool(defaults, SettingsKey.sharedHKeyframesEnabled, true),
+            sharedHKeyframesPreferred: bool(defaults, SettingsKey.sharedHKeyframesPreferred, false),
             defaultDownloadQuality: string(
-                defaults, HanaSettingsKey.defaultDownloadQuality,
-                HanaVideoQualityPreference.defaultValue.rawValue),
-            downloadConcurrency: integer(defaults, HanaSettingsKey.downloadConcurrency, 2),
+                defaults, SettingsKey.defaultDownloadQuality,
+                VideoQualityPreference.defaultValue.rawValue),
+            downloadConcurrency: integer(defaults, SettingsKey.downloadConcurrency, 2),
             warnBeforeMobileDataDownload: bool(
-                defaults, HanaSettingsKey.warnBeforeMobileDataDownload, true),
-            autoCheckForUpdates: bool(defaults, HanaSettingsKey.autoCheckForUpdates, true),
+                defaults, SettingsKey.warnBeforeMobileDataDownload, true),
+            autoCheckForUpdates: bool(defaults, SettingsKey.autoCheckForUpdates, true),
             updateLinkDestination: string(
-                defaults, HanaSettingsKey.updateLinkDestination, HanaUpdateLinkDestination.defaultValue),
+                defaults, SettingsKey.updateLinkDestination, UpdateLinkDestination.defaultValue),
             disciplineModeConfiguration: disciplineModeConfiguration
         )
     }
 
     private static func applySettings(
-        _ settings: HanaBackupSettings,
+        _ settings: BackupSettings,
         disciplineModeData: Data?,
         defaults: UserDefaults
     ) {
-        defaults.set(settings.siteBaseURL, forKey: HanaSettingsKey.siteBaseURL)
-        defaults.set(settings.appearanceMode, forKey: HanaSettingsKey.appearanceMode)
-        defaults.set(settings.themeColor, forKey: HanaSettingsKey.themeColor)
-        defaults.set(settings.demoModeEnabled, forKey: HanaSettingsKey.demoModeEnabled)
-        defaults.set(settings.defaultVideoQuality, forKey: HanaSettingsKey.defaultVideoQuality)
-        defaults.set(settings.allowResumePlayback, forKey: HanaSettingsKey.allowResumePlayback)
-        defaults.set(settings.showPlayedIndicator, forKey: HanaSettingsKey.showPlayedIndicator)
-        defaults.set(settings.videoLanguage, forKey: HanaSettingsKey.videoLanguage)
-        defaults.set(settings.pictureInPictureEnabled, forKey: HanaSettingsKey.pictureInPictureEnabled)
-        defaults.set(settings.loopPlaybackEnabled, forKey: HanaSettingsKey.loopPlaybackEnabled)
-        defaults.set(settings.playerLongPressRate, forKey: HanaSettingsKey.playerLongPressRate)
-        defaults.set(settings.hKeyframesEnabled, forKey: HanaSettingsKey.hKeyframesEnabled)
+        defaults.set(settings.siteBaseURL, forKey: SettingsKey.siteBaseURL)
+        defaults.set(settings.appearanceMode, forKey: SettingsKey.appearanceMode)
+        defaults.set(settings.themeColor, forKey: SettingsKey.themeColor)
+        defaults.set(settings.demoModeEnabled, forKey: SettingsKey.demoModeEnabled)
+        defaults.set(settings.defaultVideoQuality, forKey: SettingsKey.defaultVideoQuality)
+        defaults.set(settings.allowResumePlayback, forKey: SettingsKey.allowResumePlayback)
+        defaults.set(settings.showPlayedIndicator, forKey: SettingsKey.showPlayedIndicator)
+        defaults.set(settings.videoLanguage, forKey: SettingsKey.videoLanguage)
+        defaults.set(settings.pictureInPictureEnabled, forKey: SettingsKey.pictureInPictureEnabled)
+        defaults.set(settings.loopPlaybackEnabled, forKey: SettingsKey.loopPlaybackEnabled)
+        defaults.set(settings.playerLongPressRate, forKey: SettingsKey.playerLongPressRate)
+        defaults.set(settings.hKeyframesEnabled, forKey: SettingsKey.hKeyframesEnabled)
         defaults.set(
-            settings.hKeyframeCountdownSeconds, forKey: HanaSettingsKey.hKeyframeCountdownSeconds)
-        defaults.set(settings.hKeyframeShowPrompt, forKey: HanaSettingsKey.hKeyframeShowPrompt)
-        defaults.set(settings.sharedHKeyframesEnabled, forKey: HanaSettingsKey.sharedHKeyframesEnabled)
+            settings.hKeyframeCountdownSeconds, forKey: SettingsKey.hKeyframeCountdownSeconds)
+        defaults.set(settings.hKeyframeShowPrompt, forKey: SettingsKey.hKeyframeShowPrompt)
+        defaults.set(settings.sharedHKeyframesEnabled, forKey: SettingsKey.sharedHKeyframesEnabled)
         defaults.set(
-            settings.sharedHKeyframesPreferred, forKey: HanaSettingsKey.sharedHKeyframesPreferred)
-        defaults.set(settings.defaultDownloadQuality, forKey: HanaSettingsKey.defaultDownloadQuality)
-        defaults.set(settings.downloadConcurrency, forKey: HanaSettingsKey.downloadConcurrency)
+            settings.sharedHKeyframesPreferred, forKey: SettingsKey.sharedHKeyframesPreferred)
+        defaults.set(settings.defaultDownloadQuality, forKey: SettingsKey.defaultDownloadQuality)
+        defaults.set(settings.downloadConcurrency, forKey: SettingsKey.downloadConcurrency)
         defaults.set(
-            settings.warnBeforeMobileDataDownload, forKey: HanaSettingsKey.warnBeforeMobileDataDownload)
-        defaults.set(settings.autoCheckForUpdates, forKey: HanaSettingsKey.autoCheckForUpdates)
-        defaults.set(settings.updateLinkDestination, forKey: HanaSettingsKey.updateLinkDestination)
+            settings.warnBeforeMobileDataDownload, forKey: SettingsKey.warnBeforeMobileDataDownload)
+        defaults.set(settings.autoCheckForUpdates, forKey: SettingsKey.autoCheckForUpdates)
+        defaults.set(settings.updateLinkDestination, forKey: SettingsKey.updateLinkDestination)
         if let disciplineModeData {
-            defaults.set(disciplineModeData, forKey: HanaSettingsKey.disciplineModeConfiguration)
+            defaults.set(disciplineModeData, forKey: SettingsKey.disciplineModeConfiguration)
         } else {
-            defaults.removeObject(forKey: HanaSettingsKey.disciplineModeConfiguration)
+            defaults.removeObject(forKey: SettingsKey.disciplineModeConfiguration)
         }
     }
 
@@ -395,7 +395,7 @@ enum HanaBackupService {
         for model in models {
             let key = model[keyPath: identity]
             guard result.updateValue(model, forKey: key) == nil else {
-                throw HanaBackupError.duplicateRecord("本机数据 \(key)")
+                throw BackupError.duplicateRecord("本机数据 \(key)")
             }
         }
         return result
@@ -422,7 +422,7 @@ enum HanaBackupService {
     }
 }
 
-extension HanaBackupWatchHistory {
+extension BackupWatchHistory {
     fileprivate init(_ record: WatchHistoryRecord) {
         self.init(
             videoCode: record.videoCode,
@@ -460,7 +460,7 @@ extension HanaBackupWatchHistory {
     }
 }
 
-extension HanaBackupSearchHistory {
+extension BackupSearchHistory {
     fileprivate init(_ record: SearchHistoryRecord) {
         self.init(query: record.query, createdAt: record.createdAt)
     }
@@ -474,7 +474,7 @@ extension HanaBackupSearchHistory {
     }
 }
 
-extension HanaBackupAdvancedSearchHistory {
+extension BackupAdvancedSearchHistory {
     fileprivate init(_ record: AdvancedSearchHistoryRecord) {
         self.init(
             criteriaKey: record.criteriaKey,
@@ -485,8 +485,8 @@ extension HanaBackupAdvancedSearchHistory {
     }
 
     fileprivate func makeRecord() throws -> AdvancedSearchHistoryRecord {
-        guard let criteria = HanimeSearchCriteria.decoded(from: criteriaJSON) else {
-            throw HanaBackupError.invalidField("高级搜索条件")
+        guard let criteria = SearchCriteria.decoded(from: criteriaJSON) else {
+            throw BackupError.invalidField("高级搜索条件")
         }
         let record = AdvancedSearchHistoryRecord(criteria: criteria, createdAt: createdAt)
         apply(to: record)
@@ -501,7 +501,7 @@ extension HanaBackupAdvancedSearchHistory {
     }
 }
 
-extension HanaBackupFavorite {
+extension BackupFavorite {
     fileprivate init(_ record: FavoriteVideoRecord) {
         self.init(
             videoCode: record.videoCode,
@@ -527,7 +527,7 @@ extension HanaBackupFavorite {
     }
 }
 
-extension HanaBackupWatchLater {
+extension BackupWatchLater {
     fileprivate init(_ record: WatchLaterRecord) {
         self.init(
             videoCode: record.videoCode,
@@ -553,7 +553,7 @@ extension HanaBackupWatchLater {
     }
 }
 
-extension HanaBackupPlaylist {
+extension BackupPlaylist {
     fileprivate init(_ record: PlaylistRecord) {
         self.init(
             id: record.id,
@@ -585,7 +585,7 @@ extension HanaBackupPlaylist {
     }
 }
 
-extension HanaBackupPlaylistItem {
+extension BackupPlaylistItem {
     fileprivate init(_ record: PlaylistItemRecord) {
         self.init(
             playlistID: record.playlistID,
@@ -616,7 +616,7 @@ extension HanaBackupPlaylistItem {
     }
 }
 
-extension HanaBackupDownload {
+extension BackupDownload {
     fileprivate init(_ record: DownloadQueueRecord) {
         self.init(
             videoCode: record.videoCode,
@@ -634,17 +634,17 @@ extension HanaBackupDownload {
             title: title,
             coverURLString: coverURLString,
             quality: quality,
-            mediaURLString: HanaBackupService.restoredDownloadMediaURL,
+            mediaURLString: BackupService.restoredDownloadMediaURL,
             createdAt: createdAt,
             status: "等待下载"
         )
         record.downloadGroupName = groupName
-        record.errorMessage = HanaBackupService.restoredDownloadMessage
+        record.errorMessage = BackupService.restoredDownloadMessage
         return record
     }
 }
 
-extension HanaBackupDownloadGroup {
+extension BackupDownloadGroup {
     fileprivate init(_ record: DownloadGroupRecord) {
         self.init(name: record.name, createdAt: record.createdAt)
     }
@@ -654,7 +654,7 @@ extension HanaBackupDownloadGroup {
     }
 }
 
-extension HanaBackupHKeyframe {
+extension BackupHKeyframe {
     fileprivate init(_ record: HKeyframeRecord) {
         self.init(
             videoCode: record.videoCode,

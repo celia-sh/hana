@@ -4,8 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SubscriptionsScreen: View {
-    @Environment(HanaServices.self) private var services
-    @State private var state: LoadableState<HanimeSubscriptionsPage> = .idle
+    @Environment(AppServices.self) private var services
+    @State private var state: LoadableState<SubscriptionsPage> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
@@ -14,8 +14,8 @@ struct SubscriptionsScreen: View {
     @State private var isSelectionMode = false
     @State private var selectedArtistIDs = Set<String>()
     @State private var isUnsubscribing = false
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
 
     var body: some View {
         Group {
@@ -85,9 +85,9 @@ struct SubscriptionsScreen: View {
             } else if artists.isEmpty, videos.isEmpty {
                 ContentUnavailableView("没有符合条件的订阅", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                HanaVideoList { layout in
+                VideoList { layout in
                     if !artists.isEmpty {
-                        HanaListSection {
+                        ListSection {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 12) {
                                     ForEach(artists) { artist in
@@ -111,7 +111,7 @@ struct SubscriptionsScreen: View {
                                                 )
                                             }
                                         } else {
-                                            NavigationLink(value: HanaRoute.lockedSearch(.artist(name: artist.name, genre: nil))) {
+                                            NavigationLink(value: Route.lockedSearch(.artist(name: artist.name, genre: nil))) {
                                                 SubscriptionArtistPill(
                                                     artist: artist,
                                                     isSelected: false,
@@ -141,14 +141,14 @@ struct SubscriptionsScreen: View {
                         }
                     }
 
-                    HanaVideoSections(videos: videos, layout: layout) { video in
+                    VideoSections(videos: videos, layout: layout) { video in
                         preloadNextSubscriptionsPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
                     } header: {
                         Text("更新")
                     }
 
                     Section {
-                        HanaPagingFooter(
+                        PagingFooter(
                             hasMore: currentPage < page.maxPage,
                             isLoading: isLoadingMore,
                             errorMessage: loadMoreError,
@@ -177,7 +177,7 @@ struct SubscriptionsScreen: View {
         services.siteSession.requestLogin()
     }
 
-    private var loadedPage: HanimeSubscriptionsPage? {
+    private var loadedPage: SubscriptionsPage? {
         if case .loaded(let page) = state { return page }
         return nil
     }
@@ -191,13 +191,13 @@ struct SubscriptionsScreen: View {
             && visibleArtistIDs.isSubset(of: selectedArtistIDs)
 
         ToolbarItemGroup(placement: .primaryAction) {
-            HanaToolbarIconButton(title: "退出选择", systemImage: "xmark") {
+            ToolbarIconButton(title: "退出选择", systemImage: "xmark") {
                 isSelectionMode = false
                 selectedArtistIDs.removeAll()
             }
             .disabled(isUnsubscribing)
 
-            HanaToolbarIconButton(
+            ToolbarIconButton(
                 title: isAllVisibleSelected ? "取消全选" : "全选",
                 systemImage: isAllVisibleSelected ? "circle" : "checkmark.circle"
             ) {
@@ -209,7 +209,7 @@ struct SubscriptionsScreen: View {
             }
             .disabled(artists.isEmpty || isUnsubscribing)
 
-            HanaToolbarIconButton(
+            ToolbarIconButton(
                 title: "取消订阅 \(selectedArtistIDs.count)",
                 systemImage: "person.crop.circle.badge.minus",
                 role: .destructive
@@ -221,15 +221,15 @@ struct SubscriptionsScreen: View {
         }
     }
 
-    private func visibleArtists(from page: HanimeSubscriptionsPage) -> [HanimeSubscriptionArtist] {
+    private func visibleArtists(from page: SubscriptionsPage) -> [SubscriptionArtist] {
         let filter = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !filter.isEmpty else { return page.artists }
         return page.artists.filter { $0.name.localizedCaseInsensitiveContains(filter) }
     }
 
-    private func visibleVideos(from page: HanimeSubscriptionsPage) -> [HanimeInfo] {
+    private func visibleVideos(from page: SubscriptionsPage) -> [VideoItem] {
         let filter = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let videos: [HanimeInfo]
+        let videos: [VideoItem]
         if filter.isEmpty {
             videos = page.videos
         } else {
@@ -242,7 +242,7 @@ struct SubscriptionsScreen: View {
         return sort.sorted(videos)
     }
 
-    private func toggleArtistSelection(_ artist: HanimeSubscriptionArtist) {
+    private func toggleArtistSelection(_ artist: SubscriptionArtist) {
         guard isSelectionMode else { return }
         if selectedArtistIDs.contains(artist.id) {
             selectedArtistIDs.remove(artist.id)
@@ -251,7 +251,7 @@ struct SubscriptionsScreen: View {
         }
     }
 
-    private func unsubscribeSelectedArtists(from page: HanimeSubscriptionsPage) async {
+    private func unsubscribeSelectedArtists(from page: SubscriptionsPage) async {
         let selectedArtists = page.artists.filter { selectedArtistIDs.contains($0.id) }
         guard !selectedArtists.isEmpty else { return }
         isUnsubscribing = true
@@ -268,7 +268,7 @@ struct SubscriptionsScreen: View {
                 )
             }
             let removedIDs = Set(selectedArtists.map(\.id))
-            state = .loaded(HanimeSubscriptionsPage(
+            state = .loaded(SubscriptionsPage(
                 artists: page.artists.filter { !removedIDs.contains($0.id) },
                 videos: page.videos,
                 csrfToken: page.csrfToken,
@@ -286,7 +286,7 @@ struct SubscriptionsScreen: View {
     }
 
     private func subscriptionForm(
-        for artist: HanimeSubscriptionArtist,
+        for artist: SubscriptionArtist,
         pageCSRFToken: String?
     ) async throws -> (userID: String, artistID: String, csrfToken: String?) {
         if let userID = artist.userID, let artistID = artist.artistID {
@@ -307,7 +307,7 @@ struct SubscriptionsScreen: View {
             return (subscription.userID, subscription.artistID, video.csrfToken ?? pageCSRFToken)
         }
 
-        throw HanimeParseError.missingRequiredField("\(artist.name) 的订阅表单")
+        throw ParseError.missingRequiredField("\(artist.name) 的订阅表单")
     }
 
     private func loadSubscriptions(page: Int, append: Bool) async {
@@ -332,9 +332,9 @@ struct SubscriptionsScreen: View {
         } catch {
             if append, case .loaded = state {
                 guard !(error is CancellationError) else { return }
-                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
+                state = .failed(InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
@@ -345,11 +345,11 @@ struct SubscriptionsScreen: View {
     }
 
     private func preloadNextSubscriptionsPageIfNeeded(
-        after artist: HanimeSubscriptionArtist,
-        in artists: [HanimeSubscriptionArtist],
+        after artist: SubscriptionArtist,
+        in artists: [SubscriptionArtist],
         maxPage: Int
     ) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: artist.id,
             orderedIDs: artists.map(\.id)
         ) else {
@@ -358,8 +358,8 @@ struct SubscriptionsScreen: View {
         loadNextSubscriptionsPageIfNeeded(maxPage: maxPage)
     }
 
-    private func preloadNextSubscriptionsPageIfNeeded(after video: HanimeInfo, in videos: [HanimeInfo], maxPage: Int) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+    private func preloadNextSubscriptionsPageIfNeeded(after video: VideoItem, in videos: [VideoItem], maxPage: Int) {
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: video.videoCode,
             orderedIDs: videos.map(\.videoCode)
         ) else {

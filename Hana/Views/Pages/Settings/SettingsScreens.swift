@@ -7,9 +7,9 @@ import AppKit
 #endif
 
 struct SettingsScreen: View {
-    @AppStorage(HanaSettingsKey.appearanceMode) private var appearanceMode = HanaAppearanceMode.system.rawValue
+    @AppStorage(SettingsKey.appearanceMode) private var appearanceMode = AppearanceMode.system.rawValue
 #if !os(macOS)
-    @AppStorage(HanaSettingsKey.themeColor) private var themeColor = HanaThemeColor.defaultValue
+    @AppStorage(SettingsKey.themeColor) private var themeColor = ThemeColor.defaultValue
 #endif
 
     var body: some View {
@@ -37,7 +37,7 @@ struct SettingsScreen: View {
             }
     }
 
-    private func applyMacOSAppearance(_ mode: HanaAppearanceMode) {
+    private func applyMacOSAppearance(_ mode: AppearanceMode) {
         mode.applyToApplication()
     }
 #else
@@ -64,13 +64,13 @@ struct SettingsScreen: View {
 #endif
     }
 
-    private var appAppearanceMode: HanaAppearanceMode {
-        HanaAppearanceMode(rawValue: appearanceMode) ?? .system
+    private var appAppearanceMode: AppearanceMode {
+        AppearanceMode(rawValue: appearanceMode) ?? .system
     }
 
 #if !os(macOS)
     private var appThemeColor: Color {
-        (HanaThemeColor(rawValue: themeColor) ?? .pink).color
+        (ThemeColor(rawValue: themeColor) ?? .pink).color
     }
 #endif
 }
@@ -334,15 +334,15 @@ private struct MacSettingsSidebarLabelStyle: LabelStyle {
 }
 
 private struct MacGeneralSettingsScreen: View {
-    @AppStorage(HanaSettingsKey.appearanceMode) private var appearanceMode = HanaAppearanceMode.system.rawValue
-    @AppStorage(HanaSettingsKey.demoModeEnabled) private var demoModeEnabled = false
+    @AppStorage(SettingsKey.appearanceMode) private var appearanceMode = AppearanceMode.system.rawValue
+    @AppStorage(SettingsKey.demoModeEnabled) private var demoModeEnabled = false
 
     var body: some View {
         Form {
             Section("外观") {
                 MacSettingsOptionPicker(
                     title: "主题",
-                    options: HanaAppearanceMode.allCases,
+                    options: AppearanceMode.allCases,
                     selection: appearanceModeBinding,
                     animateSelection: false
                 ) { mode, isSelected in
@@ -365,9 +365,9 @@ private struct MacGeneralSettingsScreen: View {
         .navigationTitle("常规")
     }
 
-    private var appearanceModeBinding: Binding<HanaAppearanceMode> {
+    private var appearanceModeBinding: Binding<AppearanceMode> {
         Binding {
-            HanaAppearanceMode(rawValue: appearanceMode) ?? .system
+            AppearanceMode(rawValue: appearanceMode) ?? .system
         } set: { mode in
             appearanceMode = mode.rawValue
             mode.applyToApplication()
@@ -446,7 +446,7 @@ private struct MacSettingsOptionPicker<Option: Hashable, Content: View>: View {
 }
 
 private struct MacAppearanceModePreview: View {
-    let mode: HanaAppearanceMode
+    let mode: AppearanceMode
     let isSelected: Bool
 
     var body: some View {
@@ -505,13 +505,13 @@ private struct MacDiagonalAppearancePreviewShape: Shape {
 #endif
 
 private struct AboutSettingsScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.openURL) private var openURL
-    @AppStorage(HanaSettingsKey.autoCheckForUpdates) private var autoCheckForUpdates = true
-    @AppStorage(HanaSettingsKey.updateLinkDestination) private var updateLinkDestination = HanaUpdateLinkDestination.defaultValue
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
-    @State private var availableUpdate: HanaAvailableUpdate?
+    @AppStorage(SettingsKey.autoCheckForUpdates) private var autoCheckForUpdates = true
+    @AppStorage(SettingsKey.updateLinkDestination) private var updateLinkDestination = UpdateLinkDestination.defaultValue
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
+    @State private var availableUpdate: AvailableUpdate?
 
     var body: some View {
         Form {
@@ -521,7 +521,7 @@ private struct AboutSettingsScreen: View {
                     .onLongPressGesture {
                         let displayVersion = SettingsAppFooter.displayVersionText
                         guard !displayVersion.isEmpty else { return }
-                        HanaPasteboard.string = displayVersion
+                        Pasteboard.string = displayVersion
                         toastMessage = .info("已复制版本号")
                     }
             }
@@ -533,7 +533,7 @@ private struct AboutSettingsScreen: View {
 
 #if os(iOS)
                 Picker(selection: $updateLinkDestination) {
-                    ForEach(HanaUpdateLinkDestination.allCases) { destination in
+                    ForEach(UpdateLinkDestination.allCases) { destination in
                         Text(destination.title).tag(destination.rawValue)
                     }
                 } label: {
@@ -559,13 +559,13 @@ private struct AboutSettingsScreen: View {
 
             Section("项目") {
                 Button {
-                    openURL(HanaUpdateChecker.repositoryURL)
+                    openURL(UpdateChecker.repositoryURL)
                 } label: {
                     Label("GitHub 仓库", systemImage: "chevron.left.forwardslash.chevron.right")
                 }
 
                 Button {
-                    openURL(HanaUpdateChecker.releasesURL)
+                    openURL(UpdateChecker.releasesURL)
                 } label: {
                     Label("Releases 页面", systemImage: "tag")
                 }
@@ -595,7 +595,7 @@ private struct AboutSettingsScreen: View {
             case .upToDate:
                 toastMessage = .success("已是最新版本")
             case .noRelease:
-                alertMessage = HanaAlertMessage(title: "暂无 Release", message: "GitHub 上还没有可用于检查的正式 Release。")
+                alertMessage = AlertMessage(title: "暂无 Release", message: "GitHub 上还没有可用于检查的正式 Release。")
             }
         } catch {
             alertMessage = .error(error.localizedDescription)
@@ -724,26 +724,26 @@ private enum SettingsCategory {
 }
 
 private struct PlaybackSettingsScreen: View {
-    @AppStorage(HanaSettingsKey.defaultVideoQuality) private var defaultVideoQuality = HanaVideoQualityPreference.defaultValue.rawValue
-    @AppStorage(HanaSettingsKey.allowResumePlayback) private var allowResumePlayback = true
-    @AppStorage(HanaSettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
-    @AppStorage(HanaSettingsKey.videoLanguage) private var videoLanguage = HanaVideoLanguagePreference.zhHans.rawValue
-    @AppStorage(HanaSettingsKey.pictureInPictureEnabled) private var pictureInPictureEnabled = true
-    @AppStorage(HanaSettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
-    @AppStorage(HanaSettingsKey.playerLongPressRate) private var playerLongPressRate = HanaPlaybackSpeedCatalog.defaultLongPressRate
+    @AppStorage(SettingsKey.defaultVideoQuality) private var defaultVideoQuality = VideoQualityPreference.defaultValue.rawValue
+    @AppStorage(SettingsKey.allowResumePlayback) private var allowResumePlayback = true
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
+    @AppStorage(SettingsKey.videoLanguage) private var videoLanguage = VideoLanguagePreference.zhHans.rawValue
+    @AppStorage(SettingsKey.pictureInPictureEnabled) private var pictureInPictureEnabled = true
+    @AppStorage(SettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
+    @AppStorage(SettingsKey.playerLongPressRate) private var playerLongPressRate = PlaybackSpeedCatalog.defaultLongPressRate
 
     var body: some View {
         Form {
             Section("播放器") {
                 Picker(selection: defaultVideoQualityBinding) {
-                    ForEach(HanaVideoQualityPreference.allCases) { quality in
+                    ForEach(VideoQualityPreference.allCases) { quality in
                         Text(quality.title).tag(quality.rawValue)
                     }
                 } label: {
                     Label("默认清晰度", systemImage: "slider.horizontal.3")
                 }
                 Picker(selection: $videoLanguage) {
-                    ForEach(HanaVideoLanguagePreference.allCases) { language in
+                    ForEach(VideoLanguagePreference.allCases) { language in
                         Text(language.title).tag(language.rawValue)
                     }
                 } label: {
@@ -759,8 +759,8 @@ private struct PlaybackSettingsScreen: View {
 
             Section("手势") {
                 Picker(selection: longPressRateBinding) {
-                    ForEach(HanaPlaybackSpeedCatalog.longPressRates, id: \.self) { rate in
-                        Text(HanaPlaybackSpeedCatalog.title(for: rate)).tag(rate)
+                    ForEach(PlaybackSpeedCatalog.longPressRates, id: \.self) { rate in
+                        Text(PlaybackSpeedCatalog.title(for: rate)).tag(rate)
                     }
                 } label: {
                     Label("长按倍速", systemImage: "forward")
@@ -778,13 +778,13 @@ private struct PlaybackSettingsScreen: View {
         }
         .navigationTitle("播放")
         .onAppear {
-            videoLanguage = HanaVideoLanguagePreference.normalizedRawValue(videoLanguage)
+            videoLanguage = VideoLanguagePreference.normalizedRawValue(videoLanguage)
         }
     }
 
     private var longPressRateBinding: Binding<Double> {
         Binding {
-            HanaPlaybackSpeedCatalog.normalizedLongPressRate(playerLongPressRate)
+            PlaybackSpeedCatalog.normalizedLongPressRate(playerLongPressRate)
         } set: { newValue in
             playerLongPressRate = newValue
         }
@@ -792,7 +792,7 @@ private struct PlaybackSettingsScreen: View {
 
     private var defaultVideoQualityBinding: Binding<String> {
         Binding {
-            HanaVideoQualityPreference.normalizedRawValue(defaultVideoQuality)
+            VideoQualityPreference.normalizedRawValue(defaultVideoQuality)
         } set: { newValue in
             defaultVideoQuality = newValue
         }
@@ -800,21 +800,21 @@ private struct PlaybackSettingsScreen: View {
 }
 
 private struct DownloadSettingsScreen: View {
-    @Environment(HanaServices.self) private var services
-    @AppStorage(HanaSettingsKey.defaultDownloadQuality) private var defaultDownloadQuality = HanaVideoQualityPreference.defaultValue.rawValue
-    @AppStorage(HanaSettingsKey.downloadConcurrency) private var downloadConcurrency = 2
-    @AppStorage(HanaSettingsKey.startDownloadsImmediately) private var startDownloadsImmediately = true
-    @AppStorage(HanaSettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
-    @State private var downloadDirectoryName = HanaDownloadDirectoryPreference.displayName()
+    @Environment(AppServices.self) private var services
+    @AppStorage(SettingsKey.defaultDownloadQuality) private var defaultDownloadQuality = VideoQualityPreference.defaultValue.rawValue
+    @AppStorage(SettingsKey.downloadConcurrency) private var downloadConcurrency = 2
+    @AppStorage(SettingsKey.startDownloadsImmediately) private var startDownloadsImmediately = true
+    @AppStorage(SettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
+    @State private var downloadDirectoryName = DownloadDirectoryPreference.displayName()
     @State private var isDirectoryImporterPresented = false
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
 
     var body: some View {
         Form {
             Section("任务") {
                 Picker(selection: defaultDownloadQualityBinding) {
-                    ForEach(HanaVideoQualityPreference.allCases) { quality in
+                    ForEach(VideoQualityPreference.allCases) { quality in
                         Text(quality.title).tag(quality.rawValue)
                     }
                 } label: {
@@ -856,14 +856,14 @@ private struct DownloadSettingsScreen: View {
                 } label: {
                     Label("导出到外部目录", systemImage: "square.and.arrow.up")
                 }
-                .disabled(!HanaDownloadDirectoryPreference.hasExternalDirectoryBookmark())
+                .disabled(!DownloadDirectoryPreference.hasExternalDirectoryBookmark())
 
                 Button {
                     importDownloadsFromExternalDirectory()
                 } label: {
                     Label("从外部目录导入", systemImage: "square.and.arrow.down")
                 }
-                .disabled(!HanaDownloadDirectoryPreference.hasExternalDirectoryBookmark())
+                .disabled(!DownloadDirectoryPreference.hasExternalDirectoryBookmark())
 
                 Button(role: .destructive) {
                     useApplicationDownloadDirectory()
@@ -895,12 +895,12 @@ private struct DownloadSettingsScreen: View {
             guard let url = try result.get().first else { return }
             let didStartAccessing = url.startAccessingSecurityScopedResource()
             guard didStartAccessing else {
-                throw HanaDownloadDirectoryError.accessDenied
+                throw DownloadDirectoryError.accessDenied
             }
             defer {
                 url.stopAccessingSecurityScopedResource()
             }
-            try HanaDownloadDirectoryPreference.saveExternalDirectory(url)
+            try DownloadDirectoryPreference.saveExternalDirectory(url)
             try services.downloadClient.refreshExternalDirectoryAccess()
             refreshDownloadDirectoryName()
             toastMessage = .success("已选择 \(url.lastPathComponent)")
@@ -910,7 +910,7 @@ private struct DownloadSettingsScreen: View {
     }
 
     private func useApplicationDownloadDirectory() {
-        HanaDownloadDirectoryPreference.clear()
+        DownloadDirectoryPreference.clear()
         do {
             try services.downloadClient.refreshExternalDirectoryAccess()
             refreshDownloadDirectoryName()
@@ -922,7 +922,7 @@ private struct DownloadSettingsScreen: View {
 
     private var defaultDownloadQualityBinding: Binding<String> {
         Binding {
-            HanaVideoQualityPreference.normalizedRawValue(defaultDownloadQuality)
+            VideoQualityPreference.normalizedRawValue(defaultDownloadQuality)
         } set: { newValue in
             defaultDownloadQuality = newValue
         }
@@ -952,7 +952,7 @@ private struct DownloadSettingsScreen: View {
 
     private func refreshDownloadDirectoryName() {
         do {
-            downloadDirectoryName = try HanaDownloadDirectoryPreference.resolvedExternalDirectory()?.lastPathComponent ?? "应用目录"
+            downloadDirectoryName = try DownloadDirectoryPreference.resolvedExternalDirectory()?.lastPathComponent ?? "应用目录"
         } catch {
             downloadDirectoryName = "需要重新选择"
             alertMessage = .error(error.localizedDescription)
@@ -961,14 +961,14 @@ private struct DownloadSettingsScreen: View {
 }
 
 private struct AppearanceSettingsScreen: View {
-    @AppStorage(HanaSettingsKey.appearanceMode) private var appearanceMode = HanaAppearanceMode.system.rawValue
-    @AppStorage(HanaSettingsKey.themeColor) private var themeColor = HanaThemeColor.defaultValue
-    @AppStorage(HanaSettingsKey.demoModeEnabled) private var demoModeEnabled = false
+    @AppStorage(SettingsKey.appearanceMode) private var appearanceMode = AppearanceMode.system.rawValue
+    @AppStorage(SettingsKey.themeColor) private var themeColor = ThemeColor.defaultValue
+    @AppStorage(SettingsKey.demoModeEnabled) private var demoModeEnabled = false
 
     var body: some View {
         Form {
             Picker(selection: $appearanceMode) {
-                ForEach(HanaAppearanceMode.allCases) { mode in
+                ForEach(AppearanceMode.allCases) { mode in
                     Label(mode.title, systemImage: mode.systemImage)
                         .tag(mode.rawValue)
                 }
@@ -978,7 +978,7 @@ private struct AppearanceSettingsScreen: View {
             .pickerStyle(.inline)
 
             Picker(selection: $themeColor) {
-                ForEach(HanaThemeColor.allCases) { theme in
+                ForEach(ThemeColor.allCases) { theme in
                     ThemeColorOptionLabel(theme: theme)
                         .tag(theme.rawValue)
                 }
@@ -998,7 +998,7 @@ private struct AppearanceSettingsScreen: View {
 }
 
 private struct ThemeColorOptionLabel: View {
-    let theme: HanaThemeColor
+    let theme: ThemeColor
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1015,15 +1015,15 @@ private struct ThemeColorOptionLabel: View {
 }
 
 private struct NetworkSettingsScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.hanaReloadServices) private var reloadServices
-    @AppStorage(HanaSettingsKey.siteBaseURL) private var storedSiteBaseURL = HanaSiteBaseURL.defaultValue
-    @AppStorage(HanaSettingsKey.networkProxyMode) private var proxyMode = HanaNetworkProxyMode.system.rawValue
-    @AppStorage(HanaSettingsKey.networkProxyHost) private var proxyHost = ""
-    @AppStorage(HanaSettingsKey.networkProxyPort) private var proxyPort = 7890
-    @State private var selectedBaseURL = HanaSiteBaseURL.defaultValue
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @AppStorage(SettingsKey.siteBaseURL) private var storedSiteBaseURL = SiteBaseURL.defaultValue
+    @AppStorage(SettingsKey.networkProxyMode) private var proxyMode = NetworkProxyMode.system.rawValue
+    @AppStorage(SettingsKey.networkProxyHost) private var proxyHost = ""
+    @AppStorage(SettingsKey.networkProxyPort) private var proxyPort = 7890
+    @State private var selectedBaseURL = SiteBaseURL.defaultValue
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var latencyResults: [SiteLatencyResult] = []
     @State private var isTestingLatency = false
     @State private var isApplyingNetworkSettings = false
@@ -1064,10 +1064,10 @@ private struct NetworkSettingsScreen: View {
 
             Section("站点地址") {
                 Picker(selection: selectedBaseURLBinding) {
-                    ForEach(HanaSiteBaseURL.options, id: \.self) { url in
+                    ForEach(SiteBaseURL.options, id: \.self) { url in
                         Text(url).tag(url)
                     }
-                    if !HanaSiteBaseURL.options.contains(selectedBaseURL) {
+                    if !SiteBaseURL.options.contains(selectedBaseURL) {
                         Text(selectedBaseURL).tag(selectedBaseURL)
                     }
                 } label: {
@@ -1077,7 +1077,7 @@ private struct NetworkSettingsScreen: View {
 
             Section("代理") {
                 Picker(selection: $proxyMode) {
-                    ForEach(HanaNetworkProxyMode.allCases) { mode in
+                    ForEach(NetworkProxyMode.allCases) { mode in
                         Text(mode.title).tag(mode.rawValue)
                     }
                 } label: {
@@ -1184,8 +1184,8 @@ private struct NetworkSettingsScreen: View {
         )
     }
 
-    private var selectedProxyMode: HanaNetworkProxyMode {
-        HanaNetworkProxyMode(rawValue: proxyMode) ?? .system
+    private var selectedProxyMode: NetworkProxyMode {
+        NetworkProxyMode(rawValue: proxyMode) ?? .system
     }
 
     private func applyNetworkSettings() async {
@@ -1217,10 +1217,10 @@ private struct NetworkSettingsScreen: View {
     }
 
     private func siteCandidates() -> [URL] {
-        let rawValues = HanaSiteBaseURL.options
+        let rawValues = SiteBaseURL.options
         var seen = Set<String>()
         return rawValues.compactMap { value in
-            guard let normalized = HanaSiteBaseURL.normalized(value),
+            guard let normalized = SiteBaseURL.normalized(value),
                   seen.insert(normalized).inserted,
                   let url = URL(string: normalized) else {
                 return nil
@@ -1233,14 +1233,14 @@ private struct NetworkSettingsScreen: View {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 8
-        configuration.connectionProxyDictionary = HanaNetworkProxySettings.current().connectionProxyDictionary
+        configuration.connectionProxyDictionary = NetworkProxySettings.current().connectionProxyDictionary
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = 8
-        request.setValue(HanaHTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(HTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
 
         let startedAt = Date()
@@ -1266,7 +1266,7 @@ private struct NetworkSettingsScreen: View {
     }
 
     private func applySiteBaseURL(_ value: String) {
-        guard let normalized = HanaSiteBaseURL.normalized(value),
+        guard let normalized = SiteBaseURL.normalized(value),
               let url = URL(string: normalized) else {
             alertMessage = .error("地址无效")
             return
@@ -1303,7 +1303,7 @@ private struct SiteLatencyResult: Identifiable, Hashable {
 }
 
 private struct LocalDataSettingsScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(DisciplineModeStore.self) private var disciplineModeStore
     @Environment(\.hanaReloadServices) private var reloadServices
     @Environment(\.modelContext) private var modelContext
@@ -1313,9 +1313,9 @@ private struct LocalDataSettingsScreen: View {
     @Query(sort: \DownloadQueueRecord.createdAt, order: .reverse) private var downloadQueue: [DownloadQueueRecord]
     @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var hKeyframeRecords: [HKeyframeRecord]
     @State private var pendingDeletion: LocalDataDeletionTarget?
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
-    @State private var exportDocument: HanaBackupDocument?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
+    @State private var exportDocument: BackupDocument?
     @State private var isExporterPresented = false
     @State private var isImporterPresented = false
     @State private var isProcessingBackup = false
@@ -1399,7 +1399,7 @@ private struct LocalDataSettingsScreen: View {
         }
         .fileImporter(
             isPresented: $isImporterPresented,
-            allowedContentTypes: HanaBackupDocument.readableContentTypes,
+            allowedContentTypes: BackupDocument.readableContentTypes,
             allowsMultipleSelection: false
         ) { result in
             handleBackupImport(result)
@@ -1488,9 +1488,9 @@ private struct LocalDataSettingsScreen: View {
         Task {
             defer { isProcessingBackup = false }
             do {
-                let archive = try HanaBackupService.makeArchive(modelContext: modelContext)
-                let data = try await HanaBackupCodec.shared.encode(archive)
-                exportDocument = HanaBackupDocument(data: data)
+                let archive = try BackupService.makeArchive(modelContext: modelContext)
+                let data = try await BackupCodec.shared.encode(archive)
+                exportDocument = BackupDocument(data: data)
                 isExporterPresented = true
             } catch is CancellationError {
                 return
@@ -1531,22 +1531,22 @@ private struct LocalDataSettingsScreen: View {
             defer { isProcessingBackup = false }
             do {
                 guard !services.downloadClient.hasActiveDownloads else {
-                    throw HanaBackupError.activeDownloads
+                    throw BackupError.activeDownloads
                 }
                 let previousBaseURL = services.httpClient.baseURL
-                let archive = try await HanaBackupCodec.shared.readArchive(from: url)
-                let summary = try HanaBackupService.importArchive(
+                let archive = try await BackupCodec.shared.readArchive(from: url)
+                let summary = try BackupService.importArchive(
                     archive,
                     modelContext: modelContext
                 )
                 let records = try modelContext.fetch(FetchDescriptor<DownloadQueueRecord>())
-                await HanaDownloadRecordSynchronizer.synchronize(
+                await DownloadRecordSynchronizer.synchronize(
                     downloadClient: services.downloadClient,
                     modelContext: modelContext,
                     records: records
                 )
                 disciplineModeStore.reload()
-                if let normalizedBaseURL = HanaSiteBaseURL.normalized(archive.settings.siteBaseURL),
+                if let normalizedBaseURL = SiteBaseURL.normalized(archive.settings.siteBaseURL),
                    let restoredBaseURL = URL(string: normalizedBaseURL),
                    restoredBaseURL != previousBaseURL {
                     reloadServices(restoredBaseURL)

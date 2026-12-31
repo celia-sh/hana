@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 @Observable
-final class HanaProfileAvatarStore {
+final class ProfileAvatarStore {
     private(set) var imageData: Data?
 
     private let defaults: UserDefaults

@@ -4,29 +4,29 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct VideoDetailScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @AppStorage(HanaSettingsKey.defaultVideoQuality) private var defaultVideoQuality = HanaVideoQualityPreference.defaultValue.rawValue
-    @AppStorage(HanaSettingsKey.defaultDownloadQuality) private var defaultDownloadQuality = HanaVideoQualityPreference.defaultValue.rawValue
-    @AppStorage(HanaSettingsKey.startDownloadsImmediately) private var startDownloadsImmediately = true
-    @AppStorage(HanaSettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
+    @AppStorage(SettingsKey.defaultVideoQuality) private var defaultVideoQuality = VideoQualityPreference.defaultValue.rawValue
+    @AppStorage(SettingsKey.defaultDownloadQuality) private var defaultDownloadQuality = VideoQualityPreference.defaultValue.rawValue
+    @AppStorage(SettingsKey.startDownloadsImmediately) private var startDownloadsImmediately = true
+    @AppStorage(SettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
     let videoCode: String
     var isNavigationTop = true
-    @State private var state: LoadableState<HanimeVideo> = .idle
+    @State private var state: LoadableState<Video> = .idle
     @State private var loadingVideoCode: String?
-    @State private var selectedTopTab: HanaVideoDetailTopTab = .details
+    @State private var selectedTopTab: VideoDetailTopTab = .details
     @State private var selectedPlaybackLinkID = ""
     @State private var activePlayer: AVPlayer?
     @State private var isPlayerFullscreenPresented = false
     @State private var addedDownloadLinkID: String?
     @State private var pendingAutomaticDownload: DownloadQueueRecord?
-    @State private var toastMessage: HanaToastMessage?
+    @State private var toastMessage: ToastMessage?
     /// Owned here so a layout change, which moves the comments to the other
     /// column, keeps the loaded comments and sort instead of fetching again.
-    @State private var commentsModel = HanimeCommentsModel()
+    @State private var commentsModel = CommentsModel()
 
-    private var displayVideo: HanimeVideo? {
+    private var displayVideo: Video? {
         switch state {
         case .loaded(let video):
             video
@@ -37,11 +37,11 @@ struct VideoDetailScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = HanaVideoDetailAdaptiveLayout(
+            let layout = VideoDetailAdaptiveLayout(
                 containerWidth: proxy.size.width,
                 containerHeight: proxy.size.height,
                 horizontalSizeClass: horizontalSizeClass,
-                verticalFoldX: HanaVideoDetailAdaptiveLayout.verticalFoldX(in: proxy)
+                verticalFoldX: VideoDetailAdaptiveLayout.verticalFoldX(in: proxy)
             )
             // Decided here rather than in the loaded view so the loading and
             // failed states lose the title too.
@@ -65,7 +65,7 @@ struct VideoDetailScreen: View {
             isPlayerFullscreenPresented = false
             addedDownloadLinkID = nil
             pendingAutomaticDownload = nil
-            commentsModel = HanimeCommentsModel()
+            commentsModel = CommentsModel()
             Task { await loadVideoIfNeeded() }
         }
         .onChange(of: services.siteSession.lastCookieSyncAt) {
@@ -87,7 +87,7 @@ struct VideoDetailScreen: View {
     }
 
     @ViewBuilder
-    private func content(layout: HanaVideoDetailAdaptiveLayout) -> some View {
+    private func content(layout: VideoDetailAdaptiveLayout) -> some View {
         if let video = displayVideo {
             loadedView(video, layout: layout)
         } else if case .failed(let message) = state {
@@ -104,7 +104,7 @@ struct VideoDetailScreen: View {
         }
     }
 
-    private func loadedView(_ video: HanimeVideo, layout: HanaVideoDetailAdaptiveLayout) -> some View {
+    private func loadedView(_ video: Video, layout: VideoDetailAdaptiveLayout) -> some View {
         let isSideBySide = layout.usesSideBySideLayout
         // One tree for both layouts: the first scroll view and the player in it keep
         // their place when the screen rotates or unfolds, so playback and expanded
@@ -159,7 +159,7 @@ struct VideoDetailScreen: View {
         }
     }
 
-    private func primaryColumn(_ video: HanimeVideo) -> some View {
+    private func primaryColumn(_ video: Video) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             VideoPlayerPanel(
                 video: video,
@@ -179,7 +179,7 @@ struct VideoDetailScreen: View {
     }
 
     @ViewBuilder
-    private func detailSections(_ video: HanimeVideo) -> some View {
+    private func detailSections(_ video: Video) -> some View {
         if let series = video.series {
             VideoSeriesSection(series: series)
         }
@@ -261,12 +261,12 @@ struct VideoDetailScreen: View {
     }
 
     @ViewBuilder
-    private func secondaryColumn(_ video: HanimeVideo) -> some View {
+    private func secondaryColumn(_ video: Video) -> some View {
         switch selectedTopTab {
         case .details:
             RelatedVideosSection(videos: video.relatedVideos, showsTitle: false)
         case .comments:
-            HanimeCommentsSection(model: commentsModel, videoCode: video.videoCode, title: video.title, showsTitle: false)
+            CommentsSection(model: commentsModel, videoCode: video.videoCode, title: video.title, showsTitle: false)
         }
     }
 
@@ -275,7 +275,7 @@ struct VideoDetailScreen: View {
     private var topSwitchBar: some View {
         HStack(spacing: 12) {
             Picker("内容", selection: $selectedTopTab) {
-                ForEach(HanaVideoDetailTopTab.allCases) { tab in
+                ForEach(VideoDetailTopTab.allCases) { tab in
                     Image(systemName: tab.systemImage)
                         .accessibilityLabel(tab.title)
                         .tag(tab)
@@ -363,7 +363,7 @@ struct VideoDetailScreen: View {
         return nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
     }
 
-    private func stateAfterCancelledLoad(_ previousState: LoadableState<HanimeVideo>) -> LoadableState<HanimeVideo> {
+    private func stateAfterCancelledLoad(_ previousState: LoadableState<Video>) -> LoadableState<Video> {
         switch previousState {
         case .loaded:
             previousState
@@ -372,7 +372,7 @@ struct VideoDetailScreen: View {
         }
     }
 
-    private func syncPlaybackSelection(for video: HanimeVideo) {
+    private func syncPlaybackSelection(for video: Video) {
         guard !video.resolutions.isEmpty else {
             selectedPlaybackLinkID = ""
             return
@@ -383,13 +383,13 @@ struct VideoDetailScreen: View {
         selectedPlaybackLinkID = preferredPlaybackLink(in: video)?.id ?? video.resolutions.first?.id ?? ""
     }
 
-    private func preferredPlaybackLink(in video: HanimeVideo) -> ResolutionLink? {
+    private func preferredPlaybackLink(in video: Video) -> ResolutionLink? {
         preferredLink(in: video, preferenceRawValue: defaultVideoQuality)
     }
 
-    private func preferredLink(in video: HanimeVideo, preferenceRawValue: String) -> ResolutionLink? {
-        let normalizedPreference = HanaVideoQualityPreference.normalizedRawValue(preferenceRawValue)
-        guard let preference = HanaVideoQualityPreference(rawValue: normalizedPreference) else {
+    private func preferredLink(in video: Video, preferenceRawValue: String) -> ResolutionLink? {
+        let normalizedPreference = VideoQualityPreference.normalizedRawValue(preferenceRawValue)
+        guard let preference = VideoQualityPreference(rawValue: normalizedPreference) else {
             return video.resolutions.first
         }
         // 没有偏好的清晰度时取不高于偏好的最高一档，避免默认 1080P 时退到 4K。
@@ -398,17 +398,17 @@ struct VideoDetailScreen: View {
             ?? video.resolutions.first
     }
 
-    private func playbackQualityTitle(for video: HanimeVideo) -> String {
+    private func playbackQualityTitle(for video: Video) -> String {
         video.resolutions.first { $0.id == selectedPlaybackLinkID }?.quality ?? "播放"
     }
 
-    private func download(video: HanimeVideo, link: ResolutionLink) {
+    private func download(video: Video, link: ResolutionLink) {
         enqueueDownload(video: video, link: link)
         addedDownloadLinkID = link.id
         toastMessage = .success("已加入下载 · \(link.quality)")
     }
 
-    private func enqueueDownload(video: HanimeVideo, link: ResolutionLink) {
+    private func enqueueDownload(video: Video, link: ResolutionLink) {
         let record = DownloadQueueRecord(
             videoCode: video.videoCode,
             title: video.title,
@@ -446,7 +446,7 @@ struct VideoDetailScreen: View {
     }
 
     private func startDownload(_ record: DownloadQueueRecord) async {
-        await HanaDownloadStarter.start(
+        await DownloadStarter.start(
             record,
             downloadClient: services.downloadClient,
             siteSession: services.siteSession,
@@ -465,7 +465,7 @@ struct VideoDetailScreen: View {
     }
 }
 
-private enum HanaVideoDetailTopTab: String, CaseIterable, Identifiable, Hashable {
+private enum VideoDetailTopTab: String, CaseIterable, Identifiable, Hashable {
     case details
     case comments
 
@@ -516,7 +516,7 @@ private extension View {
 #endif
 }
 
-private struct HanaVideoDetailAdaptiveLayout {
+private struct VideoDetailAdaptiveLayout {
     let containerWidth: CGFloat
     let containerHeight: CGFloat
     let horizontalSizeClass: UserInterfaceSizeClass?

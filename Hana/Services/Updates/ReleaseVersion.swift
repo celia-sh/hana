@@ -1,6 +1,6 @@
 import Foundation
 
-struct HanaReleaseVersion: Comparable, Hashable, Sendable {
+struct ReleaseVersion: Comparable, Hashable, Sendable {
     let components: [Int]
     let displayText: String
 
@@ -27,7 +27,7 @@ struct HanaReleaseVersion: Comparable, Hashable, Sendable {
         self.displayText = trimmed
     }
 
-    static func < (lhs: HanaReleaseVersion, rhs: HanaReleaseVersion) -> Bool {
+    static func < (lhs: ReleaseVersion, rhs: ReleaseVersion) -> Bool {
         let count = max(lhs.components.count, rhs.components.count)
         for index in 0..<count {
             let lhsValue = index < lhs.components.count ? lhs.components[index] : 0

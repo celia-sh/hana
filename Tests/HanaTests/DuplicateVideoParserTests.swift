@@ -4,11 +4,11 @@ import Testing
 @testable import Hana
 
 @Suite("Duplicate video parser boundaries")
-struct HanimeDuplicateVideoParserTests {
+struct DuplicateVideoParserTests {
     @Test("all public remote video lists preserve the first code occurrence")
     func publicParserEntries() throws {
         let html = try fixtureHTML()
-        let parser = try HanimeHTMLParser(baseURL: #require(URL(string: "https://example.invalid/")))
+        let parser = try SiteHTMLParser(baseURL: #require(URL(string: "https://example.invalid/")))
 
         let home = try parser.parseHome(html)
         #expect(home.sections.count == 2)
@@ -26,7 +26,7 @@ struct HanimeDuplicateVideoParserTests {
         expectFirstWins(try parser.parseSubscriptions(html).videos, title: "Subscription First")
     }
 
-    private func expectFirstWins(_ videos: [HanimeInfo], title: String) {
+    private func expectFirstWins(_ videos: [VideoItem], title: String) {
         #expect(videos.map(\.videoCode) == ["1001", "1002"])
         #expect(videos.first?.title == title)
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A toolbar action that always carries both a title and a symbol, so the system can
 /// pick the right representation (icon in bars, title in overflow menus and vertical bars).
-struct HanaToolbarIconButton: View {
+struct ToolbarIconButton: View {
     let title: String
     let systemImage: String
     var role: ButtonRole? = nil
@@ -15,7 +15,7 @@ struct HanaToolbarIconButton: View {
 
 /// A sheet's cancel / confirm / destructive action. iOS shows the symbol in the sheet's
 /// bar; macOS shows a titled push button, which is what macOS sheets use.
-struct HanaSheetActionButton: View {
+struct SheetActionButton: View {
     let title: String
     let systemImage: String
     var role: ButtonRole? = nil

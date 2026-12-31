@@ -2,10 +2,10 @@ import Foundation
 import SwiftData
 
 @MainActor
-enum HanaDownloadStarter {
+enum DownloadStarter {
     static func start(
         _ item: DownloadQueueRecord,
-        downloadClient: HanimeDownloadClient,
+        downloadClient: DownloadClient,
         siteSession: SiteWebSession,
         modelContext: ModelContext
     ) async {
@@ -17,14 +17,14 @@ enum HanaDownloadStarter {
             return
         }
 
-        await HanaDownloadNotifications.requestAuthorizationIfNeeded()
+        await DownloadNotifications.requestAuthorizationIfNeeded()
         item.status = "等待下载"
         item.errorMessage = nil
         item.completedAt = nil
         item.retryCount += 1
         try? modelContext.save()
 
-        let request = HanimeDownloadRequest(
+        let request = DownloadRequest(
             id: item.id,
             videoCode: item.videoCode,
             title: item.title,
@@ -35,7 +35,7 @@ enum HanaDownloadStarter {
 
         do {
             let file = try await downloadClient.download(request) { snapshot in
-                HanaDownloadRecordSynchronizer.apply(snapshot, to: item)
+                DownloadRecordSynchronizer.apply(snapshot, to: item)
                 try? modelContext.save()
             }
             item.status = "已完成"
@@ -48,7 +48,7 @@ enum HanaDownloadStarter {
             item.errorMessage = file.byteCount.map { ByteCountFormatStyle().format($0) }
         } catch {
             if let snapshot = downloadClient.persistedTask(id: item.id) {
-                HanaDownloadRecordSynchronizer.apply(snapshot, to: item)
+                DownloadRecordSynchronizer.apply(snapshot, to: item)
             } else if siteSession.handle(error) {
                 item.status = "需要 Cloudflare 验证"
             } else if error is CancellationError

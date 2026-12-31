@@ -19,15 +19,15 @@ struct DetailSection<Content: View>: View {
 
 struct FlowTags: View {
     let tags: [String]
-    var routeForTag: ((String) -> HanaRoute?)?
+    var routeForTag: ((String) -> Route?)?
 
-    init(tags: [String], routeForTag: ((String) -> HanaRoute?)? = nil) {
+    init(tags: [String], routeForTag: ((String) -> Route?)? = nil) {
         self.tags = tags
         self.routeForTag = routeForTag
     }
 
     var body: some View {
-        HanaFlowTagLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+        FlowTagLayout(horizontalSpacing: 8, verticalSpacing: 8) {
             ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
                 tagView(tag)
             }
@@ -70,7 +70,7 @@ struct FlowTags: View {
 
     private func copyTagButton(_ tag: String) -> some View {
         Button {
-            HanaPasteboard.string = tag
+            Pasteboard.string = tag
         } label: {
             Label("复制标签", systemImage: "doc.on.doc")
         }
@@ -104,7 +104,7 @@ struct VideoTagStrip: View {
 
                 if !isCollapsed {
                     FlowTags(tags: tags) { tag in
-                        .search(HanimeSearchOptionCatalog.searchCriteria(forDetailTag: tag))
+                        .search(SearchOptionCatalog.searchCriteria(forDetailTag: tag))
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -119,7 +119,7 @@ struct VideoTagStrip: View {
     }
 }
 
-struct HanaFlowTagLayout: Layout {
+struct FlowTagLayout: Layout {
     let horizontalSpacing: CGFloat
     let verticalSpacing: CGFloat
 

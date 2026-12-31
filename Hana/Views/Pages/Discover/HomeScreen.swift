@@ -4,8 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct HomeScreen: View {
-    @Environment(HanaServices.self) private var services
-    @State private var state: LoadableState<HanimeHomePage> = .idle
+    @Environment(AppServices.self) private var services
+    @State private var state: LoadableState<HomePage> = .idle
     @State private var isDisciplineModePresented = false
 
     var body: some View {

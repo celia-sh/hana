@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 @Suite("Series playlist parser")
-struct HanimeSeriesParserTests {
+struct SeriesParserTests {
   @Test("new and legacy markup produce equivalent series items")
   func supportedMarkupVariants() throws {
     let newSeries = try #require(
@@ -94,13 +94,13 @@ struct HanimeSeriesParserTests {
     #expect(video.series == nil)
   }
 
-  private func parseFixture(_ name: String, currentVideoCode: String) throws -> HanimeVideo {
+  private func parseFixture(_ name: String, currentVideoCode: String) throws -> Video {
     let baseURL = try #require(URL(string: "https://example.invalid/"))
     let fixtureURL = try #require(
       Bundle(for: SeriesFixtureBundleToken.self).url(forResource: name, withExtension: "html")
     )
     let html = try String(contentsOf: fixtureURL, encoding: .utf8)
-    return try HanimeHTMLParser(baseURL: baseURL).parseVideo(html, videoCode: currentVideoCode)
+    return try SiteHTMLParser(baseURL: baseURL).parseVideo(html, videoCode: currentVideoCode)
   }
 }
 

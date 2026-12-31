@@ -15,23 +15,23 @@ import AppKit
 #endif
 
 struct ContentView: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(DisciplineModeStore.self) private var disciplineModeStore
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(HanaSettingsKey.appearanceMode) private var appearanceMode = HanaAppearanceMode.system.rawValue
+    @AppStorage(SettingsKey.appearanceMode) private var appearanceMode = AppearanceMode.system.rawValue
 #if !os(macOS)
-    @AppStorage(HanaSettingsKey.themeColor) private var themeColor = HanaThemeColor.defaultValue
+    @AppStorage(SettingsKey.themeColor) private var themeColor = ThemeColor.defaultValue
 #endif
     @Query(sort: \DownloadQueueRecord.createdAt, order: .reverse) private var downloadQueue: [DownloadQueueRecord]
     @State private var selectedTab: AppTab = .discover
 #if os(macOS)
-    @State private var macOSNavigationPaths: [AppTab: [HanaRoute]] = [:]
+    @State private var macOSNavigationPaths: [AppTab: [Route]] = [:]
 #endif
 
 #if !os(macOS)
     private var appThemeColor: Color {
-        (HanaThemeColor(rawValue: themeColor) ?? .pink).color
+        (ThemeColor(rawValue: themeColor) ?? .pink).color
     }
 #endif
 
@@ -67,7 +67,7 @@ struct ContentView: View {
         content
             .tint(appThemeColor)
             .accentColor(appThemeColor)
-            .preferredColorScheme(HanaAppearanceMode(rawValue: appearanceMode)?.colorScheme)
+            .preferredColorScheme(AppearanceMode(rawValue: appearanceMode)?.colorScheme)
 #endif
     }
 
@@ -101,7 +101,7 @@ struct ContentView: View {
 
 #if os(macOS)
     private func applyMacOSAppearance() {
-        let mode = HanaAppearanceMode(rawValue: appearanceMode) ?? .system
+        let mode = AppearanceMode(rawValue: appearanceMode) ?? .system
         mode.applyToApplication()
     }
 #endif
@@ -135,28 +135,28 @@ struct ContentView: View {
             Tab("发现", systemImage: "sparkles", value: AppTab.discover) {
                 NavigationStack {
                     HomeScreen()
-                        .navigationDestination(for: HanaRoute.self, destination: destination)
+                        .navigationDestination(for: Route.self, destination: destination)
                 }
             }
 
             Tab("订阅", systemImage: "play.rectangle.on.rectangle", value: AppTab.subscriptions) {
                 NavigationStack {
                     SubscriptionsScreen()
-                        .navigationDestination(for: HanaRoute.self, destination: destination)
+                        .navigationDestination(for: Route.self, destination: destination)
                 }
             }
 
             Tab("收藏", systemImage: "heart", value: AppTab.favorites) {
                 NavigationStack {
                     FavoritesScreen()
-                        .navigationDestination(for: HanaRoute.self, destination: destination)
+                        .navigationDestination(for: Route.self, destination: destination)
                 }
             }
 
             Tab(value: AppTab.profile) {
                 NavigationStack {
                     ProfileScreen()
-                        .navigationDestination(for: HanaRoute.self, destination: destination)
+                        .navigationDestination(for: Route.self, destination: destination)
                 }
             } label: {
                 ProfileTabLabel()
@@ -165,7 +165,7 @@ struct ContentView: View {
             Tab("搜索", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 NavigationStack {
                     SearchScreen()
-                        .navigationDestination(for: HanaRoute.self, destination: destination)
+                        .navigationDestination(for: Route.self, destination: destination)
                 }
             }
         }
@@ -177,13 +177,13 @@ struct ContentView: View {
     private func macOSTabStack(_ tab: AppTab) -> some View {
         NavigationStack(path: macOSNavigationPath(for: tab)) {
             tabContent(for: tab)
-                .navigationDestination(for: HanaRoute.self) { route in
+                .navigationDestination(for: Route.self) { route in
                     routeView(route, in: tab)
                 }
         }
     }
 
-    private func macOSNavigationPath(for tab: AppTab) -> Binding<[HanaRoute]> {
+    private func macOSNavigationPath(for tab: AppTab) -> Binding<[Route]> {
         Binding {
             macOSNavigationPaths[tab] ?? []
         } set: { path in
@@ -208,12 +208,12 @@ struct ContentView: View {
     }
 #endif
 
-    private func destination(_ route: HanaRoute) -> some View {
+    private func destination(_ route: Route) -> some View {
         routeView(route, in: nil)
     }
 
     @ViewBuilder
-    private func routeView(_ route: HanaRoute, in tab: AppTab?) -> some View {
+    private func routeView(_ route: Route, in tab: AppTab?) -> some View {
         switch route {
         case .video(let code):
 #if os(macOS)
@@ -284,7 +284,7 @@ struct ContentView: View {
     }
 
     private func synchronizeDownloadsAtLaunch() async {
-        await HanaDownloadRecordSynchronizer.synchronize(
+        await DownloadRecordSynchronizer.synchronize(
             downloadClient: services.downloadClient,
             modelContext: modelContext,
             records: downloadQueue
@@ -304,7 +304,7 @@ struct ContentView: View {
 }
 
 private struct ProfileTabLabel: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
 
     var body: some View {
         Label {
@@ -317,12 +317,12 @@ private struct ProfileTabLabel: View {
 
 private struct ProfileTabIcon: View {
     let imageData: Data?
-    private let side = HanaProfileAvatarStore.tabIconPointSize
+    private let side = ProfileAvatarStore.tabIconPointSize
 
     var body: some View {
 #if canImport(UIKit)
         if let imageData,
-           let image = UIImage(data: imageData, scale: HanaProfileAvatarStore.tabIconImageScale)?.withRenderingMode(.alwaysOriginal) {
+           let image = UIImage(data: imageData, scale: ProfileAvatarStore.tabIconImageScale)?.withRenderingMode(.alwaysOriginal) {
             Image(uiImage: image)
                 .resizable()
                 .renderingMode(.original)
@@ -372,7 +372,7 @@ private extension View {
 
 #Preview {
     ContentView()
-        .environment(HanaServices())
+        .environment(AppServices())
         .environment(DisciplineModeStore())
         .modelContainer(
             for: [

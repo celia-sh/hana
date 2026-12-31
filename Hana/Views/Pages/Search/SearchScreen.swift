@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SearchScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \SearchHistoryRecord.createdAt, order: .reverse) private var searchHistory: [SearchHistoryRecord]
     @Query(sort: \AdvancedSearchHistoryRecord.createdAt, order: .reverse) private var advancedSearchHistory: [AdvancedSearchHistoryRecord]
@@ -13,17 +13,17 @@ struct SearchScreen: View {
     /// Only searches typed or filtered on the search tab go into history; following
     /// a tag or an artist from a video page is browsing, not searching.
     private let recordsHistory: Bool
-    @State private var criteria: HanimeSearchCriteria
-    @State private var state: LoadableState<[HanimeInfo]> = .idle
+    @State private var criteria: SearchCriteria
+    @State private var state: LoadableState<[VideoItem]> = .idle
     @State private var currentPage = 1
     @State private var canLoadMore = false
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
     @State private var isFilterPresented = false
     @State private var hasLoadedInitialCriteria = false
-    @State private var toastMessage: HanaToastMessage?
+    @State private var toastMessage: ToastMessage?
 
-    init(initialCriteria: HanimeSearchCriteria = .empty, locksQueryEditing: Bool = false) {
+    init(initialCriteria: SearchCriteria = .empty, locksQueryEditing: Bool = false) {
         let normalizedCriteria = initialCriteria.normalized()
         self.locksQueryEditing = locksQueryEditing
         self.lockedQuery = locksQueryEditing ? normalizedCriteria.query.nilIfEmpty : nil
@@ -47,8 +47,8 @@ struct SearchScreen: View {
                 if videos.isEmpty {
                     ContentUnavailableView("没有结果", systemImage: "magnifyingglass")
                 } else {
-                    HanaVideoList { layout in
-                        HanaVideoSections(
+                    VideoList { layout in
+                        VideoSections(
                             videos: videos,
                             layout: layout,
                             showsHeader: !visibleFilterTags.isEmpty
@@ -59,7 +59,7 @@ struct SearchScreen: View {
                         }
 
                         Section {
-                            HanaPagingFooter(
+                            PagingFooter(
                                 hasMore: canLoadMore,
                                 isLoading: isLoadingMore,
                                 errorMessage: loadMoreError,
@@ -99,7 +99,7 @@ struct SearchScreen: View {
                 }
 
                 if isShowingSearchHistory {
-                    HanaToolbarIconButton(title: "清理搜索历史", systemImage: "trash", role: .destructive) {
+                    ToolbarIconButton(title: "清理搜索历史", systemImage: "trash", role: .destructive) {
                         clearAllHistories()
                     }
                 }
@@ -193,15 +193,15 @@ struct SearchScreen: View {
         } catch {
             if !reset, case .loaded = state {
                 guard !(error is CancellationError) else { return }
-                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                let message = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                let message = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
                 state = .failed(message)
             }
         }
     }
 
-    private func mergedVideos(_ current: [HanimeInfo], _ next: [HanimeInfo]) -> [HanimeInfo] {
+    private func mergedVideos(_ current: [VideoItem], _ next: [VideoItem]) -> [VideoItem] {
         (current + next).deduplicatedByVideoCode()
     }
 
@@ -210,8 +210,8 @@ struct SearchScreen: View {
         Task { await search(reset: false) }
     }
 
-    private func preloadNextSearchPageIfNeeded(after video: HanimeInfo, in videos: [HanimeInfo]) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+    private func preloadNextSearchPageIfNeeded(after video: VideoItem, in videos: [VideoItem]) {
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: video.videoCode,
             orderedIDs: videos.map(\.videoCode)
         ) else {
@@ -220,7 +220,7 @@ struct SearchScreen: View {
         loadNextSearchPageIfNeeded()
     }
 
-    private func saveSearch(_ criteria: HanimeSearchCriteria) {
+    private func saveSearch(_ criteria: SearchCriteria) {
         let criteria = criteria.normalized()
         guard !criteria.isEmpty else { return }
         let query = criteria.summary
@@ -276,7 +276,7 @@ struct SearchScreen: View {
 
 private struct SearchFilterToolbarButton: View {
     @Binding var isPresented: Bool
-    @Binding var criteria: HanimeSearchCriteria
+    @Binding var criteria: SearchCriteria
     let lockedQuery: String?
     let onSearch: () -> Void
 
@@ -366,16 +366,16 @@ private enum MacOSSearchFilterPane: String, CaseIterable, Identifiable {
 
 private struct MacOSHanimeSearchFilterPopover: View {
     @Binding var isPresented: Bool
-    @Binding var criteria: HanimeSearchCriteria
+    @Binding var criteria: SearchCriteria
     let lockedQuery: String?
     let onSearch: () -> Void
 
-    @State private var draft: HanimeSearchCriteria
+    @State private var draft: SearchCriteria
     @State private var pane: MacOSSearchFilterPane = .basic
 
     init(
         isPresented: Binding<Bool>,
-        criteria: Binding<HanimeSearchCriteria>,
+        criteria: Binding<SearchCriteria>,
         lockedQuery: String?,
         onSearch: @escaping () -> Void
     ) {
@@ -441,13 +441,13 @@ private struct MacOSHanimeSearchFilterPopover: View {
         case .tags:
             MacOSSearchOptionPane(
                 title: "标签",
-                sections: HanimeSearchOptionCatalog.tagSections,
+                sections: SearchOptionCatalog.tagSections,
                 selectedValues: $draft.tags
             )
         case .brands:
             MacOSSearchOptionPane(
                 title: "厂商",
-                sections: HanimeSearchOptionCatalog.brandSections,
+                sections: SearchOptionCatalog.brandSections,
                 selectedValues: $draft.brands
             )
         }
@@ -456,7 +456,7 @@ private struct MacOSHanimeSearchFilterPopover: View {
     private var footer: some View {
         HStack(spacing: 10) {
             Button("重置") {
-                draft = HanimeSearchCriteria.empty.applyingLockedQuery(lockedQuery)
+                draft = SearchCriteria.empty.applyingLockedQuery(lockedQuery)
             }
             .disabled(!draft.hasNonQueryFilters)
 
@@ -522,7 +522,7 @@ private struct MacOSHanimeSearchFilterPopover: View {
 }
 
 private struct MacOSSearchBasicFilterPane: View {
-    @Binding var draft: HanimeSearchCriteria
+    @Binding var draft: SearchCriteria
     let datePresetSelection: Binding<String>
     let releaseYearSelection: Binding<Int>
     let releaseMonthSelection: Binding<Int>
@@ -533,14 +533,14 @@ private struct MacOSSearchBasicFilterPane: View {
             Section {
                 Picker("类型", selection: optionalSelection(\.genre)) {
                     Text("全部").tag("")
-                    ForEach(HanimeSearchOption.genres) { option in
+                    ForEach(SearchOption.genres) { option in
                         Text(option.title).tag(option.value ?? "")
                     }
                 }
 
                 Picker("排序", selection: optionalSelection(\.sort)) {
                     Text("默认").tag("")
-                    ForEach(HanimeSearchOption.sortOptions) { option in
+                    ForEach(SearchOption.sortOptions) { option in
                         Text(option.title).tag(option.value ?? "")
                     }
                 }
@@ -549,7 +549,7 @@ private struct MacOSSearchBasicFilterPane: View {
             Section {
                 Picker("日期范围", selection: datePresetSelection) {
                     Text("全部").tag("")
-                    ForEach(HanimeSearchOption.dateOptions) { option in
+                    ForEach(SearchOption.dateOptions) { option in
                         Text(option.title).tag(option.value ?? "")
                     }
                 }
@@ -570,7 +570,7 @@ private struct MacOSSearchBasicFilterPane: View {
 
                 Picker("时长", selection: optionalSelection(\.duration)) {
                     Text("全部").tag("")
-                    ForEach(HanimeSearchOption.durationOptions) { option in
+                    ForEach(SearchOption.durationOptions) { option in
                         Text(option.title).tag(option.value ?? "")
                     }
                 }
@@ -581,7 +581,7 @@ private struct MacOSSearchBasicFilterPane: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func optionalSelection(_ keyPath: WritableKeyPath<HanimeSearchCriteria, String?>) -> Binding<String> {
+    private func optionalSelection(_ keyPath: WritableKeyPath<SearchCriteria, String?>) -> Binding<String> {
         Binding {
             draft[keyPath: keyPath] ?? ""
         } set: { value in
@@ -592,7 +592,7 @@ private struct MacOSSearchBasicFilterPane: View {
 
 private struct MacOSSearchOptionPane: View {
     let title: String
-    let sections: [HanimeSearchOptionSection]
+    let sections: [SearchOptionSection]
     @Binding var selectedValues: [String]
     @State private var query = ""
 
@@ -600,7 +600,7 @@ private struct MacOSSearchOptionPane: View {
         Set(selectedValues)
     }
 
-    private var displayedSections: [HanimeSearchOptionSection] {
+    private var displayedSections: [SearchOptionSection] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return sections.compactMap { section in
             let options = section.options.filter { option in
@@ -612,7 +612,7 @@ private struct MacOSSearchOptionPane: View {
                     || (option.value?.localizedCaseInsensitiveContains(text) == true)
             }
             guard !options.isEmpty else { return nil }
-            return HanimeSearchOptionSection(title: section.title, options: options)
+            return SearchOptionSection(title: section.title, options: options)
         }
     }
 
@@ -674,7 +674,7 @@ private struct MacOSSearchOptionPane: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            HanaFlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+            FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                 chips()
             }
         }
@@ -684,7 +684,7 @@ private struct MacOSSearchOptionPane: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "所有选项都已选择" : "没有匹配选项"
     }
 
-    private func toggle(_ option: HanimeSearchOption) {
+    private func toggle(_ option: SearchOption) {
         guard let value = option.value, !value.isEmpty else { return }
         if selectedSet.contains(value) {
             remove(value)
@@ -745,16 +745,16 @@ private struct MacOSSearchOptionChip: View {
 }
 #endif
 
-private struct HanimeSearchFilterSheet: View {
-    @Binding var criteria: HanimeSearchCriteria
+private struct SearchFilterSheet: View {
+    @Binding var criteria: SearchCriteria
     let lockedQuery: String?
     let onSearch: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: HanimeSearchCriteria
+    @State private var draft: SearchCriteria
 
     init(
-        criteria: Binding<HanimeSearchCriteria>,
+        criteria: Binding<SearchCriteria>,
         lockedQuery: String? = nil,
         onSearch: @escaping () -> Void
     ) {
@@ -771,14 +771,14 @@ private struct HanimeSearchFilterSheet: View {
                 Section("基础") {
                     Picker("类型", selection: optionalSelection(\.genre)) {
                         Text("全部").tag("")
-                        ForEach(HanimeSearchOption.genres) { option in
+                        ForEach(SearchOption.genres) { option in
                             Text(option.title).tag(option.value ?? "")
                         }
                     }
 
                     Picker("排序", selection: optionalSelection(\.sort)) {
                         Text("默认").tag("")
-                        ForEach(HanimeSearchOption.sortOptions) { option in
+                        ForEach(SearchOption.sortOptions) { option in
                             Text(option.title).tag(option.value ?? "")
                         }
                     }
@@ -787,7 +787,7 @@ private struct HanimeSearchFilterSheet: View {
                 Section("时间") {
                     Picker("日期范围", selection: datePresetSelection) {
                         Text("全部").tag("")
-                        ForEach(HanimeSearchOption.dateOptions) { option in
+                        ForEach(SearchOption.dateOptions) { option in
                             Text(option.title).tag(option.value ?? "")
                         }
                     }
@@ -808,7 +808,7 @@ private struct HanimeSearchFilterSheet: View {
 
                     Picker("时长", selection: optionalSelection(\.duration)) {
                         Text("全部").tag("")
-                        ForEach(HanimeSearchOption.durationOptions) { option in
+                        ForEach(SearchOption.durationOptions) { option in
                             Text(option.title).tag(option.value ?? "")
                         }
                     }
@@ -816,9 +816,9 @@ private struct HanimeSearchFilterSheet: View {
 
                 Section("标签") {
                     NavigationLink {
-                        HanimeSearchOptionSelectionView(
+                        SearchOptionSelectionView(
                             title: "标签",
-                            sections: HanimeSearchOptionCatalog.tagSections,
+                            sections: SearchOptionCatalog.tagSections,
                             selectedValues: $draft.tags
                         )
                     } label: {
@@ -828,9 +828,9 @@ private struct HanimeSearchFilterSheet: View {
 
                 Section("厂商") {
                     NavigationLink {
-                        HanimeSearchOptionSelectionView(
+                        SearchOptionSelectionView(
                             title: "厂商",
-                            sections: HanimeSearchOptionCatalog.brandSections,
+                            sections: SearchOptionCatalog.brandSections,
                             selectedValues: $draft.brands
                         )
                     } label: {
@@ -841,19 +841,19 @@ private struct HanimeSearchFilterSheet: View {
             .hanaSheetChrome(title: "筛选")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
 
                 ToolbarItem(placement: .destructiveAction) {
-                    HanaSheetActionButton(title: "重置", systemImage: "eraser", role: .destructive) {
-                        draft = HanimeSearchCriteria.empty.applyingLockedQuery(lockedQuery)
+                    SheetActionButton(title: "重置", systemImage: "eraser", role: .destructive) {
+                        draft = SearchCriteria.empty.applyingLockedQuery(lockedQuery)
                     }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
+                    SheetActionButton(title: "完成", systemImage: "checkmark") {
                         criteria = draft.applyingLockedQuery(lockedQuery)
                         dismiss()
                         onSearch()
@@ -863,7 +863,7 @@ private struct HanimeSearchFilterSheet: View {
         }
     }
 
-    private func optionalSelection(_ keyPath: WritableKeyPath<HanimeSearchCriteria, String?>) -> Binding<String> {
+    private func optionalSelection(_ keyPath: WritableKeyPath<SearchCriteria, String?>) -> Binding<String> {
         Binding {
             draft[keyPath: keyPath] ?? ""
         } set: { value in
@@ -918,7 +918,7 @@ private extension View {
     @ViewBuilder
     func searchFilterSheet(
         isPresented: Binding<Bool>,
-        criteria: Binding<HanimeSearchCriteria>,
+        criteria: Binding<SearchCriteria>,
         lockedQuery: String?,
         onSearch: @escaping () -> Void
     ) -> some View {
@@ -926,7 +926,7 @@ private extension View {
         self
 #else
         sheet(isPresented: isPresented) {
-            HanimeSearchFilterSheet(criteria: criteria, lockedQuery: lockedQuery, onSearch: onSearch)
+            SearchFilterSheet(criteria: criteria, lockedQuery: lockedQuery, onSearch: onSearch)
         }
 #endif
     }
@@ -946,9 +946,9 @@ private struct SearchSelectionSummaryRow: View {
     }
 }
 
-private struct HanimeSearchOptionSelectionView: View {
+private struct SearchOptionSelectionView: View {
     let title: String
-    let sections: [HanimeSearchOptionSection]
+    let sections: [SearchOptionSection]
     @Binding var selectedValues: [String]
     @State private var query = ""
 
@@ -956,7 +956,7 @@ private struct HanimeSearchOptionSelectionView: View {
         Set(selectedValues)
     }
 
-    private var displayedSections: [HanimeSearchOptionSection] {
+    private var displayedSections: [SearchOptionSection] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return sections.compactMap { section in
             let options = section.options.filter { option in
@@ -968,7 +968,7 @@ private struct HanimeSearchOptionSelectionView: View {
                     || (option.value?.localizedCaseInsensitiveContains(text) == true)
             }
             guard !options.isEmpty else { return nil }
-            return HanimeSearchOptionSection(title: section.title, options: options)
+            return SearchOptionSection(title: section.title, options: options)
         }
     }
 
@@ -1036,7 +1036,7 @@ private struct HanimeSearchOptionSelectionView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "所有选项都已选择" : "没有匹配选项"
     }
 
-    private func toggle(_ option: HanimeSearchOption) {
+    private func toggle(_ option: SearchOption) {
         guard let value = option.value, !value.isEmpty else { return }
         if selectedSet.contains(value) {
             remove(value)

@@ -8,11 +8,11 @@ import AppKit
 #endif
 
 #if canImport(UIKit)
-struct HanaAVPlayerView: UIViewControllerRepresentable {
+struct PlayerView: UIViewControllerRepresentable {
     let player: AVPlayer?
     let allowsPictureInPicture: Bool
     var exitsFullScreenWhenPlaybackEnds = true
-    let gestureConfiguration: HanaPlayerGestureConfiguration
+    let gestureConfiguration: PlayerGestureConfiguration
     var fullscreenStatusOverlay: AnyView? = nil
     var onFullscreenChange: (Bool) -> Void = { _ in }
 
@@ -22,7 +22,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
-        HanaInterfaceOrientationController.watchForHinge(on: controller.view)
+        InterfaceOrientationController.watchForHinge(on: controller.view)
         configure(controller, context: context)
         context.coordinator.onFullscreenChange = onFullscreenChange
         context.coordinator.installGestures(on: controller)
@@ -65,7 +65,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
         private weak var playerViewController: AVPlayerViewController?
         private var retainedFullscreenController: AVPlayerViewController?
         private var wasDismantledDuringFullscreen = false
-        private var gestureConfiguration: HanaPlayerGestureConfiguration = .defaultValue
+        private var gestureConfiguration: PlayerGestureConfiguration = .defaultValue
         private var longPressRecognizer: UILongPressGestureRecognizer?
         private var longPressWasPlaying = false
         private var longPressBaseRate: Float = 1
@@ -78,7 +78,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
             _ playerViewController: AVPlayerViewController,
             willBeginFullScreenPresentationWithAnimationCoordinator transitionCoordinator: any UIViewControllerTransitionCoordinator
         ) {
-            HanaAVPlayerFullscreenState.begin()
+            PlayerFullscreenState.begin()
             isFullscreenActive = true
             reinstallFullscreenStatusOverlay(on: playerViewController)
             setFullscreenStatusOverlayVisible(true)
@@ -86,7 +86,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
             transitionCoordinator.animate(alongsideTransition: nil) { [weak self] context in
                 guard let self else { return }
                 if context.isCancelled {
-                    HanaAVPlayerFullscreenState.end()
+                    PlayerFullscreenState.end()
                     self.isFullscreenActive = false
                     self.setFullscreenStatusOverlayVisible(false)
                     self.onFullscreenChange(false)
@@ -96,7 +96,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
                     self.setFullscreenStatusOverlayVisible(true)
                     // Not earlier: UIKit refuses to turn the interface while
                     // the full-screen transition is running.
-                    HanaInterfaceOrientationController.videoFullscreenDidBegin(
+                    InterfaceOrientationController.videoFullscreenDidBegin(
                         presentationSize: playerViewController.player?.currentItem?.presentationSize ?? .zero
                     )
                 }
@@ -125,8 +125,8 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
                 if shouldResumePlayback {
                     player?.playImmediately(atRate: resumeRate)
                 }
-                HanaAVPlayerFullscreenState.end()
-                HanaInterfaceOrientationController.videoFullscreenDidEnd()
+                PlayerFullscreenState.end()
+                InterfaceOrientationController.videoFullscreenDidEnd()
                 self.onFullscreenChange(false)
                 self.releaseAfterFullscreenIfNeeded()
             }
@@ -158,7 +158,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
             longPressRecognizer = longPress
         }
 
-        func updateGestureConfiguration(_ configuration: HanaPlayerGestureConfiguration) {
+        func updateGestureConfiguration(_ configuration: PlayerGestureConfiguration) {
             gestureConfiguration = configuration.normalized
             longPressRecognizer?.isEnabled = true
         }
@@ -248,7 +248,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
         func retainUntilFullscreenEnds(_ controller: AVPlayerViewController) {
             wasDismantledDuringFullscreen = true
             retainedFullscreenController = controller
-            HanaAVPlayerFullscreenRetainer.retain(self)
+            PlayerFullscreenRetainer.retain(self)
         }
 
         private func releaseAfterFullscreenIfNeeded() {
@@ -258,7 +258,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
             }
             retainedFullscreenController = nil
             wasDismantledDuringFullscreen = false
-            HanaAVPlayerFullscreenRetainer.release(self)
+            PlayerFullscreenRetainer.release(self)
         }
 
         func gestureRecognizer(
@@ -330,11 +330,11 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
     }
 }
 #elseif canImport(AppKit)
-struct HanaAVPlayerView: NSViewRepresentable {
+struct PlayerView: NSViewRepresentable {
     let player: AVPlayer?
     let allowsPictureInPicture: Bool
     var exitsFullScreenWhenPlaybackEnds = true
-    let gestureConfiguration: HanaPlayerGestureConfiguration
+    let gestureConfiguration: PlayerGestureConfiguration
     var fullscreenStatusOverlay: AnyView? = nil
     var onFullscreenChange: (Bool) -> Void = { _ in }
 
@@ -379,7 +379,7 @@ struct HanaAVPlayerView: NSViewRepresentable {
         private var fullscreenStatusConstraints: [NSLayoutConstraint] = []
 
         func playerViewWillEnterFullScreen(_ playerView: AVPlayerView) {
-            HanaAVPlayerFullscreenState.begin()
+            PlayerFullscreenState.begin()
             isFullscreenActive = true
             reinstallFullscreenStatusOverlay(on: playerView)
             setFullscreenStatusOverlayVisible(true)
@@ -398,7 +398,7 @@ struct HanaAVPlayerView: NSViewRepresentable {
         func playerViewDidExitFullScreen(_ playerView: AVPlayerView) {
             isFullscreenActive = false
             setFullscreenStatusOverlayVisible(false)
-            HanaAVPlayerFullscreenState.end()
+            PlayerFullscreenState.end()
             onFullscreenChange(false)
         }
 
@@ -493,7 +493,7 @@ struct HanaAVPlayerView: NSViewRepresentable {
 #endif
 
 @MainActor
-enum HanaAVPlayerFullscreenState {
+enum PlayerFullscreenState {
     private static var activePresentationCount = 0
 
     static var isActive: Bool {
@@ -511,29 +511,29 @@ enum HanaAVPlayerFullscreenState {
 
 #if canImport(UIKit)
 @MainActor
-private enum HanaAVPlayerFullscreenRetainer {
+private enum PlayerFullscreenRetainer {
     private static var coordinators: [ObjectIdentifier: AnyObject] = [:]
 
-    static func retain(_ coordinator: HanaAVPlayerView.Coordinator) {
+    static func retain(_ coordinator: PlayerView.Coordinator) {
         coordinators[ObjectIdentifier(coordinator)] = coordinator
     }
 
-    static func release(_ coordinator: HanaAVPlayerView.Coordinator) {
+    static func release(_ coordinator: PlayerView.Coordinator) {
         coordinators.removeValue(forKey: ObjectIdentifier(coordinator))
     }
 }
 #endif
 
-struct HanaPlayerGestureConfiguration: Equatable {
+struct PlayerGestureConfiguration: Equatable {
     var longPressRate: Double
 
-    static let defaultValue = HanaPlayerGestureConfiguration(
-        longPressRate: HanaPlaybackSpeedCatalog.defaultLongPressRate
+    static let defaultValue = PlayerGestureConfiguration(
+        longPressRate: PlaybackSpeedCatalog.defaultLongPressRate
     )
 
-    var normalized: HanaPlayerGestureConfiguration {
-        HanaPlayerGestureConfiguration(
-            longPressRate: HanaPlaybackSpeedCatalog.normalizedLongPressRate(longPressRate)
+    var normalized: PlayerGestureConfiguration {
+        PlayerGestureConfiguration(
+            longPressRate: PlaybackSpeedCatalog.normalizedLongPressRate(longPressRate)
         )
     }
 }

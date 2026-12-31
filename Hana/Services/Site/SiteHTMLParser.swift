@@ -1,7 +1,7 @@
 import Foundation
 import SwiftSoup
 
-enum HanimeParseError: LocalizedError {
+enum ParseError: LocalizedError {
     case missingRequiredField(String)
 
     var errorDescription: String? {
@@ -12,7 +12,7 @@ enum HanimeParseError: LocalizedError {
     }
 }
 
-struct HanimeHTMLParser {
+struct SiteHTMLParser {
     private struct HomeRecommendationDescriptor {
         let key: String
         let title: String
@@ -36,17 +36,17 @@ struct HanimeHTMLParser {
 
     let baseURL: URL
 
-    func parseHome(_ html: String) throws -> HanimeHomePage {
+    func parseHome(_ html: String) throws -> HomePage {
         let body = try documentBody(from: html)
         let banner = try parseBanner(from: body)
         let rowElements = try body.select("div[id=home-rows-wrapper] > div").array()
 
-        let sections = try Self.homeRecommendationDescriptors.compactMap { descriptor -> HanimeHomeSection? in
+        let sections = try Self.homeRecommendationDescriptors.compactMap { descriptor -> HomeSection? in
             guard rowElements.indices.contains(descriptor.sourceIndex) else { return nil }
             let element = rowElements[descriptor.sourceIndex]
             let videos = try parseVideoCards(in: element)
             guard !videos.isEmpty else { return nil }
-            return HanimeHomeSection(
+            return HomeSection(
                 key: descriptor.key,
                 title: descriptor.title,
                 videos: videos
@@ -54,13 +54,13 @@ struct HanimeHTMLParser {
         }
 
         guard !sections.isEmpty else {
-            throw HanimeParseError.missingRequiredField("home recommendations")
+            throw ParseError.missingRequiredField("home recommendations")
         }
 
-        return HanimeHomePage(banner: banner, sections: sections)
+        return HomePage(banner: banner, sections: sections)
     }
 
-    func parseSearch(_ html: String) throws -> [HanimeInfo] {
+    func parseSearch(_ html: String) throws -> [VideoItem] {
         let body = try documentBody(from: html)
         if let normalRoot = try body.select("div.content-padding-new").first() {
             return try parseNormalCards(in: normalRoot)
@@ -71,7 +71,7 @@ struct HanimeHTMLParser {
         return []
     }
 
-    func parseCurrentUser(_ html: String) throws -> HanimeUserProfile? {
+    func parseCurrentUser(_ html: String) throws -> UserProfile? {
         let body = try documentBody(from: html)
         guard let userInfo = try body.select("div#user-modal-dp-wrapper").first(),
               let username = try userInfo.select("#user-modal-name").first()?.text().trimmedNonEmpty(),
@@ -80,20 +80,20 @@ struct HanimeHTMLParser {
             return nil
         }
 
-        return HanimeUserProfile(
+        return UserProfile(
             id: id,
             username: username,
             avatarURL: try firstURL(from: userInfo.select("img").first(), attribute: "src")
         )
     }
 
-    func parseAccountVideoList(_ html: String) throws -> HanimeAccountVideoList {
+    func parseAccountVideoList(_ html: String) throws -> AccountVideoList {
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let description = try body.getElementById("playlist-show-description")?.ownText().trimmedNonEmpty()
         let root = try body.select(".horizontal-row").first() ?? body
         let videos = try parseAccountCards(in: root, selector: "div[class^=user-tab-item-wrapper]")
-        return HanimeAccountVideoList(
+        return AccountVideoList(
             videos: videos,
             description: description,
             csrfToken: csrfToken,
@@ -101,13 +101,13 @@ struct HanimeHTMLParser {
         )
     }
 
-    func parsePlaylistItems(_ html: String) throws -> HanimeAccountVideoList {
+    func parsePlaylistItems(_ html: String) throws -> AccountVideoList {
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let description = try body.select("p.playlist-description").first()?.text().trimmedNonEmpty()
         let root = try body.select(".playlist-video-list").first() ?? body
         let videos = try parseAccountCards(in: root, selector: "div[class^=user-tab-item-wrapper]")
-        return HanimeAccountVideoList(
+        return AccountVideoList(
             videos: videos,
             description: description,
             csrfToken: csrfToken,
@@ -115,20 +115,20 @@ struct HanimeHTMLParser {
         )
     }
 
-    func parsePlaylists(_ html: String) throws -> HanimePlaylistsPage {
+    func parsePlaylists(_ html: String) throws -> PlaylistsPage {
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let playlists = try body.select("div[class^=user-tab-item-wrapper]").array().compactMap { element in
             try parsePlaylistSummary(from: element)
         }
-        return HanimePlaylistsPage(
+        return PlaylistsPage(
             playlists: playlists,
             csrfToken: csrfToken,
             maxPage: try parseMaxPage(from: body)
         )
     }
 
-    func parseSubscriptions(_ html: String) throws -> HanimeSubscriptionsPage {
+    func parseSubscriptions(_ html: String) throws -> SubscriptionsPage {
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let artists = try body.select("div.subscriptions-nav div.subscriptions-artist-card").array().compactMap { card in
@@ -136,7 +136,7 @@ struct HanimeHTMLParser {
         }
         let videoRoot = try body.select("div.content-padding-new").first() ?? body
         let videos = try parseAccountCards(in: videoRoot, selector: "div[class^=video-item-container]")
-        return HanimeSubscriptionsPage(
+        return SubscriptionsPage(
             artists: artists,
             videos: videos,
             csrfToken: csrfToken,
@@ -144,13 +144,13 @@ struct HanimeHTMLParser {
         )
     }
 
-    func parseVideo(_ html: String, videoCode: String) throws -> HanimeVideo {
+    func parseVideo(_ html: String, videoCode: String) throws -> Video {
         let body = try documentBody(from: html)
         let documentTitle = try body.ownerDocument()?.title().trimmedNonEmpty()
         let title = try body.select("#shareBtn-title").first()?.text().trimmedNonEmpty()
             ?? documentTitle
             ?? {
-                throw HanimeParseError.missingRequiredField("title")
+                throw ParseError.missingRequiredField("title")
             }()
 
         let videoElement = try body.select("video#player").first()
@@ -187,7 +187,7 @@ struct HanimeHTMLParser {
         let listState = try parseVideoListState(from: body)
         let originalComicURL = try firstURL(from: body.select("a.video-comic-btn").first(), attribute: "href")
 
-        return HanimeVideo(
+        return Video(
             videoCode: videoCode,
             title: title,
             coverURL: coverURL,
@@ -209,7 +209,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    func parseComments(_ json: String) throws -> HanimeCommentsPage {
+    func parseComments(_ json: String) throws -> CommentsPage {
         let html = try htmlFragment(from: json, key: "comments")
         let body = try documentBody(from: html)
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
@@ -217,7 +217,7 @@ struct HanimeHTMLParser {
         let root = try body.getElementById("comment-start")
         // 2025-11 起每条评论是一个 div.comment-item-block；旧结构是每 4 个兄弟节点一条。
         let blocks = try root?.getElementsByClass("comment-item-block").array() ?? []
-        let comments: [HanimeComment]
+        let comments: [Comment]
         if !blocks.isEmpty {
             comments = try blocks.compactMap(parseCommentBlock)
         } else {
@@ -231,7 +231,7 @@ struct HanimeHTMLParser {
         let sentinel = try body.getElementById("comment-scroll-sentinel")
         let hasMore = try sentinel?.attr("data-has-more") == "1"
         let nextOffset = try sentinel?.attr("data-next-offset").trimmedNonEmpty().flatMap(Int.init)
-        return HanimeCommentsPage(
+        return CommentsPage(
             comments: comments,
             currentUserID: currentUserID,
             csrfToken: csrfToken,
@@ -240,10 +240,10 @@ struct HanimeHTMLParser {
     }
 
     /// 首批之后的评论：`loadComment?offset=` 返回 `{items_html, has_more, next_offset}`。
-    func parseMoreComments(_ json: String) throws -> HanimeCommentsPage {
+    func parseMoreComments(_ json: String) throws -> CommentsPage {
         let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
         guard let dictionary = object as? [String: Any] else {
-            throw HanimeParseError.missingRequiredField("items_html")
+            throw ParseError.missingRequiredField("items_html")
         }
         // 字段缺失或类型不对时按「没有更多」处理，与网站前端一致。
         let html = dictionary["items_html"] as? String ?? ""
@@ -252,7 +252,7 @@ struct HanimeHTMLParser {
         let hasMore = (dictionary["has_more"] as? Bool) == true
         let nextOffset = (dictionary["next_offset"] as? NSNumber)?.intValue
             ?? (dictionary["next_offset"] as? String).flatMap(Int.init)
-        return HanimeCommentsPage(
+        return CommentsPage(
             comments: comments,
             currentUserID: nil,
             csrfToken: nil,
@@ -260,7 +260,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseCommentBlock(_ block: Element) throws -> HanimeComment? {
+    private func parseCommentBlock(_ block: Element) throws -> Comment? {
         guard var comment = try parseCommentGroup(block.outerHtml(), isChildComment: false) else {
             return nil
         }
@@ -270,13 +270,13 @@ struct HanimeHTMLParser {
         return comment
     }
 
-    func parseCommentReplies(_ json: String) throws -> HanimeCommentsPage {
+    func parseCommentReplies(_ json: String) throws -> CommentsPage {
         let html = try htmlFragment(from: json, key: "replies")
         let body = try documentBody(from: html)
         let root = try body.select("div[id^=reply-start]").first()
         let children = root?.children().array() ?? []
         // 2026-12 起每条回复是一个 div[data-reply-id]；旧结构是「基本信息 + 点赞表单」两个兄弟节点。
-        var comments = [HanimeComment]()
+        var comments = [Comment]()
         var index = 0
         while index < children.count {
             let current = children[index]
@@ -296,17 +296,17 @@ struct HanimeHTMLParser {
                 index += 1
             }
         }
-        return HanimeCommentsPage(comments: comments, currentUserID: nil, csrfToken: nil)
+        return CommentsPage(comments: comments, currentUserID: nil, csrfToken: nil)
     }
 
     private func documentBody(from html: String) throws -> Element {
         guard let body = try SwiftSoup.parse(html, baseURL.absoluteString).body() else {
-            throw HanimeParseError.missingRequiredField("body")
+            throw ParseError.missingRequiredField("body")
         }
         return body
     }
 
-    private func parseBanner(from body: Element) throws -> HanimeBanner? {
+    private func parseBanner(from body: Element) throws -> HomeBanner? {
         guard let bannerWrapper = try body.select("div[id=home-banner-wrapper]").first() else {
             return nil
         }
@@ -331,7 +331,7 @@ struct HanimeHTMLParser {
             .first
 
         guard let title, coverURL != nil else { return nil }
-        return HanimeBanner(
+        return HomeBanner(
             title: title,
             description: description,
             coverURL: coverURL,
@@ -339,7 +339,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseVideoCards(in element: Element) throws -> [HanimeInfo] {
+    private func parseVideoCards(in element: Element) throws -> [VideoItem] {
         let normalCards = try parseNormalCards(in: element)
         if !normalCards.isEmpty {
             return normalCards.deduplicatedByVideoCode()
@@ -347,14 +347,14 @@ struct HanimeHTMLParser {
         return try parseSimplifiedCards(in: element).deduplicatedByVideoCode()
     }
 
-    private func parseNormalCards(in root: Element) throws -> [HanimeInfo] {
+    private func parseNormalCards(in root: Element) throws -> [VideoItem] {
         try root.select("div[class^=horizontal-card], div.pure-grid-card")
             .array()
             .compactMap(parseNormalCard)
             .deduplicatedByVideoCode()
     }
 
-    private func parseAccountCards(in root: Element, selector: String) throws -> [HanimeInfo] {
+    private func parseAccountCards(in root: Element, selector: String) throws -> [VideoItem] {
         try root.select(selector)
             .array()
             .compactMap { element in
@@ -368,8 +368,8 @@ struct HanimeHTMLParser {
             .deduplicatedByVideoCode()
     }
 
-    private func parseSimplifiedCards(in root: Element) throws -> [HanimeInfo] {
-        var videos = [HanimeInfo]()
+    private func parseSimplifiedCards(in root: Element) throws -> [VideoItem] {
+        var videos = [VideoItem]()
         for link in try root.select("a[href]").array() {
             guard try link.select("div.home-rows-videos-div").first() != nil,
                   let info = try parseSimplifiedCard(from: link) else {
@@ -380,7 +380,7 @@ struct HanimeHTMLParser {
         return videos.deduplicatedByVideoCode()
     }
 
-    private func parseNormalCard(from element: Element) throws -> HanimeInfo? {
+    private func parseNormalCard(from element: Element) throws -> VideoItem? {
         let title = try element.select("div.title, h4.video-title, div.grid-title")
             .first()?
             .text()
@@ -419,7 +419,7 @@ struct HanimeHTMLParser {
             uploadTime = try timeSpan?.text().trimmedNonEmpty()
         }
 
-        return HanimeInfo(
+        return VideoItem(
             title: title,
             coverURL: coverURL,
             videoCode: code,
@@ -441,7 +441,7 @@ struct HanimeHTMLParser {
         return links.first { videoCode(from: $0) != nil }
     }
 
-    private func parsePlaylistSummary(from element: Element) throws -> HanimePlaylistSummary? {
+    private func parsePlaylistSummary(from element: Element) throws -> PlaylistSummary? {
         let link = try element.select("a.video-link, a[href]").array()
             .lazy
             .compactMap { try? $0.attr("abs:href") }
@@ -456,7 +456,7 @@ struct HanimeHTMLParser {
         let totalText = try element.select("div.stat-item").first()?.text()
         let totalDigits = totalText?.filter { $0.isNumber }
         let total = totalDigits.flatMap(Int.init) ?? 0
-        return HanimePlaylistSummary(
+        return PlaylistSummary(
             listCode: listCode,
             title: title,
             total: total,
@@ -464,7 +464,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseSubscriptionArtist(from element: Element) throws -> HanimeSubscriptionArtist? {
+    private func parseSubscriptionArtist(from element: Element) throws -> SubscriptionArtist? {
         guard let name = try element.select("div.card-mobile-title").first()?.text().trimmedNonEmpty() else {
             return nil
         }
@@ -474,7 +474,7 @@ struct HanimeHTMLParser {
             ?? element.attr("data-user-id").trimmedNonEmpty()
         let artistID = try element.select("input[name=subscribe-artist-id]").first()?.attr("value").trimmedNonEmpty()
             ?? element.attr("data-artist-id").trimmedNonEmpty()
-        return HanimeSubscriptionArtist(
+        return SubscriptionArtist(
             name: name,
             avatarURL: try firstURL(from: avatarElement, attribute: "src"),
             userID: userID,
@@ -482,7 +482,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseSimplifiedCard(from link: Element) throws -> HanimeInfo? {
+    private func parseSimplifiedCard(from link: Element) throws -> VideoItem? {
         let href = try link.attr("abs:href")
         guard let code = videoCode(from: href) else { return nil }
 
@@ -492,7 +492,7 @@ struct HanimeHTMLParser {
             ?? image?.attr("alt").trimmedNonEmpty()
 
         guard let title else { return nil }
-        return HanimeInfo(
+        return VideoItem(
             title: title,
             coverURL: coverURL,
             videoCode: code,
@@ -567,14 +567,14 @@ struct HanimeHTMLParser {
         }
     }
 
-    private func parseRelatedVideos(from body: Element) throws -> [HanimeInfo] {
+    private func parseRelatedVideos(from body: Element) throws -> [VideoItem] {
         guard let relatedRoot = try body.select("#related-tabcontent").first() else {
             return []
         }
         return try parseVideoCards(in: relatedRoot)
     }
 
-    private func parseVideoSeries(from body: Element, currentVideoCode: String) throws -> HanimeVideoSeries? {
+    private func parseVideoSeries(from body: Element, currentVideoCode: String) throws -> VideoSeries? {
         let wrapper = try body.select("div.video-playlist-wrapper").first()
             ?? body.getElementById("video-playlist-wrapper")
         guard let wrapper,
@@ -584,7 +584,7 @@ struct HanimeHTMLParser {
 
         let children = scroll.children().array()
         let newCards = children.filter { $0.hasClass("playlist-hover-wrap") }
-        let candidates: [HanimeSeriesVideo]
+        let candidates: [SeriesVideo]
         if !newCards.isEmpty {
             candidates = try newCards.compactMap(parseNewSeriesVideo)
         } else {
@@ -599,10 +599,10 @@ struct HanimeHTMLParser {
         let title = try wrapper.select("#playlist-top-block h4 a").first()?.text().trimmedNonEmpty()
             ?? wrapper.select("#playlist-top-block h4").first()?.text().trimmedNonEmpty()
             ?? wrapper.select("div > div > h4").first()?.text().trimmedNonEmpty()
-        return HanimeVideoSeries(title: title, videos: videos)
+        return VideoSeries(title: title, videos: videos)
     }
 
-    private func parseNewSeriesVideo(from element: Element) throws -> HanimeSeriesVideo? {
+    private func parseNewSeriesVideo(from element: Element) throws -> SeriesVideo? {
         var href = try element.attr("data-href").trimmedNonEmpty()
         if href == nil {
             href = try primaryVideoLink(in: element)
@@ -615,7 +615,7 @@ struct HanimeHTMLParser {
 
         let thumbnail = try element.select(".thumb-container").first() ?? element
         let stats = try thumbnail.select(".stat-item").array()
-        return HanimeSeriesVideo(
+        return SeriesVideo(
             videoCode: videoCode,
             title: title,
             coverURL: try firstURL(from: thumbnail.select("img.main-thumb, img").first(), attribute: "src"),
@@ -629,7 +629,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseLegacySeriesVideo(from element: Element) throws -> HanimeSeriesVideo? {
+    private func parseLegacySeriesVideo(from element: Element) throws -> SeriesVideo? {
         var href: String?
         if element.tagName() == "a" {
             href = try element.attr("abs:href").trimmedNonEmpty()
@@ -653,7 +653,7 @@ struct HanimeHTMLParser {
 
         let metadata = try panel.select("div[class*=card-mobile-duration]").array()
         let panelText = try panel.text()
-        return HanimeSeriesVideo(
+        return SeriesVideo(
             videoCode: videoCode,
             title: title,
             coverURL: try firstURL(from: image, attribute: "src"),
@@ -668,10 +668,10 @@ struct HanimeHTMLParser {
     }
 
     private func normalizedSeriesVideos(
-        _ candidates: [HanimeSeriesVideo],
+        _ candidates: [SeriesVideo],
         currentVideoCode: String
-    ) -> [HanimeSeriesVideo] {
-        var videos: [HanimeSeriesVideo] = []
+    ) -> [SeriesVideo] {
+        var videos: [SeriesVideo] = []
         var indexByCode: [String: Int] = [:]
 
         for candidate in candidates {
@@ -693,10 +693,10 @@ struct HanimeHTMLParser {
     }
 
     private func mergeSeriesVideo(
-        _ first: HanimeSeriesVideo,
-        with duplicate: HanimeSeriesVideo
-    ) -> HanimeSeriesVideo {
-        HanimeSeriesVideo(
+        _ first: SeriesVideo,
+        with duplicate: SeriesVideo
+    ) -> SeriesVideo {
+        SeriesVideo(
             videoCode: first.videoCode,
             title: first.title,
             coverURL: first.coverURL ?? duplicate.coverURL,
@@ -710,8 +710,8 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func seriesVideo(_ video: HanimeSeriesVideo, isCurrent: Bool) -> HanimeSeriesVideo {
-        HanimeSeriesVideo(
+    private func seriesVideo(_ video: SeriesVideo, isCurrent: Bool) -> SeriesVideo {
+        SeriesVideo(
             videoCode: video.videoCode,
             title: video.title,
             coverURL: video.coverURL,
@@ -725,7 +725,7 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseArtist(from body: Element) throws -> HanimeArtist? {
+    private func parseArtist(from body: Element) throws -> Artist? {
         let nameElement = try body.getElementById("video-artist-name")
         guard let name = try nameElement?.text().trimmedNonEmpty(),
               let genre = try nameElement?.nextElementSibling()?.text().trimmedNonEmpty() else {
@@ -741,16 +741,16 @@ struct HanimeHTMLParser {
         let artistID = try subscriptionRoot.select("input[name=subscribe-artist-id]").first()?.attr("value").trimmedNonEmpty()
         let subscribeStatusElement = try subscriptionRoot.select("input[name=subscribe-status]").first()
         let subscribeStatus = try subscribeStatusElement?.attr("value").trimmingCharacters(in: .whitespacesAndNewlines)
-        var subscription: HanimeArtist.Subscription?
+        var subscription: Artist.Subscription?
         if let userID, let artistID, let subscribeStatus {
-            subscription = HanimeArtist.Subscription(
+            subscription = Artist.Subscription(
                 userID: userID,
                 artistID: artistID,
                 isSubscribed: subscribeStatus == "1"
             )
         }
 
-        return HanimeArtist(
+        return Artist(
             name: name,
             avatarURL: avatarURL,
             genre: genre,
@@ -758,13 +758,13 @@ struct HanimeHTMLParser {
         )
     }
 
-    private func parseVideoListState(from body: Element) throws -> HanimeVideoListState? {
-        let playlists = try body.select("div[class~=playlist-checkbox-wrapper]").array().compactMap { element -> HanimeVideoListState.Playlist? in
+    private func parseVideoListState(from body: Element) throws -> VideoListState? {
+        let playlists = try body.select("div[class~=playlist-checkbox-wrapper]").array().compactMap { element -> VideoListState.Playlist? in
             let title = try element.select("span").first()?.ownText().trimmedNonEmpty()
             let input = try element.select("input").first()
             let code = try input?.attr("id").trimmedNonEmpty()
             guard let title, let code else { return nil }
-            return HanimeVideoListState.Playlist(
+            return VideoListState.Playlist(
                 code: code,
                 title: title,
                 isSelected: input?.hasAttr("checked") == true
@@ -776,7 +776,7 @@ struct HanimeHTMLParser {
         let isWatchLater = watchLaterInput?.hasAttr("checked") == true
         let watchLaterCode = try watchLaterInput?.attr("id").trimmedNonEmpty()
         guard isWatchLater || !playlists.isEmpty else { return nil }
-        return HanimeVideoListState(isWatchLater: isWatchLater, watchLaterCode: watchLaterCode, playlists: playlists)
+        return VideoListState(isWatchLater: isWatchLater, watchLaterCode: watchLaterCode, playlists: playlists)
     }
 
     private func htmlFragment(from json: String, key: String) throws -> String {
@@ -784,7 +784,7 @@ struct HanimeHTMLParser {
         let object = try JSONSerialization.jsonObject(with: data)
         guard let dictionary = object as? [String: Any],
               let value = dictionary[key] else {
-            throw HanimeParseError.missingRequiredField(key)
+            throw ParseError.missingRequiredField(key)
         }
         if let html = value as? String {
             return html
@@ -792,7 +792,7 @@ struct HanimeHTMLParser {
         return String(describing: value)
     }
 
-    private func parseCommentGroup(_ html: String, isChildComment: Bool) throws -> HanimeComment? {
+    private func parseCommentGroup(_ html: String, isChildComment: Bool) throws -> Comment? {
         guard let body = try SwiftSoup.parse(html, baseURL.absoluteString).body() else {
             return nil
         }
@@ -808,7 +808,7 @@ struct HanimeHTMLParser {
             .last?
             .trimmedNonEmpty()
         let replyCountText = try body.select("div.load-replies-btn").text()
-        let post = try HanimeCommentPost(
+        let post = try CommentPost(
             foreignID: body.getElementById("foreign_id")?.attr("value").trimmedNonEmpty(),
             isPositive: body.getElementById("is_positive")?.attr("value") == "1",
             likeUserID: body.select("input[name=comment-like-user-id]").first()?.attr("value").trimmedNonEmpty(),
@@ -818,7 +818,7 @@ struct HanimeHTMLParser {
             unlikeCommentStatus: body.select("input[name=unlike-comment-status]").first()?.attr("value") == "1"
         )
 
-        return HanimeComment(
+        return Comment(
             avatarURL: try firstURL(from: body.select("img").first(), attribute: "src"),
             username: username,
             date: date,

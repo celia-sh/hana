@@ -4,7 +4,7 @@ import UIKit
 #endif
 
 struct VideoSeriesSection: View {
-  let series: HanimeVideoSeries
+  let series: VideoSeries
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -21,13 +21,13 @@ struct VideoSeriesSection: View {
       }
 
       ScrollViewReader { proxy in
-        HanaHorizontalFadingScrollView(
+        HorizontalFadingScrollView(
           contentLeadingPadding: horizontalScrollOverflow + 1,
           contentTrailingPadding: horizontalScrollOverflow + 1
         ) {
           LazyHStack(alignment: .top, spacing: 12) {
             ForEach(series.videos) { video in
-              NavigationLink(value: HanaRoute.video(video.videoCode)) {
+              NavigationLink(value: Route.video(video.videoCode)) {
                 VideoSeriesCard(video: video)
               }
               .buttonStyle(.plain)
@@ -60,13 +60,13 @@ struct VideoSeriesSection: View {
 }
 
 private struct VideoSeriesCard: View {
-  let video: HanimeSeriesVideo
+  let video: SeriesVideo
 
   private let width: CGFloat = 196
 
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
-      HanaVideoGridCard(
+      VideoGridCard(
         title: video.title,
         videoCode: video.videoCode,
         coverURL: video.coverURL,
@@ -116,19 +116,19 @@ private struct VideoSeriesCard: View {
     .accessibilityAddTraits(video.isCurrent ? .isSelected : [])
   }
 
-  private var cardStyle: HanaVideoGridCardStyle {
-    var style = HanaVideoGridCardStyle.plain
+  private var cardStyle: VideoGridCardStyle {
+    var style = VideoGridCardStyle.plain
     style.titleFont = .subheadline.weight(.semibold)
     return style
   }
 
-  private var cardMetadata: [HanaVideoMetadataItem] {
-    var items: [HanaVideoMetadataItem] = []
+  private var cardMetadata: [VideoMetadataItem] {
+    var items: [VideoMetadataItem] = []
     if let duration = video.duration {
-      items.append(HanaVideoMetadataItem(duration, systemImage: "clock"))
+      items.append(VideoMetadataItem(duration, systemImage: "clock"))
     }
     if let views = video.views {
-      items.append(HanaVideoMetadataItem(views, systemImage: "eye"))
+      items.append(VideoMetadataItem(views, systemImage: "eye"))
     }
     return items
   }

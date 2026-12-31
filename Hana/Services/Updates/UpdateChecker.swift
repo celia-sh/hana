@@ -1,11 +1,11 @@
 import Foundation
 import Observation
 
-struct HanaAvailableUpdate: Identifiable, Equatable, Sendable {
+struct AvailableUpdate: Identifiable, Equatable, Sendable {
     var id: String { latestVersion.displayText }
 
-    let currentVersion: HanaReleaseVersion
-    let latestVersion: HanaReleaseVersion
+    let currentVersion: ReleaseVersion
+    let latestVersion: ReleaseVersion
     let releaseName: String
     let releaseNotes: String
     let releaseURL: URL
@@ -19,13 +19,13 @@ struct HanaAvailableUpdate: Identifiable, Equatable, Sendable {
     }
 }
 
-enum HanaUpdateCheckResult: Equatable, Sendable {
-    case updateAvailable(HanaAvailableUpdate)
-    case upToDate(HanaReleaseVersion)
+enum UpdateCheckResult: Equatable, Sendable {
+    case updateAvailable(AvailableUpdate)
+    case upToDate(ReleaseVersion)
     case noRelease
 }
 
-enum HanaUpdateLinkDestination: String, CaseIterable, Identifiable {
+enum UpdateLinkDestination: String, CaseIterable, Identifiable {
     case github
     case altStore
     case sideStore
@@ -33,7 +33,7 @@ enum HanaUpdateLinkDestination: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static let defaultValue = HanaUpdateLinkDestination.github.rawValue
+    static let defaultValue = UpdateLinkDestination.github.rawValue
 
     var title: String {
         switch self {
@@ -79,7 +79,7 @@ enum HanaUpdateLinkDestination: String, CaseIterable, Identifiable {
     }
 }
 
-enum HanaUpdateCheckError: LocalizedError {
+enum UpdateCheckError: LocalizedError {
     case invalidResponse
     case httpStatus(Int)
     case invalidCurrentVersion
@@ -101,14 +101,14 @@ enum HanaUpdateCheckError: LocalizedError {
 
 @Observable
 @MainActor
-final class HanaUpdateChecker {
+final class UpdateChecker {
     static let repositoryURL = URL(string: "https://github.com/celia-sh/Hana")!
     static let releasesURL = URL(string: "https://github.com/celia-sh/Hana/releases")!
     private static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/celia-sh/Hana/releases/latest")!
     private static let automaticCheckInterval: TimeInterval = 24 * 60 * 60
 
     var isChecking = false
-    var availableUpdate: HanaAvailableUpdate?
+    var availableUpdate: AvailableUpdate?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let bundle: Bundle
@@ -128,13 +128,13 @@ final class HanaUpdateChecker {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.timeoutIntervalForRequest = 12
-            configuration.connectionProxyDictionary = HanaNetworkProxySettings.current(defaults: defaults).connectionProxyDictionary
+            configuration.connectionProxyDictionary = NetworkProxySettings.current(defaults: defaults).connectionProxyDictionary
             self.session = URLSession(configuration: configuration)
         }
     }
 
     func checkAutomaticallyIfNeeded() async {
-        guard defaults.object(forKey: HanaSettingsKey.autoCheckForUpdates) as? Bool ?? true else { return }
+        guard defaults.object(forKey: SettingsKey.autoCheckForUpdates) as? Bool ?? true else { return }
         guard shouldRunAutomaticCheck else { return }
 
         do {
@@ -148,23 +148,23 @@ final class HanaUpdateChecker {
         }
     }
 
-    func checkManually() async throws -> HanaUpdateCheckResult {
+    func checkManually() async throws -> UpdateCheckResult {
         defer { markChecked() }
         return try await checkForUpdates()
     }
 
     private var shouldRunAutomaticCheck: Bool {
-        guard let lastCheck = defaults.object(forKey: HanaSettingsKey.lastUpdateCheckDate) as? Date else {
+        guard let lastCheck = defaults.object(forKey: SettingsKey.lastUpdateCheckDate) as? Date else {
             return true
         }
         return Date().timeIntervalSince(lastCheck) >= Self.automaticCheckInterval
     }
 
     private func markChecked() {
-        defaults.set(Date(), forKey: HanaSettingsKey.lastUpdateCheckDate)
+        defaults.set(Date(), forKey: SettingsKey.lastUpdateCheckDate)
     }
 
-    private func checkForUpdates() async throws -> HanaUpdateCheckResult {
+    private func checkForUpdates() async throws -> UpdateCheckResult {
         guard !isChecking else {
             if let availableUpdate {
                 return .updateAvailable(availableUpdate)
@@ -181,12 +181,12 @@ final class HanaUpdateChecker {
         }
 
         let current = try currentVersion()
-        guard let latest = HanaReleaseVersion(release.tagName) else {
-            throw HanaUpdateCheckError.invalidReleaseVersion(release.tagName)
+        guard let latest = ReleaseVersion(release.tagName) else {
+            throw UpdateCheckError.invalidReleaseVersion(release.tagName)
         }
 
         if latest > current {
-            let update = HanaAvailableUpdate(
+            let update = AvailableUpdate(
                 currentVersion: current,
                 latestVersion: latest,
                 releaseName: release.name ?? release.tagName,
@@ -206,25 +206,25 @@ final class HanaUpdateChecker {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
-        request.setValue(HanaHTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(HTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw HanaUpdateCheckError.invalidResponse
+            throw UpdateCheckError.invalidResponse
         }
         if httpResponse.statusCode == 404 {
             return nil
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw HanaUpdateCheckError.httpStatus(httpResponse.statusCode)
+            throw UpdateCheckError.httpStatus(httpResponse.statusCode)
         }
         return try JSONDecoder().decode(GitHubRelease.self, from: data)
     }
 
-    private func currentVersion() throws -> HanaReleaseVersion {
+    private func currentVersion() throws -> ReleaseVersion {
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        guard let version, let releaseVersion = HanaReleaseVersion(version) else {
-            throw HanaUpdateCheckError.invalidCurrentVersion
+        guard let version, let releaseVersion = ReleaseVersion(version) else {
+            throw UpdateCheckError.invalidCurrentVersion
         }
         return releaseVersion
     }

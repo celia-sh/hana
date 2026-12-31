@@ -10,43 +10,43 @@ struct DownloadDirectoryTests {
         defer { defaults.removePersistentDomain(forName: name) }
 
         #expect(
-            try HanaDownloadDirectoryPreference.resolvedExternalDirectory(defaults: defaults) == nil
+            try DownloadDirectoryPreference.resolvedExternalDirectory(defaults: defaults) == nil
         )
-        #expect(HanaDownloadDirectoryPreference.displayName(defaults: defaults) == "应用目录")
+        #expect(DownloadDirectoryPreference.displayName(defaults: defaults) == "应用目录")
     }
 
     @Test("stale bookmark requires reselection")
     func staleBookmark() throws {
         let (defaults, name) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(Data([0x01]), forKey: HanaSettingsKey.downloadDirectoryBookmark)
+        defaults.set(Data([0x01]), forKey: SettingsKey.downloadDirectoryBookmark)
 
         #expect {
-            try HanaDownloadDirectoryPreference.resolvedExternalDirectory(
+            try DownloadDirectoryPreference.resolvedExternalDirectory(
                 defaults: defaults
             ) { _ in
                 (URL(filePath: "/tmp/stale"), true)
             }
         } throws: { error in
-            error as? HanaDownloadDirectoryError == .staleBookmark
+            error as? DownloadDirectoryError == .staleBookmark
         }
-        #expect(HanaDownloadDirectoryPreference.displayName(defaults: defaults) == "需要重新选择")
+        #expect(DownloadDirectoryPreference.displayName(defaults: defaults) == "需要重新选择")
     }
 
     @Test("bookmark resolution errors require reselection")
     func invalidBookmark() throws {
         let (defaults, name) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(Data([0x02]), forKey: HanaSettingsKey.downloadDirectoryBookmark)
+        defaults.set(Data([0x02]), forKey: SettingsKey.downloadDirectoryBookmark)
 
         #expect {
-            try HanaDownloadDirectoryPreference.resolvedExternalDirectory(
+            try DownloadDirectoryPreference.resolvedExternalDirectory(
                 defaults: defaults
             ) { _ in
                 throw TestError.invalidBookmark
             }
         } throws: { error in
-            error as? HanaDownloadDirectoryError == .invalidBookmark
+            error as? DownloadDirectoryError == .invalidBookmark
         }
     }
 
@@ -58,11 +58,11 @@ struct DownloadDirectoryTests {
         let (defaults, name) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
 
-        try HanaDownloadDirectoryPreference.saveExternalDirectory(
+        try DownloadDirectoryPreference.saveExternalDirectory(
             fixture.externalRoot,
             defaults: defaults
         )
-        let resolvedDirectory = try HanaDownloadDirectoryPreference.resolvedExternalDirectory(
+        let resolvedDirectory = try DownloadDirectoryPreference.resolvedExternalDirectory(
             defaults: defaults
         )
         let resolvedURL = try #require(resolvedDirectory)
@@ -108,7 +108,7 @@ struct DownloadDirectoryTests {
 
         let store = fixture.makeStore(startAccessing: { _ in false })
 
-        #expect(throws: HanaDownloadDirectoryError.accessDenied) {
+        #expect(throws: DownloadDirectoryError.accessDenied) {
             try store.exportDefaultDownloadsToExternalDirectory()
         }
         #expect(!fixture.fileManager.fileExists(atPath: fixture.externalDownloadsRoot.path))
@@ -122,7 +122,7 @@ struct DownloadDirectoryTests {
         let fileURL = fixture.videoURL(under: fixture.externalDownloadsRoot)
         let store = fixture.makeStore(startAccessing: { _ in false })
 
-        #expect(throws: HanaDownloadDirectoryError.accessDenied) {
+        #expect(throws: DownloadDirectoryError.accessDenied) {
             try store.deleteLocalDownload(fileURL: fileURL)
         }
         #expect(fixture.fileManager.fileExists(atPath: fileURL.path))
@@ -136,11 +136,11 @@ struct DownloadDirectoryTests {
         let fileURL = fixture.videoURL(under: fixture.defaultRoot)
         var externalResolutionCount = 0
         var accessStartCount = 0
-        let store = HanimeDownloadFileStore(
+        let store = DownloadFileStore(
             fileManager: fixture.fileManager,
             externalDirectoryResolver: {
                 externalResolutionCount += 1
-                throw HanaDownloadDirectoryError.staleBookmark
+                throw DownloadDirectoryError.staleBookmark
             },
             defaultDownloadsRootURL: { _ in fixture.defaultRoot },
             startAccessingExternalDirectory: { _ in
@@ -170,16 +170,16 @@ struct DownloadDirectoryTests {
     func transferRequiresExternalDirectory() throws {
         let fixture = try DownloadDirectoryFixture()
         defer { fixture.remove() }
-        let store = HanimeDownloadFileStore(
+        let store = DownloadFileStore(
             fileManager: fixture.fileManager,
             externalDirectoryResolver: { nil },
             defaultDownloadsRootURL: { _ in fixture.defaultRoot }
         )
 
-        #expect(throws: HanaDownloadDirectoryError.directoryNotConfigured) {
+        #expect(throws: DownloadDirectoryError.directoryNotConfigured) {
             try store.exportDefaultDownloadsToExternalDirectory()
         }
-        #expect(throws: HanaDownloadDirectoryError.directoryNotConfigured) {
+        #expect(throws: DownloadDirectoryError.directoryNotConfigured) {
             try store.importExternalDownloadsToDefaultDirectory()
         }
     }
@@ -311,8 +311,8 @@ private final class DownloadDirectoryFixture {
     func makeStore(
         startAccessing: @escaping (URL) -> Bool = { _ in true },
         stopAccessing: @escaping (URL) -> Void = { _ in }
-    ) -> HanimeDownloadFileStore {
-        HanimeDownloadFileStore(
+    ) -> DownloadFileStore {
+        DownloadFileStore(
             fileManager: fileManager,
             externalDirectoryResolver: { self.externalRoot },
             defaultDownloadsRootURL: { create in
@@ -341,12 +341,12 @@ private final class DownloadDirectoryFixture {
     func writeManifest(for fileURL: URL) throws {
         let folderURL = fileURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        let manifest = HanimeDownloadManifest(
+        let manifest = DownloadManifest(
             videoCode: "video-code",
             title: "Video",
             coverURLString: nil,
             items: [
-                HanimeDownloadManifestItem(
+                DownloadManifestItem(
                     quality: "1080P",
                     sourceURLString: "https://example.com/video.mp4",
                     fileName: fileURL.lastPathComponent,

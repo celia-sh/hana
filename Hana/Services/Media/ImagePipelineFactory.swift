@@ -1,7 +1,7 @@
 import Foundation
 import Nuke
 
-enum HanaImagePipeline {
+enum ImagePipelineFactory {
     static func make() -> ImagePipeline {
         var configuration = ImagePipeline.Configuration.withDataCache(
             name: "Hana.ImageDataCache",
@@ -13,7 +13,7 @@ enum HanaImagePipeline {
         sessionConfiguration.httpCookieAcceptPolicy = .always
         sessionConfiguration.httpCookieStorage = .shared
         sessionConfiguration.requestCachePolicy = .useProtocolCachePolicy
-        sessionConfiguration.connectionProxyDictionary = HanaNetworkProxySettings.current().connectionProxyDictionary
+        sessionConfiguration.connectionProxyDictionary = NetworkProxySettings.current().connectionProxyDictionary
         sessionConfiguration.urlCache = nil
 
         configuration.dataLoader = DataLoader(configuration: sessionConfiguration)

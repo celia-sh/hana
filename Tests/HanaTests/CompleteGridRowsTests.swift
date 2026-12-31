@@ -3,7 +3,7 @@ import Testing
 @testable import Hana
 
 @Suite("Complete grid rows")
-struct HanaCompleteGridRowsTests {
+struct CompleteGridRowsTests {
     @Test("an incomplete first row remains visible")
     func incompleteFirstRow() {
         #expect(visibleCount(total: 1, width: 312) == 1)
@@ -40,7 +40,7 @@ struct HanaCompleteGridRowsTests {
     }
 
     private func visibleCount(total: Int, width: CGFloat, maximumRows: Int? = nil) -> Int {
-        HanaCompleteGridRows.visibleItemCount(
+        CompleteGridRows.visibleItemCount(
             totalCount: total,
             availableWidth: width,
             minimumItemWidth: 150,

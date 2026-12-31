@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HanaHorizontalFadingScrollView<Content: View>: View {
+struct HorizontalFadingScrollView<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let showsIndicators: Bool
@@ -9,13 +9,13 @@ struct HanaHorizontalFadingScrollView<Content: View>: View {
     private let contentTrailingPadding: CGFloat
     private let content: Content
 
-    @State private var edgeState = HanaHorizontalScrollEdgeState(
+    @State private var edgeState = HorizontalScrollEdgeState(
         leadingOpacity: 0,
         trailingOpacity: 0,
         fadeWidth: 0,
         offsetX: 0
     )
-    @State private var lastScrollSample: HanaHorizontalScrollSample?
+    @State private var lastScrollSample: HorizontalScrollSample?
 
     init(
         showsIndicators: Bool = false,
@@ -39,13 +39,13 @@ struct HanaHorizontalFadingScrollView<Content: View>: View {
                 .padding(.trailing, contentTrailingPadding)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onScrollGeometryChange(for: HanaHorizontalScrollEdgeState.self) { geometry in
-            let metrics = HanaHorizontalFadeMetrics.resolve(
+        .onScrollGeometryChange(for: HorizontalScrollEdgeState.self) { geometry in
+            let metrics = HorizontalFadeMetrics.resolve(
                 viewportWidth: geometry.visibleRect.width,
                 maximumWidth: maximumFadeWidth
             )
 
-            return HanaHorizontalScrollEdgeState(
+            return HorizontalScrollEdgeState(
                 leadingOpacity: edgeOpacity(
                     for: geometry.visibleRect.minX,
                     metrics: metrics
@@ -62,7 +62,7 @@ struct HanaHorizontalFadingScrollView<Content: View>: View {
         }
         .clipped()
         .mask {
-            HanaHorizontalFadeMask(
+            HorizontalFadeMask(
                 leadingOpacity: edgeState.leadingOpacity,
                 trailingOpacity: edgeState.trailingOpacity,
                 fadeWidth: edgeState.fadeWidth
@@ -72,15 +72,15 @@ struct HanaHorizontalFadingScrollView<Content: View>: View {
 
     private func edgeOpacity(
         for distance: CGFloat,
-        metrics: HanaHorizontalFadeMetrics
+        metrics: HorizontalFadeMetrics
     ) -> CGFloat {
         min(max(distance / max(metrics.width, 1), 0), 1) * metrics.strength
     }
 
-    private func updateEdgeState(_ newValue: HanaHorizontalScrollEdgeState) {
+    private func updateEdgeState(_ newValue: HorizontalScrollEdgeState) {
         let now = Date.timeIntervalSinceReferenceDate
         let speed = scrollSpeed(to: newValue.offsetX, at: now)
-        lastScrollSample = HanaHorizontalScrollSample(offsetX: newValue.offsetX, timestamp: now)
+        lastScrollSample = HorizontalScrollSample(offsetX: newValue.offsetX, timestamp: now)
 
         if reduceMotion {
             edgeState = newValue
@@ -109,14 +109,14 @@ struct HanaHorizontalFadingScrollView<Content: View>: View {
     }
 }
 
-struct HanaHorizontalFadeMetrics: Equatable {
+struct HorizontalFadeMetrics: Equatable {
     let width: CGFloat
     let strength: CGFloat
 
     static func resolve(
         viewportWidth: CGFloat,
         maximumWidth: CGFloat = 72
-    ) -> HanaHorizontalFadeMetrics {
+    ) -> HorizontalFadeMetrics {
         let maximumWidth = max(maximumWidth, 1)
         let minimumWidth = min(maximumWidth, 24)
         let width = min(max(viewportWidth * 0.1, minimumWidth), maximumWidth)
@@ -124,14 +124,14 @@ struct HanaHorizontalFadeMetrics: Equatable {
             ? (width - minimumWidth) / (maximumWidth - minimumWidth)
             : 1
 
-        return HanaHorizontalFadeMetrics(
+        return HorizontalFadeMetrics(
             width: width,
             strength: 0.72 + widthProgress * 0.28
         )
     }
 }
 
-private struct HanaHorizontalFadeMask: View {
+private struct HorizontalFadeMask: View {
     let leadingOpacity: CGFloat
     let trailingOpacity: CGFloat
     let fadeWidth: CGFloat
@@ -192,14 +192,14 @@ private struct HanaHorizontalFadeMask: View {
     }
 }
 
-private struct HanaHorizontalScrollEdgeState: Equatable {
+private struct HorizontalScrollEdgeState: Equatable {
     let leadingOpacity: CGFloat
     let trailingOpacity: CGFloat
     let fadeWidth: CGFloat
     let offsetX: CGFloat
 }
 
-private struct HanaHorizontalScrollSample {
+private struct HorizontalScrollSample {
     let offsetX: CGFloat
     let timestamp: TimeInterval
 }

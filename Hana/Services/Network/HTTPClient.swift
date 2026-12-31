@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-protocol HanaCloudflareChallengeResolving: AnyObject {
+protocol CloudflareChallengeResolving: AnyObject {
     var cloudflareVerificationGeneration: UInt64 { get }
 
     func resolveCloudflareChallenge(
@@ -11,7 +11,7 @@ protocol HanaCloudflareChallengeResolving: AnyObject {
     func cloudflareVerificationDidFail()
 }
 
-enum HanaNetworkError: LocalizedError {
+enum NetworkError: LocalizedError {
     case invalidURL
     case invalidResponse
     case authenticationFailed
@@ -43,19 +43,19 @@ enum HanaNetworkError: LocalizedError {
     }
 }
 
-final class HanaHTTPClient {
+final class HTTPClient {
     static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
     let baseURL: URL
 
     private let session: URLSession
-    private let sessionCookieStore: HanaSessionCookieStore
-    private weak var cloudflareChallengeResolver: (any HanaCloudflareChallengeResolving)?
+    private let sessionCookieStore: SessionCookieStore
+    private weak var cloudflareChallengeResolver: (any CloudflareChallengeResolving)?
 
     init(
         baseURL: URL,
-        sessionCookieStore: HanaSessionCookieStore,
-        cloudflareChallengeResolver: (any HanaCloudflareChallengeResolving)? = nil,
+        sessionCookieStore: SessionCookieStore,
+        cloudflareChallengeResolver: (any CloudflareChallengeResolving)? = nil,
         session: URLSession? = nil
     ) {
         self.baseURL = baseURL
@@ -69,7 +69,7 @@ final class HanaHTTPClient {
             configuration.httpCookieAcceptPolicy = .always
             configuration.httpCookieStorage = .shared
             configuration.requestCachePolicy = .useProtocolCachePolicy
-            configuration.connectionProxyDictionary = HanaNetworkProxySettings.current().connectionProxyDictionary
+            configuration.connectionProxyDictionary = NetworkProxySettings.current().connectionProxyDictionary
             configuration.urlCache = URLCache(
                 memoryCapacity: 24 * 1024 * 1024,
                 diskCapacity: 96 * 1024 * 1024
@@ -79,7 +79,7 @@ final class HanaHTTPClient {
     }
 
     func html(
-        for endpoint: HanaEndpoint,
+        for endpoint: SiteEndpoint,
         cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
         automaticallyResolvesCloudflareChallenges: Bool = true
     ) async throws -> String {
@@ -89,13 +89,13 @@ final class HanaHTTPClient {
             automaticallyResolvesCloudflareChallenges: automaticallyResolvesCloudflareChallenges
         )
         guard let html = String(data: data, encoding: .utf8) else {
-            throw HanaNetworkError.invalidTextEncoding
+            throw NetworkError.invalidTextEncoding
         }
         return html
     }
 
     func data(
-        for endpoint: HanaEndpoint,
+        for endpoint: SiteEndpoint,
         cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
         automaticallyResolvesCloudflareChallenges: Bool = true
     ) async throws -> Data {
@@ -127,14 +127,14 @@ final class HanaHTTPClient {
         )
 
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw HanaNetworkError.httpStatus(httpResponse.statusCode, url)
+            throw NetworkError.httpStatus(httpResponse.statusCode, url)
         }
 
         return data
     }
 
     func postForm(
-        to endpoint: HanaEndpoint,
+        to endpoint: SiteEndpoint,
         fields: [String: String?],
         csrfToken: String? = nil,
         additionalSuccessStatusCodes: Set<Int> = [],
@@ -163,14 +163,14 @@ final class HanaHTTPClient {
         let isSuccess = (200..<300).contains(httpResponse.statusCode)
             || additionalSuccessStatusCodes.contains(httpResponse.statusCode)
         guard isSuccess else {
-            throw HanaNetworkError.httpStatus(httpResponse.statusCode, url)
+            throw NetworkError.httpStatus(httpResponse.statusCode, url)
         }
 
         return data
     }
 
     func deleteJSON(
-        to endpoint: HanaEndpoint,
+        to endpoint: SiteEndpoint,
         body: [String: String]?,
         csrfToken: String? = nil
     ) async throws -> Data {
@@ -194,7 +194,7 @@ final class HanaHTTPClient {
         let (data, httpResponse) = try await responseData(for: request)
 
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw HanaNetworkError.httpStatus(httpResponse.statusCode, url)
+            throw NetworkError.httpStatus(httpResponse.statusCode, url)
         }
 
         return data
@@ -257,7 +257,7 @@ final class HanaHTTPClient {
         var names: Set<String> = []
         var pairs: [String] = []
 
-        for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] where cookie.name != HanaVideoLanguagePreference.cookieName {
+        for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] where cookie.name != VideoLanguagePreference.cookieName {
             names.insert(cookie.name)
             pairs.append("\(cookie.name)=\(cookie.value)")
         }
@@ -265,17 +265,17 @@ final class HanaHTTPClient {
         if isSiteURL(url),
            let storedCookieHeader = sessionCookieStore.cookieHeader(for: baseURL) {
             for pair in cookiePairs(from: storedCookieHeader)
-            where pair.name != HanaVideoLanguagePreference.cookieName && !names.contains(pair.name) {
+            where pair.name != VideoLanguagePreference.cookieName && !names.contains(pair.name) {
                 names.insert(pair.name)
                 pairs.append("\(pair.name)=\(pair.value)")
             }
         }
 
         if isSiteURL(url),
-           let language = HanaVideoLanguagePreference.cookieValue(
-            for: UserDefaults.standard.string(forKey: HanaSettingsKey.videoLanguage)
+           let language = VideoLanguagePreference.cookieValue(
+            for: UserDefaults.standard.string(forKey: SettingsKey.videoLanguage)
            ) {
-            pairs.append("\(HanaVideoLanguagePreference.cookieName)=\(language)")
+            pairs.append("\(VideoLanguagePreference.cookieName)=\(language)")
         }
 
         return pairs.isEmpty ? nil : pairs.joined(separator: "; ")
@@ -309,7 +309,7 @@ final class HanaHTTPClient {
             return initial
         }
         guard request.url != nil else {
-            throw HanaNetworkError.invalidURL
+            throw NetworkError.invalidURL
         }
         guard let challengeURL = initial.response.url,
               isCloudflareRecoveryURL(challengeURL) else {
@@ -317,7 +317,7 @@ final class HanaHTTPClient {
         }
         guard automaticallyResolvesCloudflareChallenges,
               let cloudflareChallengeResolver else {
-            throw HanaNetworkError.cloudflareChallenge(challengeURL)
+            throw NetworkError.cloudflareChallenge(challengeURL)
         }
 
         let didVerify = await cloudflareChallengeResolver.resolveCloudflareChallenge(
@@ -329,7 +329,7 @@ final class HanaHTTPClient {
             if Task.isCancelled {
                 throw CancellationError()
             }
-            throw HanaNetworkError.cloudflareVerificationCancelled
+            throw NetworkError.cloudflareVerificationCancelled
         }
 
         let retried = try await execute(requestRefreshingCookieHeader(request))
@@ -337,7 +337,7 @@ final class HanaHTTPClient {
            let retryURL = retried.response.url,
            isCloudflareRecoveryURL(retryURL) {
             cloudflareChallengeResolver.cloudflareVerificationDidFail()
-            throw HanaNetworkError.cloudflareVerificationFailed
+            throw NetworkError.cloudflareVerificationFailed
         }
         return retried
     }
@@ -354,7 +354,7 @@ final class HanaHTTPClient {
             throw CancellationError()
         }
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
         return (data, httpResponse)
     }

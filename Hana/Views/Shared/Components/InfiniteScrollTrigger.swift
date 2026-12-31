@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The bottom of a paginated list. Rows ask for the next page a little before the
-/// end (`HanaInfiniteScrollPreload`); this footer is the backstop when the user
+/// end (`InfiniteScrollPreload`); this footer is the backstop when the user
 /// gets there first, and the place a failed page shows its retry.
 ///
 /// - It keeps one height while more pages exist, so the spinner never pushes the
@@ -10,7 +10,7 @@ import SwiftUI
 ///   that added nothing new would otherwise leave it waiting forever).
 /// - A failed page stops the automatic requests until the user taps retry; the
 ///   rows already loaded stay.
-struct HanaPagingFooter: View {
+struct PagingFooter: View {
     let hasMore: Bool
     let isLoading: Bool
     let errorMessage: String?
@@ -55,7 +55,7 @@ struct HanaPagingFooter: View {
     }
 }
 
-enum HanaInfiniteScrollPreload {
+enum InfiniteScrollPreload {
     static let threshold = 6
 
     static func shouldLoadNextPage<ID: Hashable>(currentID: ID, orderedIDs: [ID]) -> Bool {

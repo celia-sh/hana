@@ -3,7 +3,7 @@ import NukeUI
 import SwiftData
 import SwiftUI
 
-struct HanaVideoMetadataItem: Hashable {
+struct VideoMetadataItem: Hashable {
     let text: String
     let systemImage: String?
 
@@ -13,7 +13,7 @@ struct HanaVideoMetadataItem: Hashable {
     }
 }
 
-struct HanaVideoGridCardStyle: Hashable {
+struct VideoGridCardStyle: Hashable {
     enum Background: Hashable {
         case none
         case thinMaterial
@@ -31,11 +31,11 @@ struct HanaVideoGridCardStyle: Hashable {
     var background: Background = .none
     var showsPlayedIndicator: Bool = true
 
-    static let portrait = HanaVideoGridCardStyle(coverAspectRatio: 120.0 / 176.0)
-    static let plain = HanaVideoGridCardStyle(contentPadding: 0, background: .none)
+    static let portrait = VideoGridCardStyle(coverAspectRatio: 120.0 / 176.0)
+    static let plain = VideoGridCardStyle(contentPadding: 0, background: .none)
 }
 
-struct HanaVideoListRowStyle: Hashable {
+struct VideoListRowStyle: Hashable {
     var coverSize: CGSize = CGSize(width: 128, height: 72)
     var coverCornerRadius: CGFloat = 6
     var spacing: CGFloat = 12
@@ -46,20 +46,20 @@ struct HanaVideoListRowStyle: Hashable {
     var verticalPadding: CGFloat = 0
     var showsPlayedIndicator: Bool = true
 
-    static let compact = HanaVideoListRowStyle(coverSize: CGSize(width: 72, height: 44), titleLineLimit: 1)
+    static let compact = VideoListRowStyle(coverSize: CGSize(width: 72, height: 44), titleLineLimit: 1)
 }
 
-struct HanaVideoGridCard: View {
-    @AppStorage(HanaSettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
+struct VideoGridCard: View {
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
     @Query private var watchHistory: [WatchHistoryRecord]
 
     let title: String
     let videoCode: String
     let coverURL: URL?
-    let metadataItems: [HanaVideoMetadataItem]
-    let style: HanaVideoGridCardStyle
+    let metadataItems: [VideoMetadataItem]
+    let style: VideoGridCardStyle
 
-    init(info: HanimeInfo, style: HanaVideoGridCardStyle? = nil) {
+    init(info: VideoItem, style: VideoGridCardStyle? = nil) {
         self.init(
             title: info.title,
             videoCode: info.videoCode,
@@ -69,7 +69,7 @@ struct HanaVideoGridCard: View {
         )
     }
 
-    static func preferredWidth(for info: HanimeInfo, normal: CGFloat = 180, portrait: CGFloat = 132) -> CGFloat {
+    static func preferredWidth(for info: VideoItem, normal: CGFloat = 180, portrait: CGFloat = 132) -> CGFloat {
         switch info.style {
         case .normal:
             normal
@@ -82,8 +82,8 @@ struct HanaVideoGridCard: View {
         title: String,
         videoCode: String,
         coverURL: URL?,
-        metadataItems: [HanaVideoMetadataItem] = [],
-        style: HanaVideoGridCardStyle = HanaVideoGridCardStyle()
+        metadataItems: [VideoMetadataItem] = [],
+        style: VideoGridCardStyle = VideoGridCardStyle()
     ) {
         self.title = title
         self.videoCode = videoCode
@@ -100,7 +100,7 @@ struct HanaVideoGridCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.spacing) {
-            HanaVideoCoverBox(
+            VideoCoverBox(
                 url: coverURL,
                 isWatched: isWatched,
                 cornerRadius: style.coverCornerRadius,
@@ -112,50 +112,50 @@ struct HanaVideoGridCard: View {
                 .lineLimit(style.titleLineLimit)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            HanaVideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
+            VideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
         }
         .padding(style.contentPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(HanaVideoCardBackgroundModifier(background: style.background, cornerRadius: style.cardCornerRadius))
+        .modifier(VideoCardBackgroundModifier(background: style.background, cornerRadius: style.cardCornerRadius))
     }
 
     private var isWatched: Bool {
         style.showsPlayedIndicator && showPlayedIndicator && watchHistory.first?.isWatched == true
     }
 
-    private static func metadataItems(for info: HanimeInfo) -> [HanaVideoMetadataItem] {
-        var items: [HanaVideoMetadataItem] = []
+    private static func metadataItems(for info: VideoItem) -> [VideoMetadataItem] {
+        var items: [VideoMetadataItem] = []
         if let duration = info.duration {
-            items.append(HanaVideoMetadataItem(duration, systemImage: "clock"))
+            items.append(VideoMetadataItem(duration, systemImage: "clock"))
         }
         if let views = info.views {
-            items.append(HanaVideoMetadataItem(views, systemImage: "eye"))
+            items.append(VideoMetadataItem(views, systemImage: "eye"))
         }
         return items
     }
 
-    private static func style(for info: HanimeInfo) -> HanaVideoGridCardStyle {
+    private static func style(for info: VideoItem) -> VideoGridCardStyle {
         switch info.style {
         case .normal:
-            HanaVideoGridCardStyle()
+            VideoGridCardStyle()
         case .compact:
             .portrait
         }
     }
 }
 
-struct HanaVideoGridLinks: View {
-    let videos: [HanimeInfo]
+struct VideoGridLinks: View {
+    let videos: [VideoItem]
     var normalMinimumWidth: CGFloat = Self.normalMinimumWidth
     var portraitMinimumWidth: CGFloat = Self.portraitMinimumWidth
-    var onVideoAppear: (HanimeInfo) -> Void = { _ in }
+    var onVideoAppear: (VideoItem) -> Void = { _ in }
 
     static let columnSpacing: CGFloat = 12
     static let normalMinimumWidth: CGFloat = 150
     static let portraitMinimumWidth: CGFloat = 108
 
     static func minimumCardWidth(
-        for videos: [HanimeInfo],
+        for videos: [VideoItem],
         normal: CGFloat = normalMinimumWidth,
         portrait: CGFloat = portraitMinimumWidth
     ) -> CGFloat {
@@ -175,8 +175,8 @@ struct HanaVideoGridLinks: View {
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(videos) { video in
-                NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                    HanaVideoGridCard(info: video)
+                NavigationLink(value: Route.video(video.videoCode)) {
+                    VideoGridCard(info: video)
                 }
                 .buttonStyle(.plain)
                 // Inside a List every link gets its own chevron otherwise.
@@ -192,7 +192,7 @@ struct HanaVideoGridLinks: View {
 /// How many items of an adaptive grid to show so that no row is left half empty.
 /// Matches `GridItem(.adaptive(minimum:))` column counting. A single incomplete
 /// first row stays visible; later incomplete rows are dropped.
-struct HanaCompleteGridRows {
+struct CompleteGridRows {
     static func columnCount(availableWidth: CGFloat, minimumItemWidth: CGFloat, spacing: CGFloat) -> Int {
         let minimumItemWidth = max(minimumItemWidth, 1)
         let spacing = max(spacing, 0)
@@ -223,17 +223,17 @@ struct HanaCompleteGridRows {
     }
 }
 
-struct HanaVideoListRow: View {
-    @AppStorage(HanaSettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
+struct VideoListRow: View {
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
     @Query private var watchHistory: [WatchHistoryRecord]
 
     let title: String
     let videoCode: String
     let coverURL: URL?
-    let metadataItems: [HanaVideoMetadataItem]
-    let style: HanaVideoListRowStyle
+    let metadataItems: [VideoMetadataItem]
+    let style: VideoListRowStyle
 
-    init(info: HanimeInfo, style: HanaVideoListRowStyle = HanaVideoListRowStyle()) {
+    init(info: VideoItem, style: VideoListRowStyle = VideoListRowStyle()) {
         self.init(
             title: info.title,
             videoCode: info.videoCode,
@@ -247,8 +247,8 @@ struct HanaVideoListRow: View {
         title: String,
         videoCode: String,
         coverURL: URL?,
-        metadataItems: [HanaVideoMetadataItem] = [],
-        style: HanaVideoListRowStyle = HanaVideoListRowStyle()
+        metadataItems: [VideoMetadataItem] = [],
+        style: VideoListRowStyle = VideoListRowStyle()
     ) {
         self.title = title
         self.videoCode = videoCode
@@ -265,7 +265,7 @@ struct HanaVideoListRow: View {
 
     var body: some View {
         HStack(spacing: style.spacing) {
-            HanaVideoCoverWithStatus(
+            VideoCoverWithStatus(
                 url: coverURL,
                 isWatched: isWatched,
                 cornerRadius: style.coverCornerRadius
@@ -277,7 +277,7 @@ struct HanaVideoListRow: View {
                     .font(style.titleFont)
                     .lineLimit(style.titleLineLimit)
 
-                HanaVideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
+                VideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -288,21 +288,21 @@ struct HanaVideoListRow: View {
         style.showsPlayedIndicator && showPlayedIndicator && watchHistory.first?.isWatched == true
     }
 
-    private static func metadataItems(for info: HanimeInfo) -> [HanaVideoMetadataItem] {
-        var items: [HanaVideoMetadataItem] = []
+    private static func metadataItems(for info: VideoItem) -> [VideoMetadataItem] {
+        var items: [VideoMetadataItem] = []
         if let duration = info.duration {
-            items.append(HanaVideoMetadataItem(duration, systemImage: "clock"))
+            items.append(VideoMetadataItem(duration, systemImage: "clock"))
         }
         if let views = info.views {
-            items.append(HanaVideoMetadataItem(views, systemImage: "eye"))
+            items.append(VideoMetadataItem(views, systemImage: "eye"))
         }
         return items
     }
 }
 
 struct CoverView: View {
-    @Environment(HanaServices.self) private var services
-    @AppStorage(HanaSettingsKey.demoModeEnabled) private var demoModeEnabled = false
+    @Environment(AppServices.self) private var services
+    @AppStorage(SettingsKey.demoModeEnabled) private var demoModeEnabled = false
     let url: URL?
     var contentMode: ContentMode = .fill
     var alignment: Alignment = .center
@@ -348,7 +348,7 @@ struct CoverView: View {
     }
 }
 
-private struct HanaVideoCoverWithStatus: View {
+private struct VideoCoverWithStatus: View {
     let url: URL?
     let isWatched: Bool
     let cornerRadius: CGFloat
@@ -370,7 +370,7 @@ private struct HanaVideoCoverWithStatus: View {
     }
 }
 
-private struct HanaVideoCoverBox: View {
+private struct VideoCoverBox: View {
     let url: URL?
     let isWatched: Bool
     let cornerRadius: CGFloat
@@ -379,7 +379,7 @@ private struct HanaVideoCoverBox: View {
     var body: some View {
         ZStack {
             Color.secondary.opacity(0.16)
-            HanaVideoCoverWithStatus(
+            VideoCoverWithStatus(
                 url: url,
                 isWatched: isWatched,
                 cornerRadius: cornerRadius
@@ -392,8 +392,8 @@ private struct HanaVideoCoverBox: View {
     }
 }
 
-private struct HanaVideoMetadata: View {
-    let items: [HanaVideoMetadataItem]
+private struct VideoMetadata: View {
+    let items: [VideoMetadataItem]
     let spacing: CGFloat
 
     var body: some View {
@@ -402,7 +402,7 @@ private struct HanaVideoMetadata: View {
                 ForEach(items, id: \.self) { item in
                     if let systemImage = item.systemImage {
                         Label(item.text, systemImage: systemImage)
-                            .labelStyle(HanaCompactMetadataLabelStyle(spacing: 3))
+                            .labelStyle(CompactMetadataLabelStyle(spacing: 3))
                     } else {
                         Text(item.text)
                     }
@@ -415,8 +415,8 @@ private struct HanaVideoMetadata: View {
     }
 }
 
-private struct HanaVideoCardBackgroundModifier: ViewModifier {
-    let background: HanaVideoGridCardStyle.Background
+private struct VideoCardBackgroundModifier: ViewModifier {
+    let background: VideoGridCardStyle.Background
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
@@ -431,7 +431,7 @@ private struct HanaVideoCardBackgroundModifier: ViewModifier {
     }
 }
 
-private struct HanaCompactMetadataLabelStyle: LabelStyle {
+private struct CompactMetadataLabelStyle: LabelStyle {
     let spacing: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {

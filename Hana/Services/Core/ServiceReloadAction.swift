@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HanaServiceReloadAction {
+struct ServiceReloadAction {
     var action: (URL) -> Void
 
     func callAsFunction(_ baseURL: URL) {
@@ -8,13 +8,13 @@ struct HanaServiceReloadAction {
     }
 }
 
-private struct HanaServiceReloadActionKey: EnvironmentKey {
-    static let defaultValue = HanaServiceReloadAction { _ in }
+private struct ServiceReloadActionKey: EnvironmentKey {
+    static let defaultValue = ServiceReloadAction { _ in }
 }
 
 extension EnvironmentValues {
-    var hanaReloadServices: HanaServiceReloadAction {
-        get { self[HanaServiceReloadActionKey.self] }
-        set { self[HanaServiceReloadActionKey.self] = newValue }
+    var hanaReloadServices: ServiceReloadAction {
+        get { self[ServiceReloadActionKey.self] }
+        set { self[ServiceReloadActionKey.self] = newValue }
     }
 }

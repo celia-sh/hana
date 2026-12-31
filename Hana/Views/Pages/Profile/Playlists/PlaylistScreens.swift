@@ -32,7 +32,7 @@ private enum PlaylistListSort: String, CaseIterable, Identifiable {
         }
     }
 
-    func sorted(_ playlists: [HanimePlaylistSummary]) -> [HanimePlaylistSummary] {
+    func sorted(_ playlists: [PlaylistSummary]) -> [PlaylistSummary] {
         switch self {
         case .siteOrder:
             playlists
@@ -45,14 +45,14 @@ private enum PlaylistListSort: String, CaseIterable, Identifiable {
 }
 
 struct PlaylistsScreen: View {
-    @Environment(HanaServices.self) private var services
-    @State private var state: LoadableState<HanimePlaylistsPage> = .idle
+    @Environment(AppServices.self) private var services
+    @State private var state: LoadableState<PlaylistsPage> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
     @State private var isMutating = false
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var isCreatePlaylistPresented = false
     @State private var filterText = ""
     @State private var sort = PlaylistListSort.siteOrder
@@ -83,9 +83,9 @@ struct PlaylistsScreen: View {
             if services.siteSession.isLoggedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isEditing {
-                        HanaToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
+                        ToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
 
-                        HanaToolbarIconButton(
+                        ToolbarIconButton(
                             title: areAllVisiblePlaylistsSelected ? "取消全选" : "全选",
                             systemImage: areAllVisiblePlaylistsSelected ? "circle" : "checkmark.circle"
                         ) {
@@ -93,7 +93,7 @@ struct PlaylistsScreen: View {
                         }
                         .disabled(currentVisiblePlaylists.isEmpty || isMutating)
 
-                        HanaToolbarIconButton(title: "删除所选 \(selectedListCodes.count)", systemImage: "trash", role: .destructive) {
+                        ToolbarIconButton(title: "删除所选 \(selectedListCodes.count)", systemImage: "trash", role: .destructive) {
                             isDeleteConfirmationPresented = true
                         }
                         .disabled(selectedListCodes.isEmpty || isMutating)
@@ -177,7 +177,7 @@ struct PlaylistsScreen: View {
                 List {
                     if isEditing {
                         ForEach(playlists) { playlist in
-                            HanaSelectableRow(
+                            SelectableRow(
                                 isSelected: selectedListCodes.contains(playlist.listCode),
                                 accessibilityLabel: playlist.title
                             ) {
@@ -204,7 +204,7 @@ struct PlaylistsScreen: View {
                         }
                     }
 
-                    HanaPagingFooter(
+                    PagingFooter(
                         hasMore: currentPage < page.maxPage,
                         isLoading: isLoadingMore,
                         errorMessage: loadMoreError,
@@ -234,15 +234,15 @@ struct PlaylistsScreen: View {
     }
 
     @ViewBuilder
-    private func playlistRow(_ playlist: HanimePlaylistSummary) -> some View {
-        NavigationLink(value: HanaRoute.remotePlaylist(playlist)) {
+    private func playlistRow(_ playlist: PlaylistSummary) -> some View {
+        NavigationLink(value: Route.remotePlaylist(playlist)) {
             RemotePlaylistRow(playlist: playlist)
         }
     }
 
-    private func visiblePlaylists(from page: HanimePlaylistsPage) -> [HanimePlaylistSummary] {
+    private func visiblePlaylists(from page: PlaylistsPage) -> [PlaylistSummary] {
         let filter = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let playlists: [HanimePlaylistSummary]
+        let playlists: [PlaylistSummary]
         if filter.isEmpty {
             playlists = page.playlists
         } else {
@@ -258,7 +258,7 @@ struct PlaylistsScreen: View {
         isSelectionModeActive
     }
 
-    private var currentVisiblePlaylists: [HanimePlaylistSummary] {
+    private var currentVisiblePlaylists: [PlaylistSummary] {
         guard case .loaded(let page) = state else { return [] }
         return visiblePlaylists(from: page)
     }
@@ -285,7 +285,7 @@ struct PlaylistsScreen: View {
         }
     }
 
-    private func toggleAll(_ playlists: [HanimePlaylistSummary]) {
+    private func toggleAll(_ playlists: [PlaylistSummary]) {
         let codes = Set(playlists.map(\.listCode))
         if selectedListCodes.isSuperset(of: codes) {
             selectedListCodes.subtract(codes)
@@ -333,9 +333,9 @@ struct PlaylistsScreen: View {
         } catch {
             if append, case .loaded = state {
                 guard !(error is CancellationError) else { return }
-                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
+                state = .failed(InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
@@ -346,11 +346,11 @@ struct PlaylistsScreen: View {
     }
 
     private func preloadNextPlaylistPageIfNeeded(
-        after playlist: HanimePlaylistSummary,
-        in playlists: [HanimePlaylistSummary],
+        after playlist: PlaylistSummary,
+        in playlists: [PlaylistSummary],
         maxPage: Int
     ) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: playlist.listCode,
             orderedIDs: playlists.map(\.listCode)
         ) else {
@@ -386,7 +386,7 @@ struct PlaylistsScreen: View {
         }
     }
 
-    private func deletePlaylists(_ playlists: [HanimePlaylistSummary], from page: HanimePlaylistsPage) async {
+    private func deletePlaylists(_ playlists: [PlaylistSummary], from page: PlaylistsPage) async {
         guard let csrfToken = page.csrfToken else {
             alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
             return
@@ -407,7 +407,7 @@ struct PlaylistsScreen: View {
                 )
             }
             let removedCodes = Set(playlists.map(\.listCode))
-            state = .loaded(HanimePlaylistsPage(
+            state = .loaded(PlaylistsPage(
                 playlists: page.playlists.filter { !removedCodes.contains($0.listCode) },
                 csrfToken: page.csrfToken,
                 maxPage: page.maxPage
@@ -458,7 +458,7 @@ private struct PlaylistRow: View {
 }
 
 private struct RemotePlaylistRow: View {
-    let playlist: HanimePlaylistSummary
+    let playlist: PlaylistSummary
 
     var body: some View {
         HStack(spacing: 12) {
@@ -519,13 +519,13 @@ private struct RemotePlaylistEditorSheet: View {
             .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isWorking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: actionTitle, systemImage: "checkmark") {
+                    SheetActionButton(title: actionTitle, systemImage: "checkmark") {
                         onSubmit(
                             playlistTitle.trimmingCharacters(in: .whitespacesAndNewlines),
                             playlistDescription.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -561,7 +561,7 @@ struct PlaylistDetailScreen: View {
                 ContentUnavailableView("清单暂无视频", systemImage: "list.bullet.rectangle")
             } else {
                 ForEach(items) { item in
-                    NavigationLink(value: HanaRoute.video(item.videoCode)) {
+                    NavigationLink(value: Route.video(item.videoCode)) {
                         SavedVideoRow(
                             title: item.title,
                             videoCode: item.videoCode,
@@ -586,15 +586,15 @@ struct PlaylistDetailScreen: View {
 }
 
 struct RemotePlaylistDetailScreen: View {
-    @Environment(HanaServices.self) private var services
-    let playlist: HanimePlaylistSummary
-    @State private var state: LoadableState<HanimeAccountVideoList> = .idle
+    @Environment(AppServices.self) private var services
+    let playlist: PlaylistSummary
+    @State private var state: LoadableState<AccountVideoList> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
     @State private var isDeleting = false
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var currentTitle: String
     @State private var currentDescription = ""
     @State private var isEditorPresented = false
@@ -604,7 +604,7 @@ struct RemotePlaylistDetailScreen: View {
     @State private var selectedVideoCodes = Set<String>()
     @State private var isDeleteConfirmationPresented = false
 
-    init(playlist: HanimePlaylistSummary) {
+    init(playlist: PlaylistSummary) {
         self.playlist = playlist
         _currentTitle = State(initialValue: playlist.title)
     }
@@ -616,9 +616,9 @@ struct RemotePlaylistDetailScreen: View {
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isEditing {
-                        HanaToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
+                        ToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
 
-                        HanaToolbarIconButton(
+                        ToolbarIconButton(
                             title: areAllVisibleVideosSelected ? "取消全选" : "全选",
                             systemImage: areAllVisibleVideosSelected ? "circle" : "checkmark.circle"
                         ) {
@@ -626,7 +626,7 @@ struct RemotePlaylistDetailScreen: View {
                         }
                         .disabled(currentVisibleVideos.isEmpty || isDeleting)
 
-                        HanaToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
+                        ToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
                             isDeleteConfirmationPresented = true
                         }
                         .disabled(selectedVideoCodes.isEmpty || isDeleting)
@@ -703,7 +703,7 @@ struct RemotePlaylistDetailScreen: View {
             } else if videos.isEmpty {
                 ContentUnavailableView("没有符合条件的视频", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                HanaVideoList { layout in
+                VideoList { layout in
                     if let description = page.description {
                         Section {
                             Text(description)
@@ -712,11 +712,11 @@ struct RemotePlaylistDetailScreen: View {
                         }
                     }
 
-                    HanaVideoSections(
+                    VideoSections(
                         videos: videos,
                         layout: layout,
                         selection: isEditing
-                            ? HanaVideoSelection(selectedCodes: selectedVideoCodes) { toggleVideoSelection($0.videoCode) }
+                            ? VideoSelection(selectedCodes: selectedVideoCodes) { toggleVideoSelection($0.videoCode) }
                             : nil
                     ) { video in
                         preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
@@ -725,7 +725,7 @@ struct RemotePlaylistDetailScreen: View {
                     }
 
                     Section {
-                        HanaPagingFooter(
+                        PagingFooter(
                             hasMore: currentPage < page.maxPage,
                             isLoading: isLoadingMore,
                             errorMessage: loadMoreError,
@@ -773,9 +773,9 @@ struct RemotePlaylistDetailScreen: View {
         } catch {
             if append, case .loaded = state {
                 guard !(error is CancellationError) else { return }
-                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
+                state = .failed(InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
@@ -785,8 +785,8 @@ struct RemotePlaylistDetailScreen: View {
         Task { await load(page: currentPage + 1, append: true) }
     }
 
-    private func preloadNextPlaylistItemPageIfNeeded(after video: HanimeInfo, in videos: [HanimeInfo], maxPage: Int) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+    private func preloadNextPlaylistItemPageIfNeeded(after video: VideoItem, in videos: [VideoItem], maxPage: Int) {
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: video.videoCode,
             orderedIDs: videos.map(\.videoCode)
         ) else {
@@ -795,9 +795,9 @@ struct RemotePlaylistDetailScreen: View {
         loadNextPlaylistItemPageIfNeeded(maxPage: maxPage)
     }
 
-    private func visibleVideos(from page: HanimeAccountVideoList) -> [HanimeInfo] {
+    private func visibleVideos(from page: AccountVideoList) -> [VideoItem] {
         let filter = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let videos: [HanimeInfo]
+        let videos: [VideoItem]
         if filter.isEmpty {
             videos = page.videos
         } else {
@@ -814,7 +814,7 @@ struct RemotePlaylistDetailScreen: View {
         isSelectionModeActive
     }
 
-    private var currentVisibleVideos: [HanimeInfo] {
+    private var currentVisibleVideos: [VideoItem] {
         guard case .loaded(let page) = state else { return [] }
         return visibleVideos(from: page)
     }
@@ -841,7 +841,7 @@ struct RemotePlaylistDetailScreen: View {
         }
     }
 
-    private func toggleAll(_ videos: [HanimeInfo]) {
+    private func toggleAll(_ videos: [VideoItem]) {
         let codes = Set(videos.map(\.videoCode))
         if selectedVideoCodes.isSuperset(of: codes) {
             selectedVideoCodes.subtract(codes)
@@ -887,7 +887,7 @@ struct RemotePlaylistDetailScreen: View {
         return nil
     }
 
-    private func deleteVideos(_ videos: [HanimeInfo], from page: HanimeAccountVideoList) async {
+    private func deleteVideos(_ videos: [VideoItem], from page: AccountVideoList) async {
         guard let csrfToken = page.csrfToken else {
             alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
             return
@@ -906,7 +906,7 @@ struct RemotePlaylistDetailScreen: View {
                 )
             }
             let removedCodes = Set(videos.map(\.videoCode))
-            state = .loaded(HanimeAccountVideoList(
+            state = .loaded(AccountVideoList(
                 videos: page.videos.filter { !removedCodes.contains($0.videoCode) },
                 description: page.description,
                 csrfToken: page.csrfToken,
@@ -942,13 +942,13 @@ private struct SavedVideoRow: View {
     }
 
     var body: some View {
-        HanaVideoListRow(
+        VideoListRow(
             title: title,
             videoCode: videoCode,
             coverURL: coverURL,
             metadataItems: [
-                HanaVideoMetadataItem(videoCode, systemImage: "number"),
-                HanaVideoMetadataItem(detail)
+                VideoMetadataItem(videoCode, systemImage: "number"),
+                VideoMetadataItem(detail)
             ]
         )
     }

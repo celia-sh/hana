@@ -5,7 +5,7 @@ extension UTType {
     static let hanaBackup = UTType(exportedAs: "sh.celia.hana.backup", conformingTo: .json)
 }
 
-struct HanaBackupDocument: FileDocument {
+struct BackupDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.hanaBackup, .json] }
     static var writableContentTypes: [UTType] { [.hanaBackup] }
 
@@ -17,7 +17,7 @@ struct HanaBackupDocument: FileDocument {
 
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else {
-            throw HanaBackupError.missingFileData
+            throw BackupError.missingFileData
         }
         self.data = data
     }

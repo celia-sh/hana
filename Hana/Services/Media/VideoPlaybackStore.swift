@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 @MainActor
-final class HanaVideoPlaybackStore {
+final class VideoPlaybackStore {
     struct Entry {
         let linkID: String
         let url: URL

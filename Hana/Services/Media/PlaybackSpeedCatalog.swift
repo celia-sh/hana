@@ -1,7 +1,7 @@
 import AVKit
 import Foundation
 
-enum HanaPlaybackSpeedCatalog {
+enum PlaybackSpeedCatalog {
     static var longPressRates: [Double] {
         systemRates
             .filter { $0 > 1 }

@@ -3,9 +3,9 @@ import Network
 import Observation
 
 @Observable
-final class HanaNetworkMonitor {
+final class NetworkMonitor {
     private let monitor: NWPathMonitor
-    private let queue = DispatchQueue(label: "HanaNetworkMonitor")
+    private let queue = DispatchQueue(label: "NetworkMonitor")
 
     private(set) var isExpensive = false
     private(set) var usesCellular = false

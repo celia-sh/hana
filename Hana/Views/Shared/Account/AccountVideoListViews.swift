@@ -21,7 +21,7 @@ enum AccountVideoListSort: String, CaseIterable, Identifiable {
         }
     }
 
-    func sorted(_ videos: [HanimeInfo]) -> [HanimeInfo] {
+    func sorted(_ videos: [VideoItem]) -> [VideoItem] {
         switch self {
         case .siteOrder:
             videos
@@ -34,20 +34,20 @@ enum AccountVideoListSort: String, CaseIterable, Identifiable {
 }
 
 struct AccountVideoListScreen: View {
-    @Environment(HanaServices.self) private var services
-    let kind: HanimeMyListKind
+    @Environment(AppServices.self) private var services
+    let kind: MyListKind
     let title: String
     let emptyTitle: String
     let loginMessage: String
-    @State private var state: LoadableState<HanimeAccountVideoList> = .idle
+    @State private var state: LoadableState<AccountVideoList> = .idle
     @State private var currentPage = 1
     @State private var isRefreshing = false
     @State private var isLoadingMore = false
     @State private var loadMoreError: String?
     @State private var isDeleting = false
     @State private var hasPendingAccountRefresh = false
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var filterText = ""
     @State private var sort = AccountVideoListSort.siteOrder
     @State private var isSelectionModeActive = false
@@ -77,9 +77,9 @@ struct AccountVideoListScreen: View {
             if services.siteSession.isLoggedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isEditing {
-                        HanaToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
+                        ToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleSelectionMode)
 
-                        HanaToolbarIconButton(
+                        ToolbarIconButton(
                             title: areAllVisibleVideosSelected ? "取消全选" : "全选",
                             systemImage: areAllVisibleVideosSelected ? "circle" : "checkmark.circle"
                         ) {
@@ -87,7 +87,7 @@ struct AccountVideoListScreen: View {
                         }
                         .disabled(currentVisibleVideos.isEmpty || isDeleting)
 
-                        HanaToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
+                        ToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
                             isDeleteConfirmationPresented = true
                         }
                         .disabled(selectedVideoCodes.isEmpty || isDeleting)
@@ -158,7 +158,7 @@ struct AccountVideoListScreen: View {
             } else if videos.isEmpty {
                 ContentUnavailableView("没有符合条件的内容", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                HanaVideoList { layout in
+                VideoList { layout in
                     if let description = page.description {
                         Section {
                             Text(description)
@@ -167,11 +167,11 @@ struct AccountVideoListScreen: View {
                         }
                     }
 
-                    HanaVideoSections(
+                    VideoSections(
                         videos: videos,
                         layout: layout,
                         selection: isEditing
-                            ? HanaVideoSelection(selectedCodes: selectedVideoCodes) { toggleSelection($0.videoCode) }
+                            ? VideoSelection(selectedCodes: selectedVideoCodes) { toggleSelection($0.videoCode) }
                             : nil
                     ) { video in
                         preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
@@ -180,7 +180,7 @@ struct AccountVideoListScreen: View {
                     }
 
                     Section {
-                        HanaPagingFooter(
+                        PagingFooter(
                             hasMore: currentPage < page.maxPage,
                             isLoading: isLoadingMore,
                             errorMessage: loadMoreError,
@@ -237,9 +237,9 @@ struct AccountVideoListScreen: View {
         Task { await loadCurrent(page: 1, append: false) }
     }
 
-    private func visibleVideos(from page: HanimeAccountVideoList) -> [HanimeInfo] {
+    private func visibleVideos(from page: AccountVideoList) -> [VideoItem] {
         let filtered = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let videos: [HanimeInfo]
+        let videos: [VideoItem]
         if filtered.isEmpty {
             videos = page.videos
         } else {
@@ -256,7 +256,7 @@ struct AccountVideoListScreen: View {
         isSelectionModeActive
     }
 
-    private var currentVisibleVideos: [HanimeInfo] {
+    private var currentVisibleVideos: [VideoItem] {
         guard case .loaded(let page) = state else { return [] }
         return visibleVideos(from: page)
     }
@@ -283,7 +283,7 @@ struct AccountVideoListScreen: View {
         }
     }
 
-    private func toggleAll(_ videos: [HanimeInfo]) {
+    private func toggleAll(_ videos: [VideoItem]) {
         let codes = Set(videos.map(\.videoCode))
         if selectedVideoCodes.isSuperset(of: codes) {
             selectedVideoCodes.subtract(codes)
@@ -358,9 +358,9 @@ struct AccountVideoListScreen: View {
                     alertMessage = .error(error.localizedDescription)
                 }
             } else if append, case .loaded = previousState {
-                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
+                state = .failed(InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
@@ -370,8 +370,8 @@ struct AccountVideoListScreen: View {
         Task { await loadCurrent(page: currentPage + 1, append: true) }
     }
 
-    private func preloadNextPageIfNeeded(after video: HanimeInfo, in videos: [HanimeInfo], maxPage: Int) {
-        guard HanaInfiniteScrollPreload.shouldLoadNextPage(
+    private func preloadNextPageIfNeeded(after video: VideoItem, in videos: [VideoItem], maxPage: Int) {
+        guard InfiniteScrollPreload.shouldLoadNextPage(
             currentID: video.videoCode,
             orderedIDs: videos.map(\.videoCode)
         ) else {
@@ -380,7 +380,7 @@ struct AccountVideoListScreen: View {
         loadNextPageIfNeeded(maxPage: maxPage)
     }
 
-    private func deleteVideos(_ videos: [HanimeInfo], from page: HanimeAccountVideoList) async {
+    private func deleteVideos(_ videos: [VideoItem], from page: AccountVideoList) async {
         guard let csrfToken = page.csrfToken else {
             alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
             return
@@ -402,7 +402,7 @@ struct AccountVideoListScreen: View {
                 )
             }
             let removedCodes = Set(videos.map(\.videoCode))
-            state = .loaded(HanimeAccountVideoList(
+            state = .loaded(AccountVideoList(
                 videos: page.videos.filter { !removedCodes.contains($0.videoCode) },
                 description: page.description,
                 csrfToken: page.csrfToken,
@@ -442,7 +442,7 @@ struct AccountIdentityUnavailableView: View {
 }
 
 struct SubscriptionArtistPill: View {
-    let artist: HanimeSubscriptionArtist
+    let artist: SubscriptionArtist
     var isSelected = false
     var showsManagementState = false
 

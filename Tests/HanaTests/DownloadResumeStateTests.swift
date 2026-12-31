@@ -32,7 +32,7 @@ struct DownloadResumeStateTests {
         let data = try JSONSerialization.data(withJSONObject: legacyJSON)
         try data.write(to: rootURL.appending(path: "tasks.json"))
 
-        let snapshots = try HanimeDownloadTaskStateStore(stateDirectoryURL: rootURL).allTasks()
+        let snapshots = try DownloadTaskStateStore(stateDirectoryURL: rootURL).allTasks()
         let snapshot = try #require(snapshots.first)
         #expect(snapshot.status == .running)
         #expect(snapshot.resumeData == nil)
@@ -46,7 +46,7 @@ struct DownloadResumeStateTests {
     func stateTransitions() throws {
         let rootURL = temporaryRootURL()
         defer { try? FileManager.default.removeItem(at: rootURL) }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: rootURL)
         let request = request(id: "state")
 
         let initialQueued = try store.markQueued(request: request, sessionIdentifier: "test")
@@ -104,7 +104,7 @@ struct DownloadResumeStateTests {
     func failureState() throws {
         let rootURL = temporaryRootURL()
         defer { try? FileManager.default.removeItem(at: rootURL) }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: rootURL)
         let request = request(id: "failure")
         let resumeData = Data([4, 5, 6])
 
@@ -145,7 +145,7 @@ struct DownloadResumeStateTests {
     func zeroResumeOffset() throws {
         let rootURL = temporaryRootURL()
         defer { try? FileManager.default.removeItem(at: rootURL) }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: rootURL)
         let request = request(id: "offset")
 
         _ = try store.markQueued(request: request, sessionIdentifier: "test")
@@ -185,7 +185,7 @@ struct DownloadResumeStateTests {
         #expect(client.pendingDownloadIDs == ["b", "c"])
         #expect(ControlledDownloadURLProtocol.startedPaths == ["/a.mp4"])
 
-        environment.defaults.set(2, forKey: HanaSettingsKey.downloadConcurrency)
+        environment.defaults.set(2, forKey: SettingsKey.downloadConcurrency)
         client.downloadConcurrencyDidChange()
         #expect(await waitUntil { ControlledDownloadURLProtocol.startedPaths.count == 2 })
         #expect(client.activeDownloadCount == 2)
@@ -243,7 +243,7 @@ struct DownloadResumeStateTests {
 
         #expect(await waitUntil { environment.client.activeDownloadCount == 3 })
         #expect(environment.client.pendingDownloadIDs == ["lower-d"])
-        environment.defaults.set(1, forKey: HanaSettingsKey.downloadConcurrency)
+        environment.defaults.set(1, forKey: SettingsKey.downloadConcurrency)
         environment.client.downloadConcurrencyDidChange()
 
         #expect(await waitUntil {
@@ -293,7 +293,7 @@ struct DownloadResumeStateTests {
             do {
                 _ = try await environment.client.download(secondRequest)
                 return false
-            } catch HanimeDownloadError.paused {
+            } catch DownloadError.paused {
                 return true
             } catch {
                 return false
@@ -301,7 +301,7 @@ struct DownloadResumeStateTests {
         }
 
         #expect(await waitUntil { environment.client.activeDownloadCount == 2 })
-        environment.defaults.set(1, forKey: HanaSettingsKey.downloadConcurrency)
+        environment.defaults.set(1, forKey: SettingsKey.downloadConcurrency)
         environment.client.downloadConcurrencyDidChange()
         environment.client.pause(id: secondRequest.id)
 
@@ -321,7 +321,7 @@ struct DownloadResumeStateTests {
         ControlledDownloadURLProtocol.reset()
         let environment = makeClientEnvironment(concurrency: 1)
         defer { environment.cleanup() }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
         let requeuedB = request(id: "restore-b")
         let requeuedC = request(id: "restore-c")
         let existingPending = request(id: "restore-d")
@@ -387,7 +387,7 @@ struct DownloadResumeStateTests {
         do {
             _ = try await environment.client.download(request)
             Issue.record("Duplicate request unexpectedly started")
-        } catch HanimeDownloadError.alreadyScheduled {
+        } catch DownloadError.alreadyScheduled {
         } catch {
             Issue.record("Unexpected duplicate error: \(error)")
         }
@@ -403,13 +403,13 @@ struct DownloadResumeStateTests {
         let environment = makeClientEnvironment(concurrency: 1)
         defer { environment.cleanup() }
         let request = request(id: "launch-duplicate")
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
         _ = try store.markQueued(request: request, sessionIdentifier: "test")
 
         do {
             _ = try await environment.client.download(request)
             Issue.record("Persisted request unexpectedly started twice")
-        } catch HanimeDownloadError.alreadyScheduled {
+        } catch DownloadError.alreadyScheduled {
         } catch {
             Issue.record("Unexpected launch duplicate error: \(error)")
         }
@@ -439,7 +439,7 @@ struct DownloadResumeStateTests {
             backgroundTasksProvider: { restoredTasks }
         )
         defer { environment.cleanup() }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
         _ = try store.markQueued(request: request, sessionIdentifier: "test")
 
         await environment.client.restoreBackgroundTasks()
@@ -453,7 +453,7 @@ struct DownloadResumeStateTests {
         do {
             _ = try await environment.client.download(request)
             Issue.record("Restored system task unexpectedly allowed a duplicate")
-        } catch HanimeDownloadError.alreadyScheduled {
+        } catch DownloadError.alreadyScheduled {
         } catch {
             Issue.record("Unexpected restored duplicate error: \(error)")
         }
@@ -467,7 +467,7 @@ struct DownloadResumeStateTests {
         let environment = makeClientEnvironment(concurrency: 1)
         defer { environment.cleanup() }
         let request = request(id: "resume")
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
         _ = try store.markQueued(request: request, sessionIdentifier: "test")
         _ = try store.markPaused(
             requestID: request.id,
@@ -494,7 +494,7 @@ struct DownloadResumeStateTests {
             do {
                 _ = try await environment.client.download(request)
                 return "completed"
-            } catch HanimeDownloadError.paused {
+            } catch DownloadError.paused {
                 return "paused"
             } catch {
                 return "other"
@@ -515,7 +515,7 @@ struct DownloadResumeStateTests {
         ControlledDownloadURLProtocol.reset()
         let environment = makeClientEnvironment(concurrency: 2)
         defer { environment.cleanup() }
-        let store = HanimeDownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
         let queuedRequest = request(id: "restored-queued")
         let pausedRequest = request(id: "restored-paused")
         _ = try store.markQueued(request: queuedRequest, sessionIdentifier: "test")
@@ -544,32 +544,32 @@ struct DownloadResumeStateTests {
         )
 
         var snapshot = makeSnapshot(status: .queued)
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "等待下载")
 
         snapshot.status = .running
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "下载中")
 
         snapshot.status = .paused
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "已暂停")
 
         snapshot.status = .failed
         snapshot.failureKind = .transient
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "暂时失败")
 
         snapshot.failureKind = .permanent
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "下载失败")
 
         snapshot.status = .cancelled
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "已取消")
 
         snapshot.status = .completed
-        HanaDownloadRecordSynchronizer.apply(snapshot, to: record)
+        DownloadRecordSynchronizer.apply(snapshot, to: record)
         #expect(record.status == "已完成")
     }
 
@@ -587,8 +587,8 @@ struct DownloadResumeStateTests {
         #expect(!DownloadGroupExpansionState.collapsedGroupIDs(from: pruned).contains("new"))
     }
 
-    private func request(id: String) -> HanimeDownloadRequest {
-        HanimeDownloadRequest(
+    private func request(id: String) -> DownloadRequest {
+        DownloadRequest(
             id: id,
             videoCode: "video-\(id)",
             title: id,
@@ -598,9 +598,9 @@ struct DownloadResumeStateTests {
         )
     }
 
-    private func makeSnapshot(status: HanimeDownloadTaskStatus) -> HanimePersistedDownloadTask {
+    private func makeSnapshot(status: DownloadTaskStatus) -> PersistedDownloadTask {
         let request = request(id: "mapping")
-        return HanimePersistedDownloadTask(
+        return PersistedDownloadTask(
             id: request.id,
             request: request,
             sessionIdentifier: "test",
@@ -630,18 +630,18 @@ struct DownloadResumeStateTests {
         let rootURL = temporaryRootURL()
         let suiteName = "HanaDownloadTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.set(concurrency, forKey: HanaSettingsKey.downloadConcurrency)
+        defaults.set(concurrency, forKey: SettingsKey.downloadConcurrency)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ControlledDownloadURLProtocol.self]
-        let sessionCookieStore = HanaSessionCookieStore(
+        let sessionCookieStore = SessionCookieStore(
             credentialStore: DownloadResumeCredentialStore(),
             defaults: defaults
         )
-        let httpClient = HanaHTTPClient(
+        let httpClient = HTTPClient(
             baseURL: URL(string: "https://downloads.test/")!,
             sessionCookieStore: sessionCookieStore
         )
-        let client = HanimeDownloadClient(
+        let client = DownloadClient(
             httpClient: httpClient,
             defaults: defaults,
             downloadsRootURL: rootURL,
@@ -672,7 +672,7 @@ struct DownloadResumeStateTests {
     }
 }
 
-private struct DownloadResumeCredentialStore: HanaCredentialStore {
+private struct DownloadResumeCredentialStore: CredentialStore {
     func data(for account: String) throws -> Data? { nil }
     func set(_ data: Data, for account: String) throws {}
     func removeData(for account: String) throws {}
@@ -680,7 +680,7 @@ private struct DownloadResumeCredentialStore: HanaCredentialStore {
 
 @MainActor
 private struct ClientEnvironment {
-    let client: HanimeDownloadClient
+    let client: DownloadClient
     let defaults: UserDefaults
     let rootURL: URL
     let suiteName: String

@@ -1,38 +1,38 @@
 import Foundation
 import Observation
 
-enum HanimeVideoCachePolicy: Equatable {
+enum VideoCachePolicy: Equatable {
     case returnCacheDataElseLoad
     case reloadIgnoringCache
 }
 
 @Observable
-final class HanimeRepository {
+final class SiteRepository {
     private struct CachedVideo {
-        let video: HanimeVideo
+        let video: Video
         var lastAccessedAt: Date
     }
 
     private static let maximumVideoCacheCount = 12
 
-    @ObservationIgnored private let httpClient: HanaHTTPClient
-    @ObservationIgnored private let parser: HanimeHTMLParser
+    @ObservationIgnored private let httpClient: HTTPClient
+    @ObservationIgnored private let parser: SiteHTMLParser
     @ObservationIgnored private var videoCache: [String: CachedVideo] = [:]
     private(set) var favoriteRevision = 0
 
-    init(httpClient: HanaHTTPClient, parser: HanimeHTMLParser) {
+    init(httpClient: HTTPClient, parser: SiteHTMLParser) {
         self.httpClient = httpClient
         self.parser = parser
     }
 
-    func homePage() async throws -> HanimeHomePage {
+    func homePage() async throws -> HomePage {
         let html = try await httpClient.html(for: .home())
         return try parser.parseHome(html)
     }
 
     func currentUser(
         automaticallyResolvesCloudflareChallenges: Bool = true
-    ) async throws -> HanimeUserProfile? {
+    ) async throws -> UserProfile? {
         let html = try await httpClient.html(
             for: .home(),
             cachePolicy: .reloadIgnoringLocalCacheData,
@@ -41,16 +41,16 @@ final class HanimeRepository {
         return try parser.parseCurrentUser(html)
     }
 
-    func search(query: String, page: Int = 1) async throws -> [HanimeInfo] {
-        try await search(criteria: HanimeSearchCriteria(query: query), page: page)
+    func search(query: String, page: Int = 1) async throws -> [VideoItem] {
+        try await search(criteria: SearchCriteria(query: query), page: page)
     }
 
-    func search(criteria: HanimeSearchCriteria, page: Int = 1) async throws -> [HanimeInfo] {
+    func search(criteria: SearchCriteria, page: Int = 1) async throws -> [VideoItem] {
         let html = try await httpClient.html(for: .search(criteria: criteria, page: page))
         return try parser.parseSearch(html)
     }
 
-    func cachedVideo(code: String) -> HanimeVideo? {
+    func cachedVideo(code: String) -> Video? {
         guard var cached = videoCache[code] else { return nil }
         cached.lastAccessedAt = .now
         videoCache[code] = cached
@@ -59,8 +59,8 @@ final class HanimeRepository {
 
     func video(
         code: String,
-        cachePolicy: HanimeVideoCachePolicy = .returnCacheDataElseLoad
-    ) async throws -> HanimeVideo {
+        cachePolicy: VideoCachePolicy = .returnCacheDataElseLoad
+    ) async throws -> Video {
         if cachePolicy == .returnCacheDataElseLoad, let cached = cachedVideo(code: code) {
             return cached
         }
@@ -74,7 +74,7 @@ final class HanimeRepository {
         videoCache.removeAll()
     }
 
-    private func storeCachedVideo(_ video: HanimeVideo, code: String) {
+    private func storeCachedVideo(_ video: Video, code: String) {
         videoCache[code] = CachedVideo(video: video, lastAccessedAt: .now)
         removeOldCachedVideosIfNeeded(excluding: code)
     }
@@ -91,7 +91,7 @@ final class HanimeRepository {
         }
     }
 
-    func accountVideos(kind: HanimeMyListKind, userID: String, page: Int = 1) async throws -> HanimeAccountVideoList {
+    func accountVideos(kind: MyListKind, userID: String, page: Int = 1) async throws -> AccountVideoList {
         let html = try await httpClient.html(
             for: .accountList(userID: userID, kind: kind, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -99,7 +99,7 @@ final class HanimeRepository {
         return try parser.parseAccountVideoList(html)
     }
 
-    func playlists(userID: String, page: Int = 1) async throws -> HanimePlaylistsPage {
+    func playlists(userID: String, page: Int = 1) async throws -> PlaylistsPage {
         let html = try await httpClient.html(
             for: .playlists(userID: userID, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -107,7 +107,7 @@ final class HanimeRepository {
         return try parser.parsePlaylists(html)
     }
 
-    func playlistItems(listCode: String, page: Int = 1) async throws -> HanimeAccountVideoList {
+    func playlistItems(listCode: String, page: Int = 1) async throws -> AccountVideoList {
         let html = try await httpClient.html(
             for: .playlistItems(listCode: listCode, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -115,7 +115,7 @@ final class HanimeRepository {
         return try parser.parsePlaylistItems(html)
     }
 
-    func subscriptions(page: Int = 1) async throws -> HanimeSubscriptionsPage {
+    func subscriptions(page: Int = 1) async throws -> SubscriptionsPage {
         let html = try await httpClient.html(
             for: .subscriptions(page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -123,7 +123,7 @@ final class HanimeRepository {
         return try parser.parseSubscriptions(html)
     }
 
-    func comments(type: String = "video", code: String) async throws -> HanimeCommentsPage {
+    func comments(type: String = "video", code: String) async throws -> CommentsPage {
         let html = try await httpClient.html(
             for: .comments(type: type, code: code),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -131,7 +131,7 @@ final class HanimeRepository {
         return try parser.parseComments(html)
     }
 
-    func moreComments(type: String = "video", code: String, offset: Int) async throws -> HanimeCommentsPage {
+    func moreComments(type: String = "video", code: String, offset: Int) async throws -> CommentsPage {
         let json = try await httpClient.html(
             for: .comments(type: type, code: code, offset: offset),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -139,11 +139,11 @@ final class HanimeRepository {
         return try parser.parseMoreComments(json)
     }
 
-    func comments(videoCode: String) async throws -> HanimeCommentsPage {
+    func comments(videoCode: String) async throws -> CommentsPage {
         try await comments(type: "video", code: videoCode)
     }
 
-    func commentReplies(commentID: String) async throws -> HanimeCommentsPage {
+    func commentReplies(commentID: String) async throws -> CommentsPage {
         let html = try await httpClient.html(
             for: .commentReplies(commentID: commentID),
             cachePolicy: .reloadIgnoringLocalCacheData
@@ -151,7 +151,7 @@ final class HanimeRepository {
         return try parser.parseCommentReplies(html)
     }
 
-    func setVideoFavorite(video: HanimeVideo, shouldFavorite: Bool) async throws {
+    func setVideoFavorite(video: Video, shouldFavorite: Bool) async throws {
         let currentUserID = video.currentUserID ?? ""
         _ = try await httpClient.postForm(
             to: .likeVideo(),
@@ -167,7 +167,7 @@ final class HanimeRepository {
         updateCachedFavorite(video: video, shouldFavorite: shouldFavorite)
     }
 
-    private func updateCachedFavorite(video: HanimeVideo, shouldFavorite: Bool) {
+    private func updateCachedFavorite(video: Video, shouldFavorite: Bool) {
         let source = videoCache[video.videoCode]?.video ?? video
         let updatedCount = source.favoriteCount.map { count in
             guard source.isFavorite != shouldFavorite else { return count }
@@ -183,8 +183,8 @@ final class HanimeRepository {
         favoriteRevision &+= 1
     }
 
-    func setVideoWatchLater(video: HanimeVideo, shouldSave: Bool) async throws {
-        let listCode = video.listState?.watchLaterCode ?? HanimeMyListKind.watchLater.rawValue
+    func setVideoWatchLater(video: Video, shouldSave: Bool) async throws {
+        let listCode = video.listState?.watchLaterCode ?? MyListKind.watchLater.rawValue
         try await saveVideoToList(
             videoCode: video.videoCode,
             listCode: listCode,
@@ -194,7 +194,7 @@ final class HanimeRepository {
         )
     }
 
-    func setVideoPlaylist(video: HanimeVideo, listCode: String, shouldAdd: Bool) async throws {
+    func setVideoPlaylist(video: Video, listCode: String, shouldAdd: Bool) async throws {
         try await saveVideoToList(
             videoCode: video.videoCode,
             listCode: listCode,
@@ -218,7 +218,7 @@ final class HanimeRepository {
         )
     }
 
-    func createPlaylist(video: HanimeVideo, title: String, description: String) async throws {
+    func createPlaylist(video: Video, title: String, description: String) async throws {
         try await createPlaylist(
             videoCode: video.videoCode,
             title: title,
@@ -248,16 +248,16 @@ final class HanimeRepository {
         )
     }
 
-    func deletePlaylistItem(listCode: String, video: HanimeInfo, csrfToken: String?) async throws {
+    func deletePlaylistItem(listCode: String, video: VideoItem, csrfToken: String?) async throws {
         // 2026-08 起自定义清单按条目 ID 删除；页面没给条目 ID 时退回旧接口。
         guard let itemID = video.playlistItemID else {
             try await deletePlaylistItem(listCode: listCode, videoCode: video.videoCode, csrfToken: csrfToken)
             return
         }
         let data = try await httpClient.deleteJSON(to: .playlistItem(id: itemID), body: nil, csrfToken: csrfToken)
-        guard let response = try? JSONDecoder().decode(HanimeDeletePlaylistItemResponse.self, from: data),
+        guard let response = try? JSONDecoder().decode(DeletePlaylistItemResponse.self, from: data),
               response.success else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
     }
 
@@ -267,13 +267,13 @@ final class HanimeRepository {
             body: ["tab": listCode],
             csrfToken: csrfToken
         )
-        guard let response = try? JSONDecoder().decode(HanimeDeletePlaylistItemResponse.self, from: data),
+        guard let response = try? JSONDecoder().decode(DeletePlaylistItemResponse.self, from: data),
               response.success else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
     }
 
-    func deleteAccountVideo(kind: HanimeMyListKind, videoCode: String, csrfToken: String?) async throws {
+    func deleteAccountVideo(kind: MyListKind, videoCode: String, csrfToken: String?) async throws {
         try await deletePlaylistItem(listCode: kind.rawValue, videoCode: videoCode, csrfToken: csrfToken)
         guard kind == .favorites else { return }
         if let cached = cachedVideo(code: videoCode) {
@@ -283,9 +283,9 @@ final class HanimeRepository {
         }
     }
 
-    func setArtistSubscribed(artist: HanimeArtist, shouldSubscribe: Bool, csrfToken: String?) async throws {
+    func setArtistSubscribed(artist: Artist, shouldSubscribe: Bool, csrfToken: String?) async throws {
         guard let subscription = artist.subscription else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
         try await setArtistSubscribed(
             userID: subscription.userID,
@@ -333,9 +333,9 @@ final class HanimeRepository {
         )
     }
 
-    func postComment(type: String = "video", code: String, text: String, commentsPage: HanimeCommentsPage) async throws {
+    func postComment(type: String = "video", code: String, text: String, commentsPage: CommentsPage) async throws {
         guard let currentUserID = commentsPage.currentUserID else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
         _ = try await httpClient.postForm(
             to: .createComment(),
@@ -352,7 +352,7 @@ final class HanimeRepository {
         )
     }
 
-    func postComment(videoCode: String, text: String, commentsPage: HanimeCommentsPage) async throws {
+    func postComment(videoCode: String, text: String, commentsPage: CommentsPage) async throws {
         try await postComment(type: "video", code: videoCode, text: text, commentsPage: commentsPage)
     }
 
@@ -368,7 +368,7 @@ final class HanimeRepository {
         )
     }
 
-    func setCommentLike(_ comment: HanimeComment, isPositive: Bool, csrfToken: String?) async throws {
+    func setCommentLike(_ comment: Comment, isPositive: Bool, csrfToken: String?) async throws {
         _ = try await httpClient.postForm(
             to: .commentLike(),
             fields: [
@@ -387,7 +387,7 @@ final class HanimeRepository {
     }
 
     func reportComment(
-        _ comment: HanimeComment,
+        _ comment: Comment,
         reason: String,
         currentUserID: String,
         redirectURL: String,
@@ -407,6 +407,6 @@ final class HanimeRepository {
     }
 }
 
-private struct HanimeDeletePlaylistItemResponse: Decodable {
+private struct DeletePlaylistItemResponse: Decodable {
     let success: Bool
 }

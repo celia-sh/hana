@@ -4,7 +4,7 @@ import SwiftUI
 import AppKit
 #endif
 
-enum HanaSettingsKey {
+enum SettingsKey {
     static let siteBaseURL = "hana.settings.siteBaseURL"
     static let appearanceMode = "hana.settings.appearanceMode"
     static let themeColor = "hana.settings.themeColor"
@@ -36,7 +36,7 @@ enum HanaSettingsKey {
     static let disciplineModeConfiguration = "hana.settings.disciplineModeConfiguration"
 }
 
-enum HanaSiteBaseURL {
+enum SiteBaseURL {
     static let defaultValue = "https://hanime1.me/"
     static let options: [String] = [
         "https://hanime1.me/",
@@ -58,7 +58,7 @@ enum HanaSiteBaseURL {
     }
 }
 
-enum HanaAppearanceMode: String, CaseIterable, Identifiable {
+enum AppearanceMode: String, CaseIterable, Identifiable {
     case system
     case light
     case dark
@@ -100,7 +100,7 @@ enum HanaAppearanceMode: String, CaseIterable, Identifiable {
 }
 
 #if os(macOS)
-extension HanaAppearanceMode {
+extension AppearanceMode {
     var nsAppearance: NSAppearance? {
         switch self {
         case .system:
@@ -135,7 +135,7 @@ extension HanaAppearanceMode {
 }
 #endif
 
-enum HanaThemeColor: String, CaseIterable, Identifiable {
+enum ThemeColor: String, CaseIterable, Identifiable {
     case pink
     case blue
     case purple
@@ -182,7 +182,7 @@ enum HanaThemeColor: String, CaseIterable, Identifiable {
     }
 }
 
-enum HanaNetworkProxyMode: String, CaseIterable, Identifiable {
+enum NetworkProxyMode: String, CaseIterable, Identifiable {
     case system
     case direct
     case http
@@ -208,18 +208,18 @@ enum HanaNetworkProxyMode: String, CaseIterable, Identifiable {
     }
 }
 
-struct HanaNetworkProxySettings: Hashable, Sendable {
-    var mode: HanaNetworkProxyMode
+struct NetworkProxySettings: Hashable, Sendable {
+    var mode: NetworkProxyMode
     var host: String
     var port: Int
 
-    static func current(defaults: UserDefaults = .standard) -> HanaNetworkProxySettings {
-        let mode = HanaNetworkProxyMode(
-            rawValue: defaults.string(forKey: HanaSettingsKey.networkProxyMode) ?? HanaNetworkProxyMode.system.rawValue
+    static func current(defaults: UserDefaults = .standard) -> NetworkProxySettings {
+        let mode = NetworkProxyMode(
+            rawValue: defaults.string(forKey: SettingsKey.networkProxyMode) ?? NetworkProxyMode.system.rawValue
         ) ?? .system
-        let host = defaults.string(forKey: HanaSettingsKey.networkProxyHost) ?? ""
-        let port = defaults.object(forKey: HanaSettingsKey.networkProxyPort) as? Int ?? 7890
-        return HanaNetworkProxySettings(mode: mode, host: host, port: port)
+        let host = defaults.string(forKey: SettingsKey.networkProxyHost) ?? ""
+        let port = defaults.object(forKey: SettingsKey.networkProxyPort) as? Int ?? 7890
+        return NetworkProxySettings(mode: mode, host: host, port: port)
     }
 
     var connectionProxyDictionary: [AnyHashable: Any]? {
@@ -228,26 +228,26 @@ struct HanaNetworkProxySettings: Hashable, Sendable {
             return nil
         case .direct:
             return [
-                HanaProxyDictionaryKey.httpEnable: 0,
-                HanaProxyDictionaryKey.httpsEnable: 0,
-                HanaProxyDictionaryKey.socksEnable: 0
+                ProxyDictionaryKey.httpEnable: 0,
+                ProxyDictionaryKey.httpsEnable: 0,
+                ProxyDictionaryKey.socksEnable: 0
             ]
         case .http:
             guard isEndpointValid else { return nil }
             return [
-                HanaProxyDictionaryKey.httpEnable: 1,
-                HanaProxyDictionaryKey.httpProxy: host,
-                HanaProxyDictionaryKey.httpPort: port,
-                HanaProxyDictionaryKey.httpsEnable: 1,
-                HanaProxyDictionaryKey.httpsProxy: host,
-                HanaProxyDictionaryKey.httpsPort: port
+                ProxyDictionaryKey.httpEnable: 1,
+                ProxyDictionaryKey.httpProxy: host,
+                ProxyDictionaryKey.httpPort: port,
+                ProxyDictionaryKey.httpsEnable: 1,
+                ProxyDictionaryKey.httpsProxy: host,
+                ProxyDictionaryKey.httpsPort: port
             ]
         case .socks:
             guard isEndpointValid else { return nil }
             return [
-                HanaProxyDictionaryKey.socksEnable: 1,
-                HanaProxyDictionaryKey.socksProxy: host,
-                HanaProxyDictionaryKey.socksPort: port
+                ProxyDictionaryKey.socksEnable: 1,
+                ProxyDictionaryKey.socksProxy: host,
+                ProxyDictionaryKey.socksPort: port
             ]
         }
     }
@@ -257,7 +257,7 @@ struct HanaNetworkProxySettings: Hashable, Sendable {
     }
 }
 
-private enum HanaProxyDictionaryKey {
+private enum ProxyDictionaryKey {
     static let httpEnable = "HTTPEnable"
     static let httpProxy = "HTTPProxy"
     static let httpPort = "HTTPPort"
@@ -269,7 +269,7 @@ private enum HanaProxyDictionaryKey {
     static let socksPort = "SOCKSPort"
 }
 
-nonisolated enum HanaDownloadDirectoryError: LocalizedError, Equatable {
+nonisolated enum DownloadDirectoryError: LocalizedError, Equatable {
     case invalidBookmark
     case staleBookmark
     case accessDenied
@@ -289,7 +289,7 @@ nonisolated enum HanaDownloadDirectoryError: LocalizedError, Equatable {
     }
 }
 
-nonisolated enum HanaDownloadDirectoryPreference {
+nonisolated enum DownloadDirectoryPreference {
     typealias BookmarkResolver = (Data) throws -> (url: URL, isStale: Bool)
 
     nonisolated static func saveExternalDirectory(_ url: URL, defaults: UserDefaults = .standard) throws {
@@ -303,22 +303,22 @@ nonisolated enum HanaDownloadDirectoryPreference {
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-        defaults.set(bookmarkData, forKey: HanaSettingsKey.downloadDirectoryBookmark)
+        defaults.set(bookmarkData, forKey: SettingsKey.downloadDirectoryBookmark)
     }
 
     nonisolated static func clear(defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: HanaSettingsKey.downloadDirectoryBookmark)
+        defaults.removeObject(forKey: SettingsKey.downloadDirectoryBookmark)
     }
 
     nonisolated static func hasExternalDirectoryBookmark(defaults: UserDefaults = .standard) -> Bool {
-        defaults.data(forKey: HanaSettingsKey.downloadDirectoryBookmark) != nil
+        defaults.data(forKey: SettingsKey.downloadDirectoryBookmark) != nil
     }
 
     nonisolated static func resolvedExternalDirectory(
         defaults: UserDefaults = .standard,
         resolver: BookmarkResolver? = nil
     ) throws -> URL? {
-        guard let data = defaults.data(forKey: HanaSettingsKey.downloadDirectoryBookmark) else {
+        guard let data = defaults.data(forKey: SettingsKey.downloadDirectoryBookmark) else {
             return nil
         }
 
@@ -326,10 +326,10 @@ nonisolated enum HanaDownloadDirectoryPreference {
         do {
             resolution = try (resolver ?? resolveBookmark)(data)
         } catch {
-            throw HanaDownloadDirectoryError.invalidBookmark
+            throw DownloadDirectoryError.invalidBookmark
         }
         guard !resolution.isStale else {
-            throw HanaDownloadDirectoryError.staleBookmark
+            throw DownloadDirectoryError.staleBookmark
         }
         return resolution.url
     }
@@ -359,7 +359,7 @@ nonisolated enum HanaDownloadDirectoryPreference {
     }
 }
 
-enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
+enum VideoQualityPreference: String, CaseIterable, Identifiable {
     case p480 = "480P"
     case p720 = "720P"
     case p1080 = "1080P"
@@ -367,10 +367,10 @@ enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static let defaultValue = HanaVideoQualityPreference.p1080
+    static let defaultValue = VideoQualityPreference.p1080
 
     static func normalizedRawValue(_ value: String) -> String {
-        HanaVideoQualityPreference(rawValue: value)?.rawValue ?? defaultValue.rawValue
+        VideoQualityPreference(rawValue: value)?.rawValue ?? defaultValue.rawValue
     }
 
     var title: String {
@@ -391,7 +391,7 @@ enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
     }
 }
 
-enum HanaVideoLanguagePreference: String, CaseIterable, Identifiable {
+enum VideoLanguagePreference: String, CaseIterable, Identifiable {
     case automatic = "automatic"
     case zhHans = "zhs"
     case zhHant = "zht"

@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum HanimeCommentSort: String, CaseIterable, Identifiable {
+enum CommentSort: String, CaseIterable, Identifiable {
     case latest
     case earliest
     case mostReplies
@@ -27,7 +27,7 @@ enum HanimeCommentSort: String, CaseIterable, Identifiable {
         }
     }
 
-    func sorted(_ comments: [HanimeComment]) -> [HanimeComment] {
+    func sorted(_ comments: [Comment]) -> [Comment] {
         switch self {
         case .latest:
             comments
@@ -46,9 +46,9 @@ enum HanimeCommentSort: String, CaseIterable, Identifiable {
 /// The comments a section shows, kept by the page that owns the section so they
 /// survive the section being rebuilt (for example when the page changes layout).
 @Observable
-final class HanimeCommentsModel {
-    var state: LoadableState<HanimeCommentsPage> = .idle
-    var sort = HanimeCommentSort.latest
+final class CommentsModel {
+    var state: LoadableState<CommentsPage> = .idle
+    var sort = CommentSort.latest
     /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
     var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
     /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
@@ -57,21 +57,21 @@ final class HanimeCommentsModel {
     var moreCommentsError: String?
 }
 
-struct HanimeCommentsSection: View {
-    @Environment(HanaServices.self) private var services
-    @Bindable var model: HanimeCommentsModel
+struct CommentsSection: View {
+    @Environment(AppServices.self) private var services
+    @Bindable var model: CommentsModel
     let commentType: String
     let targetCode: String
     let title: String
     /// Off when the surrounding page already labels the section.
     var showsTitle = true
-    @State private var draftTarget: HanimeCommentDraftTarget?
-    @State private var selectedThread: HanimeComment?
-    @State private var reportTarget: HanimeComment?
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var draftTarget: CommentDraftTarget?
+    @State private var selectedThread: Comment?
+    @State private var reportTarget: Comment?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
 
-    init(model: HanimeCommentsModel, videoCode: String, title: String, showsTitle: Bool = true) {
+    init(model: CommentsModel, videoCode: String, title: String, showsTitle: Bool = true) {
         self.model = model
         self.commentType = "video"
         self.targetCode = videoCode
@@ -79,12 +79,12 @@ struct HanimeCommentsSection: View {
         self.showsTitle = showsTitle
     }
 
-    private var state: LoadableState<HanimeCommentsPage> {
+    private var state: LoadableState<CommentsPage> {
         get { model.state }
         nonmutating set { model.state = newValue }
     }
 
-    private var sort: HanimeCommentSort { model.sort }
+    private var sort: CommentSort { model.sort }
 
     private var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)? {
         get { model.pendingMoreComments }
@@ -117,7 +117,7 @@ struct HanimeCommentsSection: View {
                     let comments = sort.sorted(page.comments)
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(comments) { comment in
-                            HanimeCommentRow(
+                            CommentRow(
                                 comment: comment,
                                 onLike: { toggleReaction(comment, page: page, isPositive: true) },
                                 onDislike: { toggleReaction(comment, page: page, isPositive: false) },
@@ -134,7 +134,7 @@ struct HanimeCommentsSection: View {
                         }
 
                         // 「最新」是网站顺序，滚到底再加载下一批；其他排序要先拿到全部评论才准确。
-                        HanaPagingFooter(
+                        PagingFooter(
                             hasMore: page.hasMore,
                             isLoading: pendingMoreComments != nil,
                             errorMessage: model.moreCommentsError,
@@ -169,14 +169,14 @@ struct HanimeCommentsSection: View {
             await loadAllRemainingComments()
         }
         .sheet(item: $draftTarget) { target in
-            HanimeCommentComposerSheet(title: target.title) { text in
+            CommentComposerSheet(title: target.title) { text in
                 try await submit(text, target: target)
             }
             .siteCloudflareFlowPresenter()
         }
         .sheet(item: $selectedThread) { comment in
             NavigationStack {
-                HanimeCommentThreadView(
+                CommentThreadView(
                     root: comment,
                     redirectURL: redirectURL,
                     currentUserID: currentCommentsPage?.currentUserID,
@@ -186,7 +186,7 @@ struct HanimeCommentsSection: View {
             .siteCloudflareFlowPresenter()
         }
         .sheet(item: $reportTarget) { comment in
-            HanimeCommentReportSheet(username: comment.username) { reason in
+            CommentReportSheet(username: comment.username) { reason in
                 try await submitReport(reason, comment: comment)
             }
             .siteCloudflareFlowPresenter()
@@ -231,7 +231,7 @@ struct HanimeCommentsSection: View {
     private var sortButton: some View {
         Menu {
             Picker("排序", selection: $model.sort) {
-                ForEach(HanimeCommentSort.allCases) { value in
+                ForEach(CommentSort.allCases) { value in
                     Text(value.title).tag(value)
                 }
             }
@@ -260,7 +260,7 @@ struct HanimeCommentsSection: View {
         .buttonStyle(.plain)
     }
 
-    private var currentCommentsPage: HanimeCommentsPage? {
+    private var currentCommentsPage: CommentsPage? {
         if case .loaded(let page) = state {
             return page
         }
@@ -353,12 +353,12 @@ struct HanimeCommentsSection: View {
             return false
         } catch {
             guard generation == loadGeneration else { return false }
-            model.moreCommentsError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+            model.moreCommentsError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             return false
         }
     }
 
-    private func presentComposer(parent: HanimeComment?, page: HanimeCommentsPage?) {
+    private func presentComposer(parent: Comment?, page: CommentsPage?) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
@@ -367,10 +367,10 @@ struct HanimeCommentsSection: View {
             alertMessage = .error("评论还没有加载完成。")
             return
         }
-        draftTarget = HanimeCommentDraftTarget(targetCode: targetCode, parent: parent, commentsPage: page)
+        draftTarget = CommentDraftTarget(targetCode: targetCode, parent: parent, commentsPage: page)
     }
 
-    private func presentReport(_ comment: HanimeComment) {
+    private func presentReport(_ comment: Comment) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
@@ -382,10 +382,10 @@ struct HanimeCommentsSection: View {
         reportTarget = comment
     }
 
-    private func submit(_ text: String, target: HanimeCommentDraftTarget) async throws {
+    private func submit(_ text: String, target: CommentDraftTarget) async throws {
         if let parent = target.parent {
             let replyID = parent.post.foreignID ?? parent.commentID
-            guard let replyID else { throw HanaNetworkError.invalidResponse }
+            guard let replyID else { throw NetworkError.invalidResponse }
             try await services.repository.postCommentReply(
                 commentID: replyID,
                 text: text,
@@ -403,9 +403,9 @@ struct HanimeCommentsSection: View {
         toastMessage = .success(target.parent == nil ? "评论已发送" : "回复已发送")
     }
 
-    private func submitReport(_ reason: String, comment: HanimeComment) async throws {
+    private func submitReport(_ reason: String, comment: Comment) async throws {
         guard let page = currentCommentsPage, let currentUserID = page.currentUserID else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
         try await services.repository.reportComment(
             comment,
@@ -417,7 +417,7 @@ struct HanimeCommentsSection: View {
         toastMessage = .success("举报已发送")
     }
 
-    private func toggleReaction(_ comment: HanimeComment, page: HanimeCommentsPage, isPositive: Bool) {
+    private func toggleReaction(_ comment: Comment, page: CommentsPage, isPositive: Bool) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
@@ -437,17 +437,17 @@ struct HanimeCommentsSection: View {
         }
     }
 
-    private func updateComment(_ updated: HanimeComment) {
+    private func updateComment(_ updated: Comment) {
         guard case .loaded(var page) = state else { return }
         page.comments = page.comments.map { $0.id == updated.id ? updated : $0 }
         state = .loaded(page)
     }
 }
 
-struct HanimeCommentDraftTarget: Identifiable {
+struct CommentDraftTarget: Identifiable {
     let targetCode: String
-    let parent: HanimeComment?
-    let commentsPage: HanimeCommentsPage
+    let parent: Comment?
+    let commentsPage: CommentsPage
 
     var id: String {
         "comment-\(targetCode)-\(parent?.id ?? "root")"
@@ -462,21 +462,21 @@ struct HanimeCommentDraftTarget: Identifiable {
     }
 }
 
-struct HanimeCommentThreadView: View {
-    @Environment(HanaServices.self) private var services
+struct CommentThreadView: View {
+    @Environment(AppServices.self) private var services
     @Environment(\.dismiss) private var dismiss
-    let root: HanimeComment
+    let root: Comment
     let redirectURL: String
     let currentUserID: String?
     let csrfToken: String?
-    @State private var displayedRoot: HanimeComment
-    @State private var state: LoadableState<HanimeCommentsPage> = .idle
-    @State private var draftTarget: HanimeCommentDraftTarget?
-    @State private var reportTarget: HanimeComment?
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var displayedRoot: Comment
+    @State private var state: LoadableState<CommentsPage> = .idle
+    @State private var draftTarget: CommentDraftTarget?
+    @State private var reportTarget: Comment?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
 
-    init(root: HanimeComment, redirectURL: String, currentUserID: String?, csrfToken: String?) {
+    init(root: Comment, redirectURL: String, currentUserID: String?, csrfToken: String?) {
         self.root = root
         self.redirectURL = redirectURL
         self.currentUserID = currentUserID
@@ -493,7 +493,7 @@ struct HanimeCommentThreadView: View {
             case .loaded(let page):
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        HanimeCommentRow(
+                        CommentRow(
                             comment: displayedRoot,
                             onLike: { toggleReaction(displayedRoot, page: page, isPositive: true) },
                             onDislike: { toggleReaction(displayedRoot, page: page, isPositive: false) },
@@ -510,7 +510,7 @@ struct HanimeCommentThreadView: View {
                                 .padding(.vertical, 30)
                         } else {
                             ForEach(page.comments) { reply in
-                                HanimeCommentRow(
+                                CommentRow(
                                     comment: reply,
                                     showsThreadButton: false,
                                     onLike: { toggleReaction(reply, page: page, isPositive: true) },
@@ -545,7 +545,7 @@ struct HanimeCommentThreadView: View {
         .hanaSheetChrome(title: "回复")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                HanaSheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
+                SheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
                     dismiss()
                 }
             }
@@ -557,13 +557,13 @@ struct HanimeCommentThreadView: View {
             await loadReplies()
         }
         .sheet(item: $draftTarget) { target in
-            HanimeCommentComposerSheet(title: target.title) { text in
+            CommentComposerSheet(title: target.title) { text in
                 try await submit(text, target: target)
             }
             .siteCloudflareFlowPresenter()
         }
         .sheet(item: $reportTarget) { comment in
-            HanimeCommentReportSheet(username: comment.username) { reason in
+            CommentReportSheet(username: comment.username) { reason in
                 try await submitReport(reason, comment: comment)
             }
             .siteCloudflareFlowPresenter()
@@ -572,13 +572,13 @@ struct HanimeCommentThreadView: View {
 
     private func loadReplies() async {
         guard let commentID = root.post.foreignID ?? root.commentID else {
-            state = .loaded(HanimeCommentsPage(comments: [], currentUserID: currentUserID, csrfToken: csrfToken))
+            state = .loaded(CommentsPage(comments: [], currentUserID: currentUserID, csrfToken: csrfToken))
             return
         }
         state = .loading
         do {
             let page = try await services.repository.commentReplies(commentID: commentID)
-            state = .loaded(HanimeCommentsPage(comments: page.comments, currentUserID: currentUserID, csrfToken: csrfToken))
+            state = .loaded(CommentsPage(comments: page.comments, currentUserID: currentUserID, csrfToken: csrfToken))
         } catch {
             if services.siteSession.handle(error) {
                 state = .failed("需要 Cloudflare 验证")
@@ -588,19 +588,19 @@ struct HanimeCommentThreadView: View {
         }
     }
 
-    private func presentComposer(parent: HanimeComment, page: HanimeCommentsPage) {
+    private func presentComposer(parent: Comment, page: CommentsPage) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
         }
-        draftTarget = HanimeCommentDraftTarget(
+        draftTarget = CommentDraftTarget(
             targetCode: root.post.foreignID ?? root.commentID ?? root.id,
             parent: parent,
             commentsPage: page
         )
     }
 
-    private func presentReport(_ comment: HanimeComment) {
+    private func presentReport(_ comment: Comment) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
@@ -612,17 +612,17 @@ struct HanimeCommentThreadView: View {
         reportTarget = comment
     }
 
-    private func submit(_ text: String, target: HanimeCommentDraftTarget) async throws {
+    private func submit(_ text: String, target: CommentDraftTarget) async throws {
         let replyID = target.parent?.post.foreignID ?? target.parent?.commentID
-        guard let replyID else { throw HanaNetworkError.invalidResponse }
+        guard let replyID else { throw NetworkError.invalidResponse }
         try await services.repository.postCommentReply(commentID: replyID, text: text, csrfToken: target.commentsPage.csrfToken)
         await loadReplies()
         toastMessage = .success("回复已发送")
     }
 
-    private func submitReport(_ reason: String, comment: HanimeComment) async throws {
+    private func submitReport(_ reason: String, comment: Comment) async throws {
         guard let currentUserID else {
-            throw HanaNetworkError.invalidResponse
+            throw NetworkError.invalidResponse
         }
         try await services.repository.reportComment(
             comment,
@@ -634,7 +634,7 @@ struct HanimeCommentThreadView: View {
         toastMessage = .success("举报已发送")
     }
 
-    private func toggleReaction(_ comment: HanimeComment, page: HanimeCommentsPage, isPositive: Bool) {
+    private func toggleReaction(_ comment: Comment, page: CommentsPage, isPositive: Bool) {
         guard services.siteSession.isLoggedIn else {
             services.siteSession.requestLogin()
             return
@@ -650,19 +650,19 @@ struct HanimeCommentThreadView: View {
         }
     }
 
-    private func updateComment(_ updated: HanimeComment) {
+    private func updateComment(_ updated: Comment) {
         if root.id == updated.id {
             displayedRoot = updated
             return
         }
         guard case .loaded(let page) = state else { return }
         let comments = page.comments.map { $0.id == updated.id ? updated : $0 }
-        state = .loaded(HanimeCommentsPage(comments: comments, currentUserID: page.currentUserID, csrfToken: page.csrfToken))
+        state = .loaded(CommentsPage(comments: comments, currentUserID: page.currentUserID, csrfToken: page.csrfToken))
     }
 }
 
-struct HanimeCommentRow: View {
-    let comment: HanimeComment
+struct CommentRow: View {
+    let comment: Comment
     var showsThreadButton = true
     let onLike: () -> Void
     let onDislike: () -> Void
@@ -723,26 +723,26 @@ struct HanimeCommentRow: View {
     }
 }
 
-struct HanimeCommentReportReason: Identifiable, Hashable {
+struct CommentReportReason: Identifiable, Hashable {
     let title: String
     let key: String
 
     var id: String { key }
 
-    static let all: [HanimeCommentReportReason] = [
-        HanimeCommentReportReason(title: "煽动仇恨或恶意内容", key: "煽動仇恨或惡意內容"),
-        HanimeCommentReportReason(title: "暴力或令人反感的内容", key: "暴力或令人反感的內容"),
-        HanimeCommentReportReason(title: "广告内容或垃圾内容", key: "廣告內容或垃圾內容"),
-        HanimeCommentReportReason(title: "其他检举理由", key: "其他檢舉理由")
+    static let all: [CommentReportReason] = [
+        CommentReportReason(title: "煽动仇恨或恶意内容", key: "煽動仇恨或惡意內容"),
+        CommentReportReason(title: "暴力或令人反感的内容", key: "暴力或令人反感的內容"),
+        CommentReportReason(title: "广告内容或垃圾内容", key: "廣告內容或垃圾內容"),
+        CommentReportReason(title: "其他检举理由", key: "其他檢舉理由")
     ]
 }
 
-struct HanimeCommentReportSheet: View {
+struct CommentReportSheet: View {
     let username: String
     let onSubmit: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedReasonKey = HanimeCommentReportReason.all[0].key
+    @State private var selectedReasonKey = CommentReportReason.all[0].key
     @State private var isSending = false
     @State private var errorMessage: String?
 
@@ -755,7 +755,7 @@ struct HanimeCommentReportSheet: View {
 
                 Section("举报原因") {
                     Picker("举报原因", selection: $selectedReasonKey) {
-                        ForEach(HanimeCommentReportReason.all) { reason in
+                        ForEach(CommentReportReason.all) { reason in
                             Text(reason.title).tag(reason.key)
                         }
                     }
@@ -773,14 +773,14 @@ struct HanimeCommentReportSheet: View {
             .hanaSheetChrome(title: "举报评论")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isSending)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "提交", systemImage: "paperplane.fill", isWorking: isSending) {
+                    SheetActionButton(title: "提交", systemImage: "paperplane.fill", isWorking: isSending) {
                         submit()
                     }
                     .disabled(isSending)
@@ -804,7 +804,7 @@ struct HanimeCommentReportSheet: View {
     }
 }
 
-struct HanimeCommentComposerSheet: View {
+struct CommentComposerSheet: View {
     let title: String
     let onSubmit: (String) async throws -> Void
 
@@ -838,14 +838,14 @@ struct HanimeCommentComposerSheet: View {
             .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isSending)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "发送", systemImage: "paperplane.fill", isWorking: isSending) {
+                    SheetActionButton(title: "发送", systemImage: "paperplane.fill", isWorking: isSending) {
                         submit()
                     }
                     .disabled(trimmedText.isEmpty || isSending)

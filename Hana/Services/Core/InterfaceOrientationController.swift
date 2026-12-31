@@ -25,7 +25,7 @@ import UIKit
 /// request at all; AVKit's full screen still turns with the device there when
 /// the orientation lock is off.
 @MainActor
-enum HanaInterfaceOrientationController {
+enum InterfaceOrientationController {
     private static let normalMask: UIInterfaceOrientationMask =
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
     private static var currentMask = normalMask

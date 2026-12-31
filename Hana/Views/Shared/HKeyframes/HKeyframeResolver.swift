@@ -14,7 +14,7 @@ enum HKeyframeResolver {
         sharedPreferred: Bool
     ) -> HKeyframeResolvedRecord? {
         let local = localRecords.first { $0.videoCode == videoCode }
-        let shared = sharedEnabled ? HanaHKeyframeLibrary.sharedRecord(videoCode: videoCode) : nil
+        let shared = sharedEnabled ? HKeyframeLibrary.sharedRecord(videoCode: videoCode) : nil
 
         if sharedPreferred, let shared {
             return HKeyframeResolvedRecord(
