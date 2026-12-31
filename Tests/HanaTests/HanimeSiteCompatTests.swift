@@ -218,6 +218,21 @@ struct HanimeSiteCompatTests {
     #expect(video.uploadTime == "2026-07-17")
   }
 
+  // MARK: - Quality labels (Han1meViewer 9b0e9e2f)
+
+  @Test("2160 sources are labelled 4K and qualities sort from high to low")
+  func fourKQuality() throws {
+    let video = try parseVideo(
+      sources: """
+        <source src="https://media.example.invalid/720.mp4" size="720">
+        <source src="https://media.example.invalid/2160.mp4" size="2160">
+        <source src="https://media.example.invalid/x.mp4" size="">
+        <source src="https://media.example.invalid/1080.mp4" size="1080">
+        """)
+
+    #expect(video.resolutions.map(\.quality) == ["4K", "1080P", "720P", "Unknown"])
+  }
+
   // MARK: - Helpers
 
   private func commentBlock(id: String, index: Int) -> String {
