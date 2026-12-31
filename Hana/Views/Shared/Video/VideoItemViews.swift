@@ -21,13 +21,14 @@ struct HanaVideoGridCardStyle: Hashable {
     }
 
     var coverAspectRatio: CGFloat = 16.0 / 9.0
-    var coverCornerRadius: CGFloat = 8
+    var coverCornerRadius: CGFloat = 10
+    var cardCornerRadius: CGFloat = 10
     var spacing: CGFloat = 8
-    var contentPadding: CGFloat = 10
-    var titleFont: Font = .headline
+    var contentPadding: CGFloat = 0
+    var titleFont: Font = .subheadline.weight(.semibold)
     var titleLineLimit: Int = 2
     var metadataSpacing: CGFloat = 8
-    var background: Background = .thinMaterial
+    var background: Background = .none
     var showsPlayedIndicator: Bool = true
 
     static let portrait = HanaVideoGridCardStyle(coverAspectRatio: 120.0 / 176.0)
@@ -108,14 +109,14 @@ struct HanaVideoGridCard: View {
 
             Text(title)
                 .font(style.titleFont)
-                .lineLimit(style.titleLineLimit, reservesSpace: true)
+                .lineLimit(style.titleLineLimit)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             HanaVideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
         }
         .padding(style.contentPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(HanaVideoCardBackgroundModifier(background: style.background, cornerRadius: style.coverCornerRadius))
+        .modifier(HanaVideoCardBackgroundModifier(background: style.background, cornerRadius: style.cardCornerRadius))
     }
 
     private var isWatched: Bool {
@@ -149,22 +150,28 @@ struct HanaVideoGridLinks: View {
     var portraitMinimumWidth: CGFloat = 108
     var onVideoAppear: (HanimeInfo) -> Void = { _ in }
 
-    private var minimumCardWidth: CGFloat {
-        videos.first?.style == .compact ? portraitMinimumWidth : normalMinimumWidth
+    static let columnSpacing: CGFloat = 12
+
+    static func minimumCardWidth(
+        for videos: [HanimeInfo],
+        normal: CGFloat = 150,
+        portrait: CGFloat = 108
+    ) -> CGFloat {
+        videos.first?.style == .compact ? portrait : normal
     }
 
     private var columns: [GridItem] {
         [
             GridItem(
-                .adaptive(minimum: minimumCardWidth),
-                spacing: 12,
+                .adaptive(minimum: Self.minimumCardWidth(for: videos, normal: normalMinimumWidth, portrait: portraitMinimumWidth)),
+                spacing: Self.columnSpacing,
                 alignment: .top
             )
         ]
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(videos) { video in
                 NavigationLink(value: HanaRoute.video(video.videoCode)) {
                     HanaVideoGridCard(info: video)
@@ -175,6 +182,40 @@ struct HanaVideoGridLinks: View {
                 }
             }
         }
+    }
+}
+
+/// How many items of an adaptive grid to show so that no row is left half empty.
+/// Matches `GridItem(.adaptive(minimum:))` column counting. A single incomplete
+/// first row stays visible; later incomplete rows are dropped.
+struct HanaCompleteGridRows {
+    static func columnCount(availableWidth: CGFloat, minimumItemWidth: CGFloat, spacing: CGFloat) -> Int {
+        let minimumItemWidth = max(minimumItemWidth, 1)
+        let spacing = max(spacing, 0)
+        return max(Int((max(availableWidth, 0) + spacing) / (minimumItemWidth + spacing)), 1)
+    }
+
+    static func visibleItemCount(
+        totalCount: Int,
+        availableWidth: CGFloat,
+        minimumItemWidth: CGFloat,
+        spacing: CGFloat,
+        maximumRows: Int? = nil
+    ) -> Int {
+        guard totalCount > 0 else { return 0 }
+
+        let columnCount = columnCount(
+            availableWidth: availableWidth,
+            minimumItemWidth: minimumItemWidth,
+            spacing: spacing
+        )
+        var count = totalCount
+        if let maximumRows {
+            count = min(count, columnCount * max(maximumRows, 1))
+        }
+        guard count > columnCount else { return count }
+
+        return count - count % columnCount
     }
 }
 
@@ -281,8 +322,6 @@ struct CoverView: View {
                     Image(systemName: fallbackSystemImage)
                         .font(.largeTitle)
                         .foregroundStyle(.secondary)
-                } else {
-                    ProgressView()
                 }
             }
         }
@@ -312,17 +351,16 @@ private struct HanaVideoCoverWithStatus: View {
 
     var body: some View {
         CoverView(url: url)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if isWatched {
-                    Image(systemName: "checkmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .blue)
-                        .font(.title3)
-                        .padding(5)
-                        .background(.black.opacity(0.45), in: Circle())
+                    Label("已看", systemImage: "checkmark")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.black.opacity(0.6), in: Capsule())
                         .padding(6)
-                        .accessibilityLabel("已看")
                 }
             }
     }
@@ -346,8 +384,7 @@ private struct HanaVideoCoverBox: View {
         }
         .frame(maxWidth: .infinity)
         .aspectRatio(aspectRatio, contentMode: .fit)
-        .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
@@ -383,9 +420,9 @@ private struct HanaVideoCardBackgroundModifier: ViewModifier {
         case .none:
             content
         case .thinMaterial:
-            content.background(.thinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
+            content.background(.thinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         case .secondaryFill:
-            content.background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: cornerRadius))
+            content.background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         }
     }
 }

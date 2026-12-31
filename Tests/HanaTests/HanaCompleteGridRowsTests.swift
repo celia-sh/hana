@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import Hana
 
-@Suite("Related video grid rows")
+@Suite("Complete grid rows")
 struct HanaCompleteGridRowsTests {
     @Test("an incomplete first row remains visible")
     func incompleteFirstRow() {
@@ -24,12 +24,28 @@ struct HanaCompleteGridRowsTests {
         #expect(visibleCount(total: 6, width: 474) == 6)
     }
 
-    private func visibleCount(total: Int, width: CGFloat) -> Int {
+    @Test("a row limit keeps whole rows only")
+    func rowLimit() {
+        // 474pt fits three 150pt columns.
+        #expect(visibleCount(total: 12, width: 474, maximumRows: 2) == 6)
+        #expect(visibleCount(total: 5, width: 474, maximumRows: 2) == 3)
+        #expect(visibleCount(total: 2, width: 474, maximumRows: 2) == 2)
+        #expect(visibleCount(total: 12, width: 474, maximumRows: 1) == 3)
+    }
+
+    @Test("the row count follows the width")
+    func widthChangesColumns() {
+        #expect(visibleCount(total: 24, width: 312, maximumRows: 2) == 4)
+        #expect(visibleCount(total: 24, width: 1_000, maximumRows: 2) == 12)
+    }
+
+    private func visibleCount(total: Int, width: CGFloat, maximumRows: Int? = nil) -> Int {
         HanaCompleteGridRows.visibleItemCount(
             totalCount: total,
             availableWidth: width,
             minimumItemWidth: 150,
-            spacing: 12
+            spacing: 12,
+            maximumRows: maximumRows
         )
     }
 }

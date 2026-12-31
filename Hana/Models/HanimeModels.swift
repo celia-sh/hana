@@ -2,6 +2,7 @@ import Foundation
 
 enum HanaRoute: Hashable {
     case video(String)
+    case homeSection(HanimeHomeSection)
     case search(HanimeSearchCriteria)
     case lockedSearch(HanimeSearchCriteria)
     case profileDetail
