@@ -559,12 +559,6 @@ private struct AboutSettingsScreen: View {
 
             Section("项目") {
                 Button {
-                    openURL(HanaUpdateChecker.websiteURL)
-                } label: {
-                    Label("项目网站", systemImage: "safari")
-                }
-
-                Button {
                     openURL(HanaUpdateChecker.repositoryURL)
                 } label: {
                     Label("GitHub 仓库", systemImage: "chevron.left.forwardslash.chevron.right")

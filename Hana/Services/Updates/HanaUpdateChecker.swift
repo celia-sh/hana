@@ -102,7 +102,6 @@ enum HanaUpdateCheckError: LocalizedError {
 @Observable
 @MainActor
 final class HanaUpdateChecker {
-    static let websiteURL = URL(string: "https://hana.celia.sh")!
     static let repositoryURL = URL(string: "https://github.com/celia-sh/Hana")!
     static let releasesURL = URL(string: "https://github.com/celia-sh/Hana/releases")!
     private static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/celia-sh/Hana/releases/latest")!
