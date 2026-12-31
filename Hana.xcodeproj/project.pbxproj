@@ -25,6 +25,8 @@
 		F44DB4C92FB780000C55FF9 /* video-without-series.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4C42FB780000C55FF9 /* video-without-series.html */; };
 		F44DB4CC2FB780000C55FF9 /* series-playlist-legacy-direct-anchor.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4CB2FB780000C55FF9 /* series-playlist-legacy-direct-anchor.html */; };
 		F44DB4B12FB770000C55FF9 /* SessionCookieStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B02FB770000C55FF9 /* SessionCookieStoreTests.swift */; };
+		FABE5468437CB50BCE5F6BFF /* SessionTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2995A82A9CEB29868365B84C /* SessionTestSupport.swift */; };
+		CE54CCBB5ABB9316B5CA0986 /* CloudflareVerificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6361D44E5B058B1359115D3F /* CloudflareVerificationTests.swift */; };
 		F44DB4D02FB790000C55FF9 /* RelatedVideosParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4D12FB790000C55FF9 /* RelatedVideosParserTests.swift */; };
 		F44DB4D22FB790000C55FF9 /* related-videos-normal.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4D32FB790000C55FF9 /* related-videos-normal.html */; };
 		F44DB4D42FB790000C55FF9 /* related-videos-simplified.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4D52FB790000C55FF9 /* related-videos-simplified.html */; };
@@ -71,6 +73,8 @@
 		F44DB4C42FB780000C55FF9 /* video-without-series.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "video-without-series.html"; sourceTree = "<group>"; };
 		F44DB4CB2FB780000C55FF9 /* series-playlist-legacy-direct-anchor.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "series-playlist-legacy-direct-anchor.html"; sourceTree = "<group>"; };
 		F44DB4B02FB770000C55FF9 /* SessionCookieStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCookieStoreTests.swift; sourceTree = "<group>"; };
+		2995A82A9CEB29868365B84C /* SessionTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionTestSupport.swift; sourceTree = "<group>"; };
+		6361D44E5B058B1359115D3F /* CloudflareVerificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudflareVerificationTests.swift; sourceTree = "<group>"; };
 		F44DB4D12FB790000C55FF9 /* RelatedVideosParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelatedVideosParserTests.swift; sourceTree = "<group>"; };
 		F44DB4D32FB790000C55FF9 /* related-videos-normal.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "related-videos-normal.html"; sourceTree = "<group>"; };
 		F44DB4D52FB790000C55FF9 /* related-videos-simplified.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "related-videos-simplified.html"; sourceTree = "<group>"; };
@@ -166,6 +170,8 @@
 				F44DB4AF2FB762000C55FF9 /* DownloadDirectoryTests.swift */,
 				F44DB4C02FB780000C55FF9 /* SeriesParserTests.swift */,
 				F44DB4B02FB770000C55FF9 /* SessionCookieStoreTests.swift */,
+				2995A82A9CEB29868365B84C /* SessionTestSupport.swift */,
+				6361D44E5B058B1359115D3F /* CloudflareVerificationTests.swift */,
 				F44DB4D12FB790000C55FF9 /* RelatedVideosParserTests.swift */,
 				F4A100012FB8000000000001 /* HomeParserTests.swift */,
 				F4517E012FD0000000000001 /* SiteCompatTests.swift */,
@@ -351,6 +357,8 @@
 				F44DB4AE2FB762000C55FF9 /* DownloadDirectoryTests.swift in Sources */,
 				F44DB4C52FB780000C55FF9 /* SeriesParserTests.swift in Sources */,
 				F44DB4B12FB770000C55FF9 /* SessionCookieStoreTests.swift in Sources */,
+				FABE5468437CB50BCE5F6BFF /* SessionTestSupport.swift in Sources */,
+				CE54CCBB5ABB9316B5CA0986 /* CloudflareVerificationTests.swift in Sources */,
 				F44DB4D02FB790000C55FF9 /* RelatedVideosParserTests.swift in Sources */,
 				F4A100072FB8000000000007 /* HomeParserTests.swift in Sources */,
 				F4517E022FD0000000000002 /* SiteCompatTests.swift in Sources */,
