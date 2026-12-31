@@ -206,17 +206,12 @@ struct HanimeCommentsSection: View {
 
     private var sortButton: some View {
         Menu {
-            ForEach(HanimeCommentSort.allCases) { value in
-                Button {
-                    sort = value
-                } label: {
-                    if sort == value {
-                        Label(value.title, systemImage: "checkmark")
-                    } else {
-                        Text(value.title)
-                    }
+            Picker("排序", selection: $sort) {
+                ForEach(HanimeCommentSort.allCases) { value in
+                    Text(value.title).tag(value)
                 }
             }
+            .pickerStyle(.inline)
         } label: {
             Label(sort.title, systemImage: "arrow.up.arrow.down")
         }
