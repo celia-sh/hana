@@ -275,6 +275,19 @@ final class HanimeRepository {
         )
     }
 
+    func deletePlaylistItem(listCode: String, video: HanimeInfo, csrfToken: String?) async throws {
+        // 2026-08 起自定义清单按条目 ID 删除；页面没给条目 ID 时退回旧接口。
+        guard let itemID = video.playlistItemID else {
+            try await deletePlaylistItem(listCode: listCode, videoCode: video.videoCode, csrfToken: csrfToken)
+            return
+        }
+        let data = try await httpClient.deleteJSON(to: .playlistItem(id: itemID), body: nil, csrfToken: csrfToken)
+        guard let response = try? JSONDecoder().decode(HanimeDeletePlaylistItemResponse.self, from: data),
+              response.success else {
+            throw HanaNetworkError.invalidResponse
+        }
+    }
+
     func deletePlaylistItem(listCode: String, videoCode: String, csrfToken: String?) async throws {
         let data = try await httpClient.deleteJSON(
             to: .deleteUserTabItem(videoCode: videoCode),

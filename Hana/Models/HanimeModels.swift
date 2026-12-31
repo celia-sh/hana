@@ -250,6 +250,8 @@ struct HanimeInfo: Identifiable, Hashable, Sendable {
     let uploadTime: String?
     let artist: String?
     let style: Style
+    /// 自定义播放清单里的条目 ID（卡片 id="playlist-item-<ID>"），删除条目时使用。
+    var playlistItemID: String? = nil
 
     static let placeholders: [HanimeInfo] = [
         HanimeInfo(

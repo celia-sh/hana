@@ -360,7 +360,14 @@ struct HanimeHTMLParser {
     private func parseAccountCards(in root: Element, selector: String) throws -> [HanimeInfo] {
         try root.select(selector)
             .array()
-            .compactMap(parseNormalCard)
+            .compactMap { element in
+                guard var info = try parseNormalCard(from: element) else { return nil }
+                let elementID = element.id()
+                if elementID.hasPrefix("playlist-item-") {
+                    info.playlistItemID = String(elementID.dropFirst("playlist-item-".count)).trimmedNonEmpty()
+                }
+                return info
+            }
             .deduplicatedByVideoCode()
     }
 

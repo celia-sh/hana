@@ -233,6 +233,29 @@ struct HanimeSiteCompatTests {
     #expect(video.resolutions.map(\.quality) == ["4K", "1080P", "720P", "Unknown"])
   }
 
+  // MARK: - Playlist items (Han1meViewer 6445ca11)
+
+  @Test("playlist cards expose the item id used for deletion")
+  func playlistItemIDs() throws {
+    let html = """
+      <div class="playlist-video-list">
+        <div class="user-tab-item-wrapper" id="playlist-item-77">
+          <div class="horizontal-card"><a href="/watch?v=3001"><img src="/c.jpg"><div class="title">A</div></a></div>
+        </div>
+        <div class="user-tab-item-wrapper">
+          <div class="horizontal-card"><a href="/watch?v=3002"><img src="/d.jpg"><div class="title">B</div></a></div>
+        </div>
+      </div>
+      """
+    let page = try parser.parsePlaylistItems(html)
+
+    #expect(page.videos.map(\.videoCode) == ["3001", "3002"])
+    #expect(page.videos.map(\.playlistItemID) == ["77", nil])
+
+    let url = try HanaEndpoint.playlistItem(id: "77").url(relativeTo: URL(string: "https://example.invalid/")!)
+    #expect(url.absoluteString == "https://example.invalid/playlist/items/77")
+  }
+
   // MARK: - Helpers
 
   private func commentBlock(id: String, index: Int) -> String {

@@ -107,8 +107,8 @@ struct HanaEndpoint: Hashable, Sendable {
         HanaEndpoint(path: "playlist/\(listCode)")
     }
 
-    static func deletePlaylistItem() -> HanaEndpoint {
-        HanaEndpoint(path: "deletePlayitem")
+    static func playlistItem(id: String) -> HanaEndpoint {
+        HanaEndpoint(path: "playlist/items/\(id)")
     }
 
     static func deleteUserTabItem(videoCode: String) -> HanaEndpoint {
