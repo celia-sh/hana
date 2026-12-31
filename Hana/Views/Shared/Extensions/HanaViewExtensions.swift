@@ -9,8 +9,10 @@ extension View {
     @ViewBuilder
     func hanaSearchInput(text: Binding<String>, isEnabled: Bool) -> some View {
         if isEnabled {
+            // No .searchPresentationToolbarBehavior(.avoidHidingContent): with the field
+            // at the bottom (search tab, iPhone), it left an empty bar-height strip above
+            // the content.
             searchable(text: text, prompt: "关键词")
-                .searchPresentationToolbarBehavior(.avoidHidingContent)
         } else {
             self
         }

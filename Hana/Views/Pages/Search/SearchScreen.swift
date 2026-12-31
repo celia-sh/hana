@@ -356,15 +356,17 @@ private struct SearchIdleView: View {
             ContentUnavailableView("输入关键词或筛选条件", systemImage: "magnifyingglass")
         } else {
             List {
-                ForEach(histories) { history in
-                    Button {
-                        onSelect(history)
-                    } label: {
-                        AdvancedSearchHistoryRow(history: history)
+                Section("最近搜索") {
+                    ForEach(histories) { history in
+                        Button {
+                            onSelect(history)
+                        } label: {
+                            AdvancedSearchHistoryRow(history: history)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .onDelete(perform: onDelete)
                 }
-                .onDelete(perform: onDelete)
             }
         }
     }
