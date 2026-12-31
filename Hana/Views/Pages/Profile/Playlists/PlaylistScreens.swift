@@ -49,6 +49,7 @@ struct PlaylistsScreen: View {
     @State private var state: LoadableState<HanimePlaylistsPage> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
+    @State private var loadMoreError: String?
     @State private var isMutating = false
     @State private var toastMessage: HanaToastMessage?
     @State private var alertMessage: HanaAlertMessage?
@@ -203,10 +204,15 @@ struct PlaylistsScreen: View {
                         }
                     }
 
-                    HanaInfiniteScrollTrigger(
-                        isActive: currentPage < page.maxPage,
-                        isLoading: isLoadingMore
+                    HanaPagingFooter(
+                        hasMore: currentPage < page.maxPage,
+                        isLoading: isLoadingMore,
+                        errorMessage: loadMoreError,
+                        pageID: currentPage
                     ) {
+                        loadNextPlaylistPageIfNeeded(maxPage: page.maxPage)
+                    } retry: {
+                        loadMoreError = nil
                         loadNextPlaylistPageIfNeeded(maxPage: page.maxPage)
                     }
                     .disabled(isMutating)
@@ -312,6 +318,7 @@ struct PlaylistsScreen: View {
             isLoadingMore = true
         } else {
             state = .loading
+            loadMoreError = nil
         }
         defer { isLoadingMore = false }
 
@@ -324,16 +331,17 @@ struct PlaylistsScreen: View {
             }
             currentPage = page
         } catch {
-            if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+            if append, case .loaded = state {
+                guard !(error is CancellationError) else { return }
+                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(error.localizedDescription)
+                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
 
     private func loadNextPlaylistPageIfNeeded(maxPage: Int) {
-        guard currentPage < maxPage, !isLoadingMore, !isMutating else { return }
+        guard currentPage < maxPage, !isLoadingMore, !isMutating, loadMoreError == nil else { return }
         Task { await loadCurrent(page: currentPage + 1, append: true) }
     }
 
@@ -583,6 +591,7 @@ struct RemotePlaylistDetailScreen: View {
     @State private var state: LoadableState<HanimeAccountVideoList> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
+    @State private var loadMoreError: String?
     @State private var isDeleting = false
     @State private var toastMessage: HanaToastMessage?
     @State private var alertMessage: HanaAlertMessage?
@@ -694,7 +703,7 @@ struct RemotePlaylistDetailScreen: View {
             } else if videos.isEmpty {
                 ContentUnavailableView("没有符合条件的视频", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                List {
+                HanaVideoList { layout in
                     if let description = page.description {
                         Section {
                             Text(description)
@@ -703,8 +712,8 @@ struct RemotePlaylistDetailScreen: View {
                         }
                     }
 
-                    Section {
-                        if isEditing {
+                    if isEditing {
+                        Section {
                             ForEach(videos) { video in
                                 HanaSelectableRow(
                                     isSelected: selectedVideoCodes.contains(video.videoCode),
@@ -712,42 +721,31 @@ struct RemotePlaylistDetailScreen: View {
                                 ) {
                                     toggleVideoSelection(video.videoCode)
                                 } content: {
-                                    playlistVideoSelectionRow(video)
+                                    HanaVideoSelectionRowContent(video: video)
                                 }
                                 .onAppear {
                                     preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
                                 }
                             }
-                        } else {
-                            let portraitVideos = videos.filter { $0.style == .compact }
-                            let normalVideos = videos.filter { $0.style == .normal }
-
-                            if !portraitVideos.isEmpty {
-                                HanaVideoGridLinks(videos: portraitVideos) { video in
-                                    preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                                    .padding(.vertical, 4)
-                                    .listRowSeparator(.hidden)
-                            }
-
-                            ForEach(normalVideos) { video in
-                                playlistVideoRow(video)
-                                    .onAppear {
-                                        preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                    }
-                            }
-                            .onDelete { offsets in
-                                let videosToDelete = offsets.compactMap { index in
-                                    normalVideos.indices.contains(index) ? normalVideos[index] : nil
-                                }
-                                Task { await deleteVideos(videosToDelete, from: page) }
-                            }
                         }
+                    } else {
+                        HanaVideoSections(videos: videos, layout: layout) { video in
+                            preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
+                        } onDelete: { videosToDelete in
+                            Task { await deleteVideos(videosToDelete, from: page) }
+                        }
+                    }
 
-                        HanaInfiniteScrollTrigger(
-                            isActive: currentPage < page.maxPage,
-                            isLoading: isLoadingMore
+                    Section {
+                        HanaPagingFooter(
+                            hasMore: currentPage < page.maxPage,
+                            isLoading: isLoadingMore,
+                            errorMessage: loadMoreError,
+                            pageID: currentPage
                         ) {
+                            loadNextPlaylistItemPageIfNeeded(maxPage: page.maxPage)
+                        } retry: {
+                            loadMoreError = nil
                             loadNextPlaylistItemPageIfNeeded(maxPage: page.maxPage)
                         }
                         .disabled(isDeleting)
@@ -771,6 +769,7 @@ struct RemotePlaylistDetailScreen: View {
             isLoadingMore = true
         } else {
             state = .loading
+            loadMoreError = nil
         }
         defer { isLoadingMore = false }
 
@@ -784,16 +783,17 @@ struct RemotePlaylistDetailScreen: View {
             currentDescription = newPage.description ?? ""
             currentPage = page
         } catch {
-            if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+            if append, case .loaded = state {
+                guard !(error is CancellationError) else { return }
+                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(error.localizedDescription)
+                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
 
     private func loadNextPlaylistItemPageIfNeeded(maxPage: Int) {
-        guard currentPage < maxPage, !isLoadingMore, !isDeleting else { return }
+        guard currentPage < maxPage, !isLoadingMore, !isDeleting, loadMoreError == nil else { return }
         Task { await load(page: currentPage + 1, append: true) }
     }
 
@@ -805,26 +805,6 @@ struct RemotePlaylistDetailScreen: View {
             return
         }
         loadNextPlaylistItemPageIfNeeded(maxPage: maxPage)
-    }
-
-    @ViewBuilder
-    private func playlistVideoRow(_ video: HanimeInfo) -> some View {
-        NavigationLink(value: HanaRoute.video(video.videoCode)) {
-            HanaVideoListRow(info: video)
-        }
-    }
-
-    @ViewBuilder
-    private func playlistVideoSelectionRow(_ video: HanimeInfo) -> some View {
-        switch video.style {
-        case .normal:
-            HanaVideoListRow(info: video)
-        case .compact:
-            HanaVideoGridCard(info: video)
-                .frame(width: HanaVideoGridCard.preferredWidth(for: video))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-        }
     }
 
     private func visibleVideos(from page: HanimeAccountVideoList) -> [HanimeInfo] {

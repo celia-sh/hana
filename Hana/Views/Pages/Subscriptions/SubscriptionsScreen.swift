@@ -8,6 +8,7 @@ struct SubscriptionsScreen: View {
     @State private var state: LoadableState<HanimeSubscriptionsPage> = .idle
     @State private var currentPage = 1
     @State private var isLoadingMore = false
+    @State private var loadMoreError: String?
     @State private var filterText = ""
     @State private var sort = AccountVideoListSort.siteOrder
     @State private var isSelectionMode = false
@@ -84,7 +85,7 @@ struct SubscriptionsScreen: View {
             } else if artists.isEmpty, videos.isEmpty {
                 ContentUnavailableView("没有符合条件的订阅", systemImage: "line.3.horizontal.decrease.circle")
             } else {
-                List {
+                HanaVideoList { layout in
                     if !artists.isEmpty {
                         Section("订阅作者") {
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -137,39 +138,23 @@ struct SubscriptionsScreen: View {
                         }
                     }
 
-                    if !videos.isEmpty {
-                        Section("更新") {
-                            let portraitVideos = videos.filter { $0.style == .compact }
-                            let normalVideos = videos.filter { $0.style == .normal }
-
-                            if !portraitVideos.isEmpty {
-                                HanaVideoGridLinks(videos: portraitVideos) { video in
-                                    preloadNextSubscriptionsPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                                    .padding(.vertical, 4)
-                                    .listRowSeparator(.hidden)
-                            }
-
-                            ForEach(normalVideos) { video in
-                                NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                                    HanaVideoListRow(info: video)
-                                }
-                                .onAppear {
-                                    preloadNextSubscriptionsPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                            }
-                        }
+                    HanaVideoSections(videos: videos, layout: layout) { video in
+                        preloadNextSubscriptionsPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
+                    } header: {
+                        Text("更新")
                     }
 
-                    if currentPage < page.maxPage {
-                        Section {
-                            HanaInfiniteScrollTrigger(
-                                isActive: true,
-                                isLoading: isLoadingMore
-                            ) {
-                                loadNextSubscriptionsPageIfNeeded(maxPage: page.maxPage)
-                            }
-                            .listRowSeparator(.hidden)
+                    Section {
+                        HanaPagingFooter(
+                            hasMore: currentPage < page.maxPage,
+                            isLoading: isLoadingMore,
+                            errorMessage: loadMoreError,
+                            pageID: currentPage
+                        ) {
+                            loadNextSubscriptionsPageIfNeeded(maxPage: page.maxPage)
+                        } retry: {
+                            loadMoreError = nil
+                            loadNextSubscriptionsPageIfNeeded(maxPage: page.maxPage)
                         }
                     }
                 }
@@ -329,6 +314,7 @@ struct SubscriptionsScreen: View {
         } else {
             state = .loading
             selectedArtistIDs.removeAll()
+            loadMoreError = nil
         }
         defer { isLoadingMore = false }
 
@@ -341,16 +327,17 @@ struct SubscriptionsScreen: View {
             }
             currentPage = page
         } catch {
-            if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+            if append, case .loaded = state {
+                guard !(error is CancellationError) else { return }
+                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(error.localizedDescription)
+                state = .failed(HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
             }
         }
     }
 
     private func loadNextSubscriptionsPageIfNeeded(maxPage: Int) {
-        guard currentPage < maxPage, !isLoadingMore else { return }
+        guard currentPage < maxPage, !isLoadingMore, loadMoreError == nil else { return }
         Task { await loadSubscriptions(page: currentPage + 1, append: true) }
     }
 

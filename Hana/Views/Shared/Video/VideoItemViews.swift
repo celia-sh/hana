@@ -146,16 +146,18 @@ struct HanaVideoGridCard: View {
 
 struct HanaVideoGridLinks: View {
     let videos: [HanimeInfo]
-    var normalMinimumWidth: CGFloat = 150
-    var portraitMinimumWidth: CGFloat = 108
+    var normalMinimumWidth: CGFloat = Self.normalMinimumWidth
+    var portraitMinimumWidth: CGFloat = Self.portraitMinimumWidth
     var onVideoAppear: (HanimeInfo) -> Void = { _ in }
 
     static let columnSpacing: CGFloat = 12
+    static let normalMinimumWidth: CGFloat = 150
+    static let portraitMinimumWidth: CGFloat = 108
 
     static func minimumCardWidth(
         for videos: [HanimeInfo],
-        normal: CGFloat = 150,
-        portrait: CGFloat = 108
+        normal: CGFloat = normalMinimumWidth,
+        portrait: CGFloat = portraitMinimumWidth
     ) -> CGFloat {
         videos.first?.style == .compact ? portrait : normal
     }
@@ -177,6 +179,8 @@ struct HanaVideoGridLinks: View {
                     HanaVideoGridCard(info: video)
                 }
                 .buttonStyle(.plain)
+                // Inside a List every link gets its own chevron otherwise.
+                .navigationLinkIndicatorVisibility(.hidden)
                 .onAppear {
                     onVideoAppear(video)
                 }

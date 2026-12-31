@@ -18,6 +18,7 @@ struct SearchScreen: View {
     @State private var currentPage = 1
     @State private var canLoadMore = false
     @State private var isLoadingMore = false
+    @State private var loadMoreError: String?
     @State private var isFilterPresented = false
     @State private var hasLoadedInitialCriteria = false
     @State private var toastMessage: HanaToastMessage?
@@ -46,44 +47,27 @@ struct SearchScreen: View {
                 if videos.isEmpty {
                     ContentUnavailableView("没有结果", systemImage: "magnifyingglass")
                 } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 14) {
+                    HanaVideoList { layout in
+                        HanaVideoSections(videos: videos, layout: layout) { video in
+                            preloadNextSearchPageIfNeeded(after: video, in: videos)
+                        } header: {
                             if !visibleFilterTags.isEmpty {
                                 SearchFilterSummary(tags: visibleFilterTags)
-                                    .padding(.horizontal)
                             }
-
-                            let portraitVideos = videos.filter { $0.style == .compact }
-                            let normalVideos = videos.filter { $0.style == .normal }
-
-                            if !portraitVideos.isEmpty {
-                                SearchVideoGridLinks(videos: portraitVideos) { video in
-                                    preloadNextSearchPageIfNeeded(after: video, in: videos)
-                                }
-                                    .padding(.horizontal)
-                            }
-
-                            ForEach(normalVideos) { video in
-                                NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                                    HanaVideoListRow(info: video)
-                                        .padding(10)
-                                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.horizontal)
-                                .onAppear {
-                                    preloadNextSearchPageIfNeeded(after: video, in: videos)
-                                }
-                            }
-
-                            HanaInfiniteScrollTrigger(
-                                isActive: canLoadMore,
-                                isLoading: isLoadingMore,
-                                action: loadNextSearchPageIfNeeded
-                            )
-                            .padding(.horizontal)
                         }
-                        .padding(.vertical, 12)
+
+                        Section {
+                            HanaPagingFooter(
+                                hasMore: canLoadMore,
+                                isLoading: isLoadingMore,
+                                errorMessage: loadMoreError,
+                                pageID: currentPage,
+                                loadMore: loadNextSearchPageIfNeeded
+                            ) {
+                                loadMoreError = nil
+                                loadNextSearchPageIfNeeded()
+                            }
+                        }
                     }
                 }
             case .failed(let message):
@@ -181,6 +165,7 @@ struct SearchScreen: View {
         if reset {
             state = .loading
             canLoadMore = false
+            loadMoreError = nil
         } else {
             guard canLoadMore, !isLoadingMore else { return }
             isLoadingMore = true
@@ -190,22 +175,26 @@ struct SearchScreen: View {
         do {
             let videos = try await services.repository.search(criteria: nextCriteria, page: page)
             currentPage = page
-            canLoadMore = !videos.isEmpty
             if recordsHistory, reset {
                 saveSearch(nextCriteria)
             }
-            if reset {
-                state = .loaded(videos)
-            } else if case .loaded(let currentVideos) = state {
-                state = .loaded(mergedVideos(currentVideos, videos))
+            if !reset, case .loaded(let currentVideos) = state {
+                let merged = mergedVideos(currentVideos, videos)
+                // A page of nothing but repeats also ends the list; asking again
+                // would only fetch the same page.
+                canLoadMore = merged.count > currentVideos.count
+                state = .loaded(merged)
             } else {
+                canLoadMore = !videos.isEmpty
                 state = .loaded(videos)
             }
         } catch {
-            if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+            if !reset, case .loaded = state {
+                guard !(error is CancellationError) else { return }
+                loadMoreError = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
-                state = .failed(error.localizedDescription)
+                let message = HanaInfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
+                state = .failed(message)
             }
         }
     }
@@ -215,7 +204,7 @@ struct SearchScreen: View {
     }
 
     private func loadNextSearchPageIfNeeded() {
-        guard canLoadMore, !isLoadingMore else { return }
+        guard canLoadMore, !isLoadingMore, loadMoreError == nil else { return }
         Task { await search(reset: false) }
     }
 
@@ -310,39 +299,6 @@ private struct SearchFilterToolbarButton: View {
 #else
         button
 #endif
-    }
-}
-
-private struct SearchVideoGridLinks: View {
-    let videos: [HanimeInfo]
-    var onVideoAppear: (HanimeInfo) -> Void = { _ in }
-
-    private var minimumCardWidth: CGFloat {
-        videos.first?.style == .compact ? 132 : 180
-    }
-
-    private var columns: [GridItem] {
-        [
-            GridItem(
-                .adaptive(minimum: minimumCardWidth),
-                spacing: 12,
-                alignment: .top
-            )
-        ]
-    }
-
-    var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-            ForEach(videos) { video in
-                NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                    HanaVideoGridCard(info: video)
-                }
-                .buttonStyle(.plain)
-                .onAppear {
-                    onVideoAppear(video)
-                }
-            }
-        }
     }
 }
 
