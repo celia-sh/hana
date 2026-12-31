@@ -54,11 +54,6 @@ struct VideoHKeyframeControls: View {
                     Image(systemName: resolvedRecord?.isShared == true ? "person.2" : "bookmark")
                 }
                 .accessibilityLabel("HKeyframes")
-                .simultaneousGesture(
-                    TapGesture().onEnded {
-                        HanaInterfaceOrientationController.cancelVideoFullscreenPreparation()
-                    }
-                )
                 .sheet(isPresented: $isKeyframeEditorPresented) {
                     HKeyframeEditSheet(
                         title: "记录 HKeyframe",

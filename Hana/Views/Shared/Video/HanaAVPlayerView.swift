@@ -7,20 +7,6 @@ import UIKit
 import AppKit
 #endif
 
-enum HanaVideoFullscreenOrientation: Hashable {
-    case portrait
-    case landscape
-
-    var interfaceMask: HanaInterfaceOrientationMask {
-        switch self {
-        case .portrait:
-            .portrait
-        case .landscape:
-            .landscape
-        }
-    }
-}
-
 #if canImport(UIKit)
 struct HanaAVPlayerView: UIViewControllerRepresentable {
     let player: AVPlayer?
@@ -29,7 +15,6 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
     let gestureConfiguration: HanaPlayerGestureConfiguration
     var fullscreenStatusOverlay: AnyView? = nil
     var onFullscreenChange: (Bool) -> Void = { _ in }
-    var onPotentialFullscreenIntent: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -37,9 +22,9 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
+        HanaInterfaceOrientationController.watchForHinge(on: controller.view)
         configure(controller, context: context)
         context.coordinator.onFullscreenChange = onFullscreenChange
-        context.coordinator.onPotentialFullscreenIntent = onPotentialFullscreenIntent
         context.coordinator.installGestures(on: controller)
         context.coordinator.updateGestureConfiguration(gestureConfiguration)
         return controller
@@ -48,7 +33,6 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         configure(controller, context: context)
         context.coordinator.onFullscreenChange = onFullscreenChange
-        context.coordinator.onPotentialFullscreenIntent = onPotentialFullscreenIntent
         context.coordinator.updateGestureConfiguration(gestureConfiguration)
     }
 
@@ -77,13 +61,11 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, AVPlayerViewControllerDelegate, UIGestureRecognizerDelegate {
         var onFullscreenChange: (Bool) -> Void = { _ in }
-        var onPotentialFullscreenIntent: () -> Void = {}
         private(set) var isFullscreenActive = false
         private weak var playerViewController: AVPlayerViewController?
         private var retainedFullscreenController: AVPlayerViewController?
         private var wasDismantledDuringFullscreen = false
         private var gestureConfiguration: HanaPlayerGestureConfiguration = .defaultValue
-        private var controlTouchRecognizer: UITapGestureRecognizer?
         private var longPressRecognizer: UILongPressGestureRecognizer?
         private var longPressWasPlaying = false
         private var longPressBaseRate: Float = 1
@@ -112,6 +94,11 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
                 } else {
                     self.reinstallFullscreenStatusOverlay(on: playerViewController)
                     self.setFullscreenStatusOverlayVisible(true)
+                    // Not earlier: UIKit refuses to turn the interface while
+                    // the full-screen transition is running.
+                    HanaInterfaceOrientationController.videoFullscreenDidBegin(
+                        presentationSize: playerViewController.player?.currentItem?.presentationSize ?? .zero
+                    )
                 }
             }
         }
@@ -139,6 +126,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
                     player?.playImmediately(atRate: resumeRate)
                 }
                 HanaAVPlayerFullscreenState.end()
+                HanaInterfaceOrientationController.videoFullscreenDidEnd()
                 self.onFullscreenChange(false)
                 self.releaseAfterFullscreenIfNeeded()
             }
@@ -160,18 +148,7 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
 
         func installGestures(on controller: AVPlayerViewController) {
             self.playerViewController = controller
-            guard controlTouchRecognizer == nil,
-                  longPressRecognizer == nil else {
-                return
-            }
-
-            let controlTouch = UITapGestureRecognizer(target: self, action: #selector(handleControlTouchProbe(_:)))
-            controlTouch.cancelsTouchesInView = false
-            controlTouch.delaysTouchesBegan = false
-            controlTouch.delaysTouchesEnded = false
-            controlTouch.delegate = self
-            controller.view.addGestureRecognizer(controlTouch)
-            controlTouchRecognizer = controlTouch
+            guard longPressRecognizer == nil else { return }
 
             let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
             longPress.minimumPressDuration = 0.35
@@ -292,20 +269,12 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            if gestureRecognizer === controlTouchRecognizer {
-                if touchTargetsPotentialFullscreenControl(touch.view) {
-                    onPotentialFullscreenIntent()
-                }
-                return false
-            }
             if gestureRecognizer === longPressRecognizer, isFullscreenActive {
                 return false
             }
 
             return !touchTargetsPlaybackControl(touch.view)
         }
-
-        @objc private func handleControlTouchProbe(_ recognizer: UITapGestureRecognizer) {}
 
         @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
             switch recognizer.state {
@@ -358,41 +327,6 @@ struct HanaAVPlayerView: UIViewControllerRepresentable {
             }
             return false
         }
-
-        private func touchTargetsPotentialFullscreenControl(_ view: UIView?) -> Bool {
-            var current = view
-            while let candidate = current {
-                if fullscreenControlDescriptorMatches(candidate) {
-                    return true
-                }
-                if candidate === playerViewController?.view {
-                    return false
-                }
-                current = candidate.superview
-            }
-            return false
-        }
-
-        private func fullscreenControlDescriptorMatches(_ view: UIView) -> Bool {
-            let className = NSStringFromClass(type(of: view)).lowercased()
-            if className.contains("fullscreen") || className.contains("full_screen") {
-                return true
-            }
-
-            let descriptors = [
-                view.accessibilityIdentifier,
-                view.accessibilityLabel,
-                view.accessibilityHint,
-            ]
-            return descriptors.contains { descriptor in
-                guard let descriptor = descriptor?.lowercased() else { return false }
-                return descriptor.contains("fullscreen")
-                    || descriptor.contains("full screen")
-                    || descriptor.contains("全屏")
-                    || descriptor.contains("全螢幕")
-                    || descriptor.contains("全萤幕")
-            }
-        }
     }
 }
 #elseif canImport(AppKit)
@@ -403,7 +337,6 @@ struct HanaAVPlayerView: NSViewRepresentable {
     let gestureConfiguration: HanaPlayerGestureConfiguration
     var fullscreenStatusOverlay: AnyView? = nil
     var onFullscreenChange: (Bool) -> Void = { _ in }
-    var onPotentialFullscreenIntent: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -602,21 +535,5 @@ struct HanaPlayerGestureConfiguration: Equatable {
         HanaPlayerGestureConfiguration(
             longPressRate: HanaPlaybackSpeedCatalog.normalizedLongPressRate(longPressRate)
         )
-    }
-}
-
-extension HanaVideoFullscreenOrientation {
-    static func resolved(for asset: AVAsset) async -> HanaVideoFullscreenOrientation {
-        do {
-            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                return .landscape
-            }
-            let naturalSize = try await track.load(.naturalSize)
-            let transform = try await track.load(.preferredTransform)
-            let displaySize = naturalSize.applying(transform)
-            return abs(displaySize.height) > abs(displaySize.width) ? .portrait : .landscape
-        } catch {
-            return .landscape
-        }
     }
 }
