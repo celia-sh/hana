@@ -48,12 +48,14 @@ struct SearchScreen: View {
                     ContentUnavailableView("没有结果", systemImage: "magnifyingglass")
                 } else {
                     HanaVideoList { layout in
-                        HanaVideoSections(videos: videos, layout: layout) { video in
+                        HanaVideoSections(
+                            videos: videos,
+                            layout: layout,
+                            showsHeader: !visibleFilterTags.isEmpty
+                        ) { video in
                             preloadNextSearchPageIfNeeded(after: video, in: videos)
                         } header: {
-                            if !visibleFilterTags.isEmpty {
-                                SearchFilterSummary(tags: visibleFilterTags)
-                            }
+                            SearchFilterSummary(tags: visibleFilterTags)
                         }
 
                         Section {

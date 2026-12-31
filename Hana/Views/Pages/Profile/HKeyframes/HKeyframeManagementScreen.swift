@@ -21,7 +21,7 @@ struct HKeyframeManagementScreen: View {
     var body: some View {
         content
             .navigationTitle("HKeyframes")
-            .searchable(text: $query, prompt: "标题或番号")
+            .hanaFilterSearchable(text: $query, prompt: "标题或番号")
             .hanaToast($toastMessage)
             .hanaFeedbackAlert($alertMessage)
     }

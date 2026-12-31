@@ -120,12 +120,29 @@ private struct MobileSettingsScreen: View {
     }
 }
 
+extension View {
+    /// Title (and back button on pushed pages) for a page in the macOS settings
+    /// window. Does nothing on iOS.
+    @ViewBuilder
+    func macSettingsPageChrome(_ title: String, isSubpage: Bool = false) -> some View {
+#if os(macOS)
+        modifier(MacSettingsPageChrome(title: title, isSubpage: isSubpage))
+#else
+        self
+#endif
+    }
+}
+
 #if os(macOS)
 private struct MacSettingsScreen: View {
     @State private var selection = MacSettingsCategory.general
 
     var body: some View {
-        NavigationSplitView {
+        // A fixed sidebar beside the detail rather than NavigationSplitView. Settings
+        // always shows its categories (as System Settings does), and the split view
+        // couldn't hold that: its divider still collapsed the sidebar with the toggle
+        // removed, and forcing it open again widened the window each time.
+        HStack(spacing: 0) {
             List(selection: $selection) {
                 Section {
                     settingsSidebarItem(.general)
@@ -143,14 +160,30 @@ private struct MacSettingsScreen: View {
                     settingsSidebarItem(.about)
                 }
             }
-            .frame(minWidth: 180)
-        } detail: {
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .frame(width: MacSettingsPageChrome.sidebarWidth)
+            // The rows start below the title bar; the sidebar material runs up
+            // under it, as a split view sidebar's does.
+            .background {
+                MacSidebarMaterial()
+                    .ignoresSafeArea(.container, edges: .top)
+            }
+
+            Divider()
+                .ignoresSafeArea(.container, edges: .top)
+
             NavigationStack {
                 settingsDetail(for: selection)
                     .formStyle(.grouped)
+                    // Grouped forms on macOS don't reserve an icon column, so labels with
+                    // wider or narrower symbols started their text at different x.
+                    .labelReservedIconWidth(22)
+                    .macSettingsPageChrome(selection.title)
             }
+            .frame(maxWidth: .infinity)
+            .id(selection)
         }
-        .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 680, minHeight: 600)
     }
 
@@ -235,6 +268,53 @@ private enum MacSettingsCategory: String, CaseIterable, Identifiable {
     }
 }
 
+private struct MacSidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+/// The settings window has one toolbar across both columns, so the system would put
+/// a page's title and back button right after the window buttons, over the sidebar.
+/// Each settings page draws them itself over the detail column instead.
+private struct MacSettingsPageChrome: ViewModifier {
+    static let sidebarWidth: CGFloat = 180
+    /// Where the toolbar's leading items start: past the window buttons.
+    private static let windowButtonsWidth: CGFloat = 78
+
+    let title: String
+    let isSubpage: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(removing: .title)
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    HStack(spacing: 8) {
+                        if isSubpage {
+                            Button("返回", systemImage: "chevron.left") {
+                                dismiss()
+                            }
+                            .labelStyle(.iconOnly)
+                        }
+                        Text(title)
+                            .font(.headline)
+                    }
+                    .padding(.leading, Self.sidebarWidth - Self.windowButtonsWidth)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+    }
+}
+
 private struct MacSettingsSidebarLabelStyle: LabelStyle {
     let tint: Color
     let iconSize: CGFloat
@@ -246,6 +326,7 @@ private struct MacSettingsSidebarLabelStyle: LabelStyle {
                 .foregroundStyle(.white)
                 .frame(width: 20, height: 20)
                 .background(tint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .drawingGroup()
 
             configuration.title
         }
@@ -269,12 +350,6 @@ private struct MacGeneralSettingsScreen: View {
                 } label: { mode, _ in
                     mode.title
                 }
-
-                LabeledContent("色彩") {
-                    Text("跟随系统强调色")
-                        .foregroundStyle(.secondary)
-                }
-                .help("在「系统设置 › 外观」中选择「多色」时使用粉色")
 
                 Toggle(isOn: $demoModeEnabled) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -376,83 +451,43 @@ private struct MacAppearanceModePreview: View {
 
     var body: some View {
         ZStack {
-            previewBackground
-                .frame(width: 100, height: 64)
-
-            HStack(spacing: 5) {
-                previewPane(width: 30, color: sidebarColor)
-                previewPane(width: 48, color: contentColor)
+            switch mode {
+            case .system:
+                // One diagonal across the whole picture: the light window over the
+                // dark one. Splitting the background and each pane on their own
+                // diagonals left three cuts that didn't line up.
+                window(isDark: true)
+                    .overlay {
+                        window(isDark: false)
+                            .mask(MacDiagonalAppearancePreviewShape())
+                    }
+            case .light:
+                window(isDark: false)
+            case .dark:
+                window(isDark: true)
             }
 
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(isSelected ? selectionTint : Color.clear, lineWidth: 3)
+                .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 3)
         }
         .frame(width: 100, height: 64)
     }
 
-    @ViewBuilder
-    private var previewBackground: some View {
-        switch mode {
-        case .system:
-            MacDiagonalAppearancePreviewShape()
-                .fill(Color.white)
-                .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.black.opacity(0.8))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        case .light:
+    private func window(isDark: Bool) -> some View {
+        ZStack {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white)
-        case .dark:
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(0.8))
-        }
-    }
+                .fill(isDark ? Color.black.opacity(0.8) : Color.white)
 
-    @ViewBuilder
-    private func previewPane(width: CGFloat, color: Color) -> some View {
-        switch mode {
-        case .system:
-            MacDiagonalAppearancePreviewShape()
-                .fill(Color.gray.opacity(0.18))
-                .background {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.white.opacity(0.14))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .frame(width: width, height: 46)
-        case .light, .dark:
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(color)
-                .frame(width: width, height: 46)
+            HStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.14) : Color.gray.opacity(0.18))
+                    .frame(width: 30, height: 46)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(isDark ? Color.white.opacity(0.08) : Color.gray.opacity(0.08))
+                    .frame(width: 48, height: 46)
+            }
         }
-    }
-
-    private var sidebarColor: Color {
-        switch mode {
-        case .system:
-            Color.clear
-        case .light:
-            Color.gray.opacity(0.18)
-        case .dark:
-            Color.white.opacity(0.14)
-        }
-    }
-
-    private var contentColor: Color {
-        switch mode {
-        case .system:
-            Color.primary.opacity(0.12)
-        case .light:
-            Color.gray.opacity(0.08)
-        case .dark:
-            Color.white.opacity(0.08)
-        }
-    }
-
-    private var selectionTint: Color {
-        .accentColor
+        .frame(width: 100, height: 64)
     }
 }
 

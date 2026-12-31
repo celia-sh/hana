@@ -81,7 +81,8 @@ private extension View {
 #if os(iOS)
         toolbar(removing: .title)
 #else
-        self
+        // Home is the one page whose hero runs under the window toolbar.
+        toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
 #endif
     }
 

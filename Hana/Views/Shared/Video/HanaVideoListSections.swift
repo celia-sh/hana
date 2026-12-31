@@ -51,6 +51,9 @@ struct HanaVideoList<Content: View>: View {
 struct HanaVideoSections<Header: View>: View {
     let videos: [HanimeInfo]
     let layout: HanaVideoListLayout
+    /// False when the header has nothing to show this time, so no blank header
+    /// row is made (macOS pins it at the top of the list as an empty band).
+    var showsHeader = true
     /// Set while the list is picking videos: the same rows and cards stay in
     /// place (so the scroll position holds) and a tap toggles instead of opening.
     var selection: HanaVideoSelection? = nil
@@ -65,15 +68,13 @@ struct HanaVideoSections<Header: View>: View {
         let landscapeVideos = videos.filter { $0.style == .normal }
 
         if !portraitVideos.isEmpty {
-            Section {
+            section(showsHeader: true) {
                 cardRows(portraitVideos, columns: layout.columnCount(for: .compact))
-            } header: {
-                header()
             }
         }
 
         if !landscapeVideos.isEmpty {
-            Section {
+            section(showsHeader: portraitVideos.isEmpty) {
                 if layout.showsLandscapeVideosAsGrid {
                     cardRows(landscapeVideos, columns: layout.columnCount(for: .normal))
                 } else {
@@ -96,10 +97,24 @@ struct HanaVideoSections<Header: View>: View {
                         }
                     })
                 }
+            }
+        }
+    }
+
+    /// A section that only gets a header when there is one to show. An empty or
+    /// conditional header still makes a header, which macOS pinned at the top of
+    /// the list as a blank blurred band.
+    @ViewBuilder
+    private func section<Rows: View>(showsHeader: Bool, @ViewBuilder rows: () -> Rows) -> some View {
+        if showsHeader, self.showsHeader, Header.self != EmptyView.self {
+            HanaListSection {
+                rows()
             } header: {
-                if portraitVideos.isEmpty {
-                    header()
-                }
+                header()
+            }
+        } else {
+            Section {
+                rows()
             }
         }
     }
@@ -216,4 +231,40 @@ extension HanaVideoSections where Header == EmptyView {
 struct HanaVideoSelection {
     let selectedCodes: Set<String>
     let toggle: (HanimeInfo) -> Void
+}
+
+/// A list section whose title scrolls with its rows. macOS pins section headers
+/// under the toolbar with a blurred fill and a full-width divider, which read as a
+/// second toolbar band (and as a stray line under the first title); there the title
+/// is the section's first row instead. iOS keeps the system header.
+struct HanaListSection<Content: View, Header: View>: View {
+    private let content: Content
+    private let header: Header
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.content = content()
+        self.header = header()
+    }
+
+    var body: some View {
+#if os(macOS)
+        Section {
+            header
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 2, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+#else
+        Section {
+            content
+        } header: {
+            header
+        }
+#endif
+    }
 }

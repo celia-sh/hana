@@ -46,6 +46,7 @@ struct HKeyframeSettingsScreen: View {
                 }
                 NavigationLink {
                     SharedHKeyframeLibraryScreen()
+                        .macSettingsPageChrome("共享 HKeyframes", isSubpage: true)
                 } label: {
                     Label("浏览共享库", systemImage: "person.2")
                 }
@@ -54,6 +55,7 @@ struct HKeyframeSettingsScreen: View {
             Section("本地管理") {
                 NavigationLink {
                     HKeyframeManagementScreen()
+                        .macSettingsPageChrome("本地 HKeyframes", isSubpage: true)
                 } label: {
                     Label("管理本地 HKeyframes", systemImage: "list.bullet.rectangle")
                 }
@@ -123,7 +125,7 @@ private struct SharedHKeyframeLibraryScreen: View {
                 }
             }
             .navigationTitle("共享 HKeyframes")
-            .searchable(text: $query, prompt: "标题、番号、系列")
+            .hanaFilterSearchable(text: $query, prompt: "标题、番号、系列")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {

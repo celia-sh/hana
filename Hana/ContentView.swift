@@ -129,6 +129,7 @@ struct ContentView: View {
         .tabViewStyle(.tabBarOnly)
         .hanaTabSearchActivation()
         .hanaMacOSWindowToolbarChrome()
+        .labelReservedIconWidth(22)
 #else
         TabView(selection: $selectedTab) {
             Tab("发现", systemImage: "sparkles", value: AppTab.discover) {
@@ -351,8 +352,9 @@ private extension View {
     @ViewBuilder
     func hanaMacOSWindowToolbarChrome() -> some View {
 #if os(macOS)
-        toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            .toolbar(removing: .title)
+        // The toolbar background stays automatic here so pages get the system edge
+        // effect under the tabs; only home hides it (see HomeScreen.homeTitleHidden).
+        toolbar(removing: .title)
 #else
         self
 #endif

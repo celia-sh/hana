@@ -18,6 +18,37 @@ extension View {
         }
     }
 
+    /// Filter field for a list page. On macOS it sits in the window toolbar's trailing
+    /// edge like Finder and Mail; the automatic placement puts a full-width bar under
+    /// the top tabs.
+    @ViewBuilder
+    func hanaFilterSearchable(text: Binding<String>, prompt: String) -> some View {
+#if os(macOS)
+        searchable(text: text, placement: .toolbar, prompt: Text(prompt))
+#else
+        searchable(text: text, prompt: Text(prompt))
+#endif
+    }
+
+    /// Gives a list row the iOS inset-grouped card on macOS, whose lists have no
+    /// grouped style: a rounded fill with the window's 16pt corner (what AppKit
+    /// reports for Hana's window), no separators, and content clipped to the card
+    /// so a horizontal strip scrolls to its edges. The card is drawn on the row's
+    /// content, not as the row background, which on macOS spans the full list
+    /// width past the grid's margins. iOS already draws it through `.insetGrouped`.
+    @ViewBuilder
+    func hanaGroupedCardRow() -> some View {
+#if os(macOS)
+        padding(.vertical, 8)
+            .background(.quinary, in: .rect(cornerRadius: 16, style: .continuous))
+            .clipShape(.rect(cornerRadius: 16, style: .continuous))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+#else
+        self
+#endif
+    }
+
     @ViewBuilder
     func hanaNavigationSubtitle(_ subtitle: String?) -> some View {
 #if os(macOS)
