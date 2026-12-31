@@ -209,7 +209,7 @@ struct VideoDetailScreen: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    Image(systemName: "play.rectangle")
+                    Label("播放清晰度", systemImage: "play.rectangle")
                 }
                 .accessibilityLabel("播放清晰度：\(playbackQualityTitle(for: video))")
 
@@ -228,13 +228,12 @@ struct VideoDetailScreen: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "arrow.down.circle")
+                    Label("下载", systemImage: "arrow.down.circle")
                 } primaryAction: {
                     if let link = preferredLink(in: video, preferenceRawValue: defaultDownloadQuality) {
                         download(video: video, link: link)
                     }
                 }
-                .accessibilityLabel("下载")
                 .accessibilityHint("按下载偏好的清晰度下载，长按可选择其他清晰度")
             }
         }
