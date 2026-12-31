@@ -14,7 +14,7 @@ struct DisciplineModeLockScreen: View {
             VStack(spacing: 18) {
                 Image(systemName: "calendar.badge.lock")
                     .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(.tint)
 
                 VStack(spacing: 8) {
                     Text("自律模式中")
