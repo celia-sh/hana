@@ -400,17 +400,20 @@ struct HanimeHTMLParser {
             .array() ?? []
         let views = try stats.dropFirst().first?.text().trimmedNonEmpty()
 
-        let artistAndUploadTime = try element.select(
-            "div.subtitle a, div.video-meta-data a, div.grid-subtitle a"
-        )
-            .first()?
-            .text()
-            .trimmedNonEmpty()
-        let parts = artistAndUploadTime?
-            .components(separatedBy: "•")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let artist = parts?.first?.trimmedNonEmpty()
-        let uploadTime = parts?.dropFirst().first?.trimmedNonEmpty()
+        // 旧卡片是 <a>作者 • 时间</a>；2026-08 起时间移到 <a> 之外的 <span>。
+        let subtitle = try element.select("div.subtitle, div.video-meta-data, div.grid-subtitle").first()
+        var artist: String?
+        var uploadTime: String?
+        if let text = try subtitle?.text(), text.contains("•") {
+            let parts = text.components(separatedBy: "•")
+            artist = parts.first?.trimmedNonEmpty()
+            uploadTime = parts.dropFirst().first?.trimmedNonEmpty()
+        } else if let link = try subtitle?.select("a").first() {
+            artist = try link.text().trimmedNonEmpty()
+            uploadTime = try (subtitle?.select("span.subtitle-time").first() ?? subtitle?.select("span").first())?
+                .text()
+                .trimmedNonEmpty()
+        }
 
         return HanimeInfo(
             title: title,

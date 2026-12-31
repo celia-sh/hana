@@ -194,6 +194,30 @@ struct HanimeSiteCompatTests {
     #expect(page.comments.map(\.thumbUp) == [2, 2])
   }
 
+  // MARK: - Card subtitles (Han1meViewer aa83132b, 58a3d7f8)
+
+  @Test(
+    "card subtitles keep artist and upload time in old and new markup",
+    arguments: [
+      #"<div class="subtitle"><a href="/search?query=a">Studio A • 2026-07-17</a></div>"#,
+      #"<div class="subtitle"><a href="/search?query=a">Studio A</a> • <span class="subtitle-time">2026-07-17</span></div>"#,
+      #"<div class="subtitle"><a href="/search?query=a">Studio A</a><span>2026-07-17</span></div>"#,
+    ]
+  )
+  func cardSubtitle(subtitle: String) throws {
+    let html = """
+      <div class="content-padding-new">
+        <div class="horizontal-card">
+          <a href="/watch?v=2001"><img src="/covers/2001.jpg"><div class="title">Card</div></a>
+          \(subtitle)
+        </div>
+      </div>
+      """
+    let video = try #require(try parser.parseSearch(html).first)
+    #expect(video.artist == "Studio A")
+    #expect(video.uploadTime == "2026-07-17")
+  }
+
   // MARK: - Helpers
 
   private func commentBlock(id: String, index: Int) -> String {
