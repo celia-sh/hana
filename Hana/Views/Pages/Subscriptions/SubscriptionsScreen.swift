@@ -31,7 +31,7 @@ struct SubscriptionsScreen: View {
             }
         }
         .navigationTitle("订阅")
-        .hanaFilterSearchable(text: $filterText, prompt: "筛选订阅")
+        .hanaFilterSearchable(text: $filterText, prompt: "搜索以筛选")
         .hanaToast($toastMessage)
         .hanaFeedbackAlert($alertMessage)
         .toolbar {
@@ -137,7 +137,7 @@ struct SubscriptionsScreen: View {
                             .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                             .hanaGroupedCardRow()
                         } header: {
-                            Text("订阅作者")
+                            Text("作者")
                         }
                     }
 

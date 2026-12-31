@@ -78,7 +78,7 @@ struct PlaylistsScreen: View {
             }
         }
         .navigationTitle("播放清单")
-        .hanaFilterSearchable(text: $filterText, prompt: "筛选播放清单")
+        .hanaFilterSearchable(text: $filterText, prompt: "搜索以筛选")
         .toolbar {
             if services.siteSession.isLoggedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -612,7 +612,7 @@ struct RemotePlaylistDetailScreen: View {
     var body: some View {
         content
             .navigationTitle(currentTitle)
-            .hanaFilterSearchable(text: $filterText, prompt: "筛选清单视频")
+            .hanaFilterSearchable(text: $filterText, prompt: "搜索以筛选")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isEditing {

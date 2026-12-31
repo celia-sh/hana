@@ -50,7 +50,7 @@ struct HKeyframeManagementScreen: View {
                 importButton
             }
 
-            Section("本地 HKeyframes") {
+            Section("本地") {
                 recordRows
             }
         }

@@ -1029,7 +1029,7 @@ private struct HanimeSearchOptionSelectionView: View {
             }
         }
         .navigationTitle(title)
-        .searchable(text: $query, prompt: "搜索\(title)")
+        .searchable(text: $query, prompt: "搜索以筛选")
     }
 
     private var emptyOptionsTitle: String {
