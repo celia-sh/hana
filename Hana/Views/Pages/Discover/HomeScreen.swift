@@ -43,6 +43,7 @@ struct HomeScreen: View {
         }
         .navigationTitle("Hana")
         .hanaMobileNavigationChrome()
+        .homeTitleHidden()
         .disciplineModeToolbar(isPresented: $isDisciplineModePresented)
         .sheet(isPresented: $isDisciplineModePresented) {
             DisciplineModeSetupSheet()
@@ -72,6 +73,18 @@ struct HomeScreen: View {
 }
 
 private extension View {
+    /// The banner fills the top of the page, and when the bar comes back while
+    /// scrolling up, the title landed on top of the blurred section header behind it.
+    /// The title stays for accessibility and the back button; only the text is hidden.
+    @ViewBuilder
+    func homeTitleHidden() -> some View {
+#if os(iOS)
+        toolbar(removing: .title)
+#else
+        self
+#endif
+    }
+
     @ViewBuilder
     func disciplineModeToolbar(isPresented: Binding<Bool>) -> some View {
 #if os(macOS)

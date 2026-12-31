@@ -109,7 +109,6 @@ struct HomeHeroContentTransition: View {
                     HomeContentSurface(
                         sections: sections,
                         progress: progress,
-                        width: width,
                         contentLayout: contentLayout
                     )
                     .offset(y: -contentLift)
@@ -214,7 +213,6 @@ private struct HomeHeroBackgroundLayer: View {
             .offset(y: -progress * 20)
         }
         .frame(width: width, height: stretchedHeight, alignment: .top)
-        .homeHeroBannerMacOSLayerClipping()
         .offset(y: -pullDistance)
     }
 
@@ -280,7 +278,9 @@ private struct HomeHeroBannerBackground: View {
         }
         .frame(width: width, height: stretchedHeight, alignment: .top)
         .clipped()
-        .homeHeroBannerMacOSBackgroundExtension()
+        // Mirrors the banner into the safe areas beside it: the macOS window edge,
+        // and the side bar on iPhone Duo.
+        .backgroundExtensionEffect()
     }
 }
 
@@ -458,20 +458,51 @@ private enum HomeHeroForegroundStyle {
 private struct HomeContentSurface: View {
     let sections: [HanimeHomeSection]
     let progress: CGFloat
-    let width: CGFloat
     let contentLayout: HomeContentLayoutMetrics
+#if os(iOS)
+    @State private var displayCornerRadii: HanaDisplayCornerRadii?
+#endif
 
-    private var cornerRadius: CGFloat {
-        startCornerRadius * (1 - progress)
-    }
-
-    private var startCornerRadius: CGFloat {
+    /// The surface starts with the screen's (or window's) own corners and
+    /// flattens as it scrolls up to become the page.
+    private var startCornerRadii: (leading: CGFloat, trailing: CGFloat) {
 #if os(macOS)
         // Matches the window corner, measured from a macOS 27 window with a toolbar.
-        16.5
+        (16.5, 16.5)
 #else
-        min(max(width * 0.04, 28), 42)
+        // The screen's corners only shape the surface where the screen itself is
+        // irregular: iPhone Duo's outer display is nearly square on the hinge side
+        // (8pt) and round on the other (59pt). On symmetric screens a screen-sized
+        // curve in the middle of the page looks heavy, so one fixed radius serves
+        // slab phones and the Duo inner display alike (a width-based radius made
+        // the two look unrelated).
+        guard let radii = displayCornerRadii,
+              abs(radii.topLeading - radii.topTrailing) >= 12 else {
+            return (Self.symmetricScreenRadius, Self.symmetricScreenRadius)
+        }
+        return (Self.surfaceRadius(for: radii.topLeading), Self.surfaceRadius(for: radii.topTrailing))
 #endif
+    }
+
+#if os(iOS)
+    private static let symmetricScreenRadius: CGFloat = 32
+
+    /// A nearly square screen corner reads as a glitch on the surface, so it stays square.
+    private static func surfaceRadius(for displayRadius: CGFloat) -> CGFloat {
+        displayRadius < 12 ? 0 : displayRadius
+    }
+#endif
+
+    private var surfaceShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            cornerRadii: .init(
+                topLeading: startCornerRadii.leading * (1 - progress),
+                bottomLeading: 0,
+                bottomTrailing: 0,
+                topTrailing: startCornerRadii.trailing * (1 - progress)
+            ),
+            style: .continuous
+        )
     }
 
     var body: some View {
@@ -487,25 +518,20 @@ private struct HomeContentSurface: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
-            HomeContentSurfaceBackground(cornerRadius: cornerRadius)
+            surfaceShape
+                .fill(homeHeroSystemBackground)
+                .ignoresSafeArea(.container, edges: .horizontal)
         }
-    }
-}
-
-private struct HomeContentSurfaceBackground: View {
-    let cornerRadius: CGFloat
-
-    var body: some View {
-        UnevenRoundedRectangle(
-            cornerRadii: .init(
-                topLeading: cornerRadius,
-                bottomLeading: 0,
-                bottomTrailing: 0,
-                topTrailing: cornerRadius
-            ),
-            style: .continuous
-        )
-        .fill(homeHeroSystemBackground)
+        // Cards that scroll sideways under the corners are cut by them too.
+        .mask {
+            surfaceShape
+                .ignoresSafeArea(.container, edges: .horizontal)
+        }
+#if os(iOS)
+        .onDisplayCornerRadiiChange { radii in
+            displayCornerRadii = radii
+        }
+#endif
     }
 }
 
@@ -600,7 +626,10 @@ private struct HomeSectionRail: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: railSpacing) {
+            // A plain HStack sizes the rail to its tallest card up front. A lazy
+            // stack fixes its height from the first cards it builds, so later cards
+            // with two-line titles got their covers squeezed.
+            HStack(alignment: .top, spacing: railSpacing) {
                 ForEach(videos) { video in
                     NavigationLink(value: HanaRoute.video(video.videoCode)) {
                         HanaVideoGridCard(info: video)
@@ -625,25 +654,5 @@ struct HomeSectionScreen: View {
         }
         .navigationTitle(section.title)
         .hanaInlineNavigationTitleDisplayMode()
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func homeHeroBannerMacOSBackgroundExtension() -> some View {
-#if os(macOS)
-        backgroundExtensionEffect()
-#else
-        self
-#endif
-    }
-
-    @ViewBuilder
-    func homeHeroBannerMacOSLayerClipping() -> some View {
-#if os(macOS)
-        self
-#else
-        clipped()
-#endif
     }
 }
