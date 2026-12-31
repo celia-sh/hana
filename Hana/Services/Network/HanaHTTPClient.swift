@@ -343,7 +343,16 @@ final class HanaHTTPClient {
     }
 
     private func execute(_ request: URLRequest) async throws -> (data: Data, response: HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            // URLSession reports a cancelled task as URLError.cancelled. Callers skip
+            // CancellationError; this one reached the user as an alert reading
+            // "cancelled" when 收藏 was left mid-refresh.
+            throw CancellationError()
+        }
         guard let httpResponse = response as? HTTPURLResponse else {
             throw HanaNetworkError.invalidResponse
         }
