@@ -51,6 +51,9 @@ struct HanaVideoList<Content: View>: View {
 struct HanaVideoSections<Header: View>: View {
     let videos: [HanimeInfo]
     let layout: HanaVideoListLayout
+    /// Set while the list is picking videos: the same rows and cards stay in
+    /// place (so the scroll position holds) and a tap toggles instead of opening.
+    var selection: HanaVideoSelection? = nil
     var onVideoAppear: (HanimeInfo) -> Void = { _ in }
     /// Swipe to delete on landscape list rows. Cards have no swipe; lists that
     /// can delete also offer it through their selection mode.
@@ -75,14 +78,19 @@ struct HanaVideoSections<Header: View>: View {
                     cardRows(landscapeVideos, columns: layout.columnCount(for: .normal))
                 } else {
                     ForEach(landscapeVideos) { video in
-                        NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                            HanaVideoListRow(info: video)
+                        videoButton(video, isCard: false) { isSelected in
+                            HStack(spacing: 12) {
+                                if let isSelected {
+                                    HanaSelectionMark(isSelected: isSelected)
+                                }
+                                HanaVideoListRow(info: video)
+                            }
                         }
                         .onAppear {
                             onVideoAppear(video)
                         }
                     }
-                    .onDelete(perform: onDelete.map { delete in
+                    .onDelete(perform: selection != nil ? nil : onDelete.map { delete in
                         { offsets in
                             delete(offsets.compactMap { landscapeVideos.indices.contains($0) ? landscapeVideos[$0] : nil })
                         }
@@ -113,11 +121,15 @@ struct HanaVideoSections<Header: View>: View {
         ForEach(Array(rows.enumerated()), id: \.element.first?.videoCode) { index, row in
             HStack(alignment: .top, spacing: HanaVideoGridLinks.columnSpacing) {
                 ForEach(row) { video in
-                    NavigationLink(value: HanaRoute.video(video.videoCode)) {
+                    videoButton(video, isCard: true) { isSelected in
                         HanaVideoGridCard(info: video)
+                            .overlay(alignment: .topLeading) {
+                                if let isSelected {
+                                    HanaSelectionMark(isSelected: isSelected, isOverImage: true)
+                                        .padding(8)
+                                }
+                            }
                     }
-                    .buttonStyle(.plain)
-                    .navigationLinkIndicatorVisibility(.hidden)
                 }
 
                 // Keep a short last row's cards the same width as the rows above.
@@ -144,6 +156,39 @@ struct HanaVideoSections<Header: View>: View {
 
     private var prefetchRowsAhead: Int { 3 }
 
+    /// Opens the video, or toggles it while selecting. `label` gets nil when not
+    /// selecting, otherwise whether the video is selected.
+    @ViewBuilder
+    private func videoButton<Label: View>(
+        _ video: HanimeInfo,
+        isCard: Bool,
+        @ViewBuilder label: (Bool?) -> Label
+    ) -> some View {
+        if let selection {
+            let isSelected = selection.selectedCodes.contains(video.videoCode)
+            Button {
+                selection.toggle(video)
+            } label: {
+                label(isSelected)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(video.title)
+            .accessibilityValue(isSelected ? "已选择" : "未选择")
+        } else if isCard {
+            NavigationLink(value: HanaRoute.video(video.videoCode)) {
+                label(nil)
+            }
+            .buttonStyle(.plain)
+            // Inside a List every link gets its own chevron otherwise.
+            .navigationLinkIndicatorVisibility(.hidden)
+        } else {
+            NavigationLink(value: HanaRoute.video(video.videoCode)) {
+                label(nil)
+            }
+        }
+    }
+
     private var sectionCornerSpacer: some View {
         Color.clear
             .frame(height: 0)
@@ -158,28 +203,17 @@ extension HanaVideoSections where Header == EmptyView {
     init(
         videos: [HanimeInfo],
         layout: HanaVideoListLayout,
+        selection: HanaVideoSelection? = nil,
         onVideoAppear: @escaping (HanimeInfo) -> Void = { _ in },
         onDelete: (([HanimeInfo]) -> Void)? = nil
     ) {
-        self.init(videos: videos, layout: layout, onVideoAppear: onVideoAppear, onDelete: onDelete) {
+        self.init(videos: videos, layout: layout, selection: selection, onVideoAppear: onVideoAppear, onDelete: onDelete) {
             EmptyView()
         }
     }
 }
 
-/// A video as it appears in a list's selection mode.
-struct HanaVideoSelectionRowContent: View {
-    let video: HanimeInfo
-
-    var body: some View {
-        switch video.style {
-        case .normal:
-            HanaVideoListRow(info: video)
-        case .compact:
-            HanaVideoGridCard(info: video)
-                .frame(width: HanaVideoGridCard.preferredWidth(for: video))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-        }
-    }
+struct HanaVideoSelection {
+    let selectedCodes: Set<String>
+    let toggle: (HanimeInfo) -> Void
 }
