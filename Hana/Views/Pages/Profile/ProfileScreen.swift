@@ -4,7 +4,7 @@ import SwiftUI
 private enum ProfileAccountSummaryState: Equatable {
     case idle
     case loading
-    case loaded(watchLaterCount: Int, playlistCount: Int)
+    case loaded(watchLater: String, playlists: String)
     case unavailable
     case failed
 }
@@ -13,14 +13,21 @@ struct ProfileScreen: View {
     @Environment(HanaServices.self) private var services
     @Query(sort: \WatchHistoryRecord.watchDate, order: .reverse) private var watchHistory: [WatchHistoryRecord]
     @Query(sort: \DownloadQueueRecord.createdAt, order: .reverse) private var downloadQueue: [DownloadQueueRecord]
-    @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var hKeyframeRecords: [HKeyframeRecord]
     @State private var accountSummaryState: ProfileAccountSummaryState = .idle
+    @State private var isLogoutConfirmationPresented = false
 
     var body: some View {
         content
             .navigationTitle("我的")
             .task(id: accountSummaryTaskID) {
                 await loadAccountSummary()
+            }
+            .confirmationDialog("退出登录？", isPresented: $isLogoutConfirmationPresented, titleVisibility: .visible) {
+                Button("退出登录", role: .destructive) {
+                    Task { await services.logout() }
+                }
+            } message: {
+                Text("订阅、收藏和账号列表需要重新登录后才能查看。")
             }
     }
 
@@ -36,7 +43,7 @@ struct ProfileScreen: View {
     private var mobileContent: some View {
         List {
             Section {
-                profileHeaderLink
+                profileHeader
             }
 
             Section {
@@ -64,14 +71,6 @@ struct ProfileScreen: View {
                     )
                 }
 
-                NavigationLink(value: HanaRoute.hKeyframes) {
-                    ProfileNavigationRow(
-                        title: "HKeyframes",
-                        value: "\(hKeyframeRecords.count)",
-                        systemImage: "bookmark"
-                    )
-                }
-
                 NavigationLink(value: HanaRoute.downloads) {
                     ProfileNavigationRow(
                         title: "已下载的视频",
@@ -86,6 +85,12 @@ struct ProfileScreen: View {
                     Label("设置", systemImage: "gearshape")
                 }
             }
+
+            if services.siteSession.isLoggedIn {
+                Section {
+                    logoutButton
+                }
+            }
         }
     }
 
@@ -93,8 +98,7 @@ struct ProfileScreen: View {
     private var macOSContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                profileHeaderLink
-                    .buttonStyle(.plain)
+                profileHeader
 
                 Divider()
 
@@ -121,18 +125,17 @@ struct ProfileScreen: View {
                     )
 
                     MacOSProfileNavigationLink(
-                        route: .hKeyframes,
-                        title: "HKeyframes",
-                        value: "\(hKeyframeRecords.count)",
-                        systemImage: "bookmark"
-                    )
-
-                    MacOSProfileNavigationLink(
                         route: .downloads,
                         title: "已下载的视频",
                         value: "\(downloadQueue.count)",
                         systemImage: "arrow.down.circle"
                     )
+
+                    if services.siteSession.isLoggedIn {
+                        Section {
+                            logoutButton
+                        }
+                    }
                 }
                 .formStyle(.grouped)
             }
@@ -146,32 +149,48 @@ struct ProfileScreen: View {
     }
 #endif
 
-    private var profileHeaderLink: some View {
-        NavigationLink(value: HanaRoute.profileDetail) {
+    /// The account lives on this page: signed out, the header signs in; signed in,
+    /// it only identifies the account and 退出登录 sits at the bottom. (There used to
+    /// be a separate 个人资料 page that repeated this header plus a logout button.)
+    @ViewBuilder
+    private var profileHeader: some View {
+        if services.siteSession.isLoggedIn {
             ProfileAccountHeader(
-                displayName: services.siteSession.isLoggedIn ? services.siteSession.displayName : "未登录",
-                accountStatusIcon: accountStatusIcon,
-                accountStatusText: accountStatusText,
-                siteText: services.siteSession.baseURL.absoluteString,
+                displayName: services.siteSession.displayName,
+                subtitle: services.siteSession.baseURL.host() ?? services.siteSession.baseURL.absoluteString,
                 avatarURL: avatarURL
             )
+        } else {
+            Button {
+                services.siteSession.requestLogin()
+            } label: {
+                HStack {
+                    ProfileAccountHeader(
+                        displayName: "未登录",
+                        subtitle: "登录后可同步订阅、收藏和账号列表",
+                        avatarURL: nil
+                    )
+                    Text("登录")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var logoutButton: some View {
+        Button(role: .destructive) {
+            isLogoutConfirmationPresented = true
+        } label: {
+            Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right")
         }
     }
 
     private var accountSummaryTaskID: String {
         let syncTime = services.siteSession.lastCookieSyncAt?.timeIntervalSince1970 ?? 0
         return "\(services.siteSession.isLoggedIn)-\(services.siteSession.userID ?? "")-\(syncTime)"
-    }
-
-    private var accountStatusText: String {
-        if let userID = services.siteSession.userID, services.siteSession.isLoggedIn {
-            return userID
-        }
-        return "登录后可同步订阅、收藏和账号列表"
-    }
-
-    private var accountStatusIcon: String {
-        services.siteSession.isLoggedIn ? "person.text.rectangle" : "person.crop.circle.badge.exclamationmark"
     }
 
     private var avatarURL: URL? {
@@ -183,21 +202,17 @@ struct ProfileScreen: View {
     }
 
     private var watchLaterValue: String {
-        accountSummaryValue(\.watchLaterCount)
+        accountSummaryValue { watchLater, _ in watchLater }
     }
 
     private var playlistValue: String {
-        accountSummaryValue(\.playlistCount)
+        accountSummaryValue { _, playlists in playlists }
     }
 
-    private func accountSummaryValue(_ keyPath: KeyPath<ProfileLoadedAccountSummary, Int>) -> String {
+    private func accountSummaryValue(_ pick: (String, String) -> String) -> String {
         switch accountSummaryState {
-        case .loaded(let watchLaterCount, let playlistCount):
-            let summary = ProfileLoadedAccountSummary(
-                watchLaterCount: watchLaterCount,
-                playlistCount: playlistCount
-            )
-            return "\(summary[keyPath: keyPath])"
+        case .loaded(let watchLater, let playlists):
+            return pick(watchLater, playlists)
         case .idle, .loading:
             return services.siteSession.isLoggedIn ? "加载中" : "—"
         case .unavailable, .failed:
@@ -219,9 +234,12 @@ struct ProfileScreen: View {
             accountSummaryState = .loading
         }
         do {
-            let watchLaterCount = try await loadAccountVideoCount(kind: .watchLater, userID: userID)
-            let playlistCount = try await loadPlaylistCount(userID: userID)
-            accountSummaryState = .loaded(watchLaterCount: watchLaterCount, playlistCount: playlistCount)
+            let watchLater = try await services.repository.accountVideos(kind: .watchLater, userID: userID, page: 1)
+            let playlists = try await services.repository.playlists(userID: userID, page: 1)
+            accountSummaryState = .loaded(
+                watchLater: Self.countText(watchLater.videos.count, hasMorePages: watchLater.maxPage > 1),
+                playlists: Self.countText(playlists.playlists.count, hasMorePages: playlists.maxPage > 1)
+            )
         } catch is CancellationError {
             return
         } catch {
@@ -250,34 +268,11 @@ struct ProfileScreen: View {
         }
     }
 
-    private func loadAccountVideoCount(kind: HanimeMyListKind, userID: String) async throws -> Int {
-        let firstPage = try await services.repository.accountVideos(kind: kind, userID: userID, page: 1)
-        guard firstPage.maxPage > 1 else { return firstPage.videos.count }
-
-        var count = firstPage.videos.count
-        for page in 2...firstPage.maxPage {
-            let nextPage = try await services.repository.accountVideos(kind: kind, userID: userID, page: page)
-            count += nextPage.videos.count
-        }
-        return count
+    /// Only the first page is read: the exact total needs every page of the list,
+    /// which used to mean a dozen requests each time this tab appeared.
+    private static func countText(_ firstPageCount: Int, hasMorePages: Bool) -> String {
+        hasMorePages ? "\(firstPageCount)+" : "\(firstPageCount)"
     }
-
-    private func loadPlaylistCount(userID: String) async throws -> Int {
-        let firstPage = try await services.repository.playlists(userID: userID, page: 1)
-        guard firstPage.maxPage > 1 else { return firstPage.playlists.count }
-
-        var count = firstPage.playlists.count
-        for page in 2...firstPage.maxPage {
-            let nextPage = try await services.repository.playlists(userID: userID, page: page)
-            count += nextPage.playlists.count
-        }
-        return count
-    }
-}
-
-private struct ProfileLoadedAccountSummary {
-    let watchLaterCount: Int
-    let playlistCount: Int
 }
 
 #if os(macOS)

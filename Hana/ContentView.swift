@@ -229,8 +229,6 @@ struct ContentView: View {
             SearchScreen(initialCriteria: criteria)
         case .lockedSearch(let criteria):
             SearchScreen(initialCriteria: criteria, locksQueryEditing: true)
-        case .profileDetail:
-            ProfileDetailScreen()
         case .watchHistory:
             WatchHistoryScreen()
         case .watchLater:
@@ -239,8 +237,6 @@ struct ContentView: View {
             PlaylistsScreen()
         case .remotePlaylist(let playlist):
             RemotePlaylistDetailScreen(playlist: playlist)
-        case .hKeyframes:
-            HKeyframeManagementScreen()
         case .downloads:
             DownloadsScreen()
         case .settings:
