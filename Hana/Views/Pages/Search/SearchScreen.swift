@@ -10,6 +10,9 @@ struct SearchScreen: View {
     @Query(sort: \AdvancedSearchHistoryRecord.createdAt, order: .reverse) private var advancedSearchHistory: [AdvancedSearchHistoryRecord]
     private let locksQueryEditing: Bool
     private let lockedQuery: String?
+    /// Only searches typed or filtered on the search tab go into history; following
+    /// a tag or an artist from a video page is browsing, not searching.
+    private let recordsHistory: Bool
     @State private var criteria: HanimeSearchCriteria
     @State private var state: LoadableState<[HanimeInfo]> = .idle
     @State private var currentPage = 1
@@ -23,6 +26,7 @@ struct SearchScreen: View {
         let normalizedCriteria = initialCriteria.normalized()
         self.locksQueryEditing = locksQueryEditing
         self.lockedQuery = locksQueryEditing ? normalizedCriteria.query.nilIfEmpty : nil
+        self.recordsHistory = normalizedCriteria.isEmpty && !locksQueryEditing
         _criteria = State(initialValue: normalizedCriteria)
     }
 
@@ -187,7 +191,9 @@ struct SearchScreen: View {
             let videos = try await services.repository.search(criteria: nextCriteria, page: page)
             currentPage = page
             canLoadMore = !videos.isEmpty
-            saveSearch(nextCriteria)
+            if recordsHistory, reset {
+                saveSearch(nextCriteria)
+            }
             if reset {
                 state = .loaded(videos)
             } else if case .loaded(let currentVideos) = state {
