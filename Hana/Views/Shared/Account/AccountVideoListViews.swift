@@ -72,7 +72,7 @@ struct AccountVideoListScreen: View {
             }
         }
         .navigationTitle(title)
-        .hanaFilterSearchable(text: $filterText, prompt: "筛选\(title)")
+        .hanaFilterSearchable(text: $filterText, prompt: "搜索以筛选")
         .toolbar {
             if services.siteSession.isLoggedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
