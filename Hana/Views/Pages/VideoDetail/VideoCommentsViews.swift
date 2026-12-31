@@ -50,7 +50,8 @@ struct HanimeCommentsSection: View {
     let title: String
     @State private var state: LoadableState<HanimeCommentsPage> = .idle
     @State private var sort = HanimeCommentSort.latest
-    @State private var isLoadingMore = false
+    /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
+    @State private var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
     /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
     @State private var loadGeneration = 0
     @State private var draftTarget: HanimeCommentDraftTarget?
@@ -118,7 +119,7 @@ struct HanimeCommentsSection: View {
                         // 「最新」是网站顺序，滚到底再加载下一批；其他排序要先拿到全部评论才准确。
                         HanaInfiniteScrollTrigger(
                             isActive: page.hasMore,
-                            isLoading: isLoadingMore
+                            isLoading: pendingMoreComments != nil
                         ) {
                             Task { await loadMoreComments() }
                         }
@@ -289,13 +290,27 @@ struct HanimeCommentsSection: View {
         }
     }
 
-    /// 返回是否成功并入了一批。
+    /// 返回是否成功并入了一批。已有请求在进行时等它的结果。
     @discardableResult
     private func loadMoreComments() async -> Bool {
-        guard !isLoadingMore, let page = currentCommentsPage, let offset = page.nextOffset else { return false }
+        if let pending = pendingMoreComments {
+            let merged = await pending.task.value
+            // 等到的是整页刷新前的旧请求时，让调用方为新列表再请求一次。
+            return merged || pending.generation != loadGeneration
+        }
+        guard let page = currentCommentsPage, let offset = page.nextOffset else { return false }
         let generation = loadGeneration
-        isLoadingMore = true
-        defer { isLoadingMore = false }
+        // 不挂在调用方的任务上：切换排序取消「加载全部」时，这批请求照常完成并入。
+        let task = Task {
+            let merged = await fetchMoreComments(offset: offset, generation: generation)
+            pendingMoreComments = nil
+            return merged
+        }
+        pendingMoreComments = (generation, task)
+        return await task.value
+    }
+
+    private func fetchMoreComments(offset: Int, generation: Int) async -> Bool {
         do {
             let next = try await services.repository.moreComments(type: commentType, code: targetCode, offset: offset)
             // 加载期间列表可能已被整页刷新（例如发了新评论），旧的翻页结果丢弃。
