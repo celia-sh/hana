@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProfileScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @State private var isLogoutConfirmationPresented = false
 
     var body: some View {
@@ -33,28 +33,28 @@ struct ProfileScreen: View {
             }
 
             Section {
-                NavigationLink(value: HanaRoute.watchHistory) {
+                NavigationLink(value: Route.watchHistory) {
                     ProfileNavigationRow(
                         title: "观看记录",
                         systemImage: "clock.arrow.circlepath"
                     )
                 }
 
-                NavigationLink(value: HanaRoute.watchLater) {
+                NavigationLink(value: Route.watchLater) {
                     ProfileNavigationRow(
                         title: "稍后观看",
                         systemImage: "text.badge.plus"
                     )
                 }
 
-                NavigationLink(value: HanaRoute.playlists) {
+                NavigationLink(value: Route.playlists) {
                     ProfileNavigationRow(
                         title: "播放清单",
                         systemImage: "list.bullet.rectangle"
                     )
                 }
 
-                NavigationLink(value: HanaRoute.downloads) {
+                NavigationLink(value: Route.downloads) {
                     ProfileNavigationRow(
                         title: "已下载的视频",
                         systemImage: "arrow.down.circle"
@@ -63,7 +63,7 @@ struct ProfileScreen: View {
             }
 
             Section {
-                NavigationLink(value: HanaRoute.settings) {
+                NavigationLink(value: Route.settings) {
                     Label("设置", systemImage: "gearshape")
                 }
             }
@@ -175,7 +175,7 @@ struct ProfileScreen: View {
 
 #if os(macOS)
 private struct MacOSProfileNavigationLink: View {
-    let route: HanaRoute
+    let route: Route
     let title: String
     let systemImage: String
 

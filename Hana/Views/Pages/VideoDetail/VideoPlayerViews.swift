@@ -5,14 +5,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct VideoPlayerPanel: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.modelContext) private var modelContext
-    @AppStorage(HanaSettingsKey.allowResumePlayback) private var allowResumePlayback = true
-    @AppStorage(HanaSettingsKey.pictureInPictureEnabled) private var pictureInPictureEnabled = true
-    @AppStorage(HanaSettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
-    @AppStorage(HanaSettingsKey.playerLongPressRate) private var playerLongPressRate = HanaPlaybackSpeedCatalog.defaultLongPressRate
-    @AppStorage(HanaSettingsKey.demoModeEnabled) private var demoModeEnabled = false
-    let video: HanimeVideo
+    @AppStorage(SettingsKey.allowResumePlayback) private var allowResumePlayback = true
+    @AppStorage(SettingsKey.pictureInPictureEnabled) private var pictureInPictureEnabled = true
+    @AppStorage(SettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
+    @AppStorage(SettingsKey.playerLongPressRate) private var playerLongPressRate = PlaybackSpeedCatalog.defaultLongPressRate
+    @AppStorage(SettingsKey.demoModeEnabled) private var demoModeEnabled = false
+    let video: Video
     @Binding var selectedLinkID: String
     @Binding var activePlayer: AVPlayer?
     @Binding var isFullscreenPresented: Bool
@@ -30,7 +30,7 @@ struct VideoPlayerPanel: View {
     /// The cover stays up until playback starts: a paused first frame is often
     /// black and reads as an empty box on the page.
     @State private var hasStartedPlayback = false
-    @State private var playbackLoopController = HanaPlaybackLoopController()
+    @State private var playbackLoopController = PlaybackLoopController()
 
     private var selectedLink: ResolutionLink? {
         video.resolutions.first { $0.id == selectedLinkID } ?? video.resolutions.first
@@ -47,11 +47,11 @@ struct VideoPlayerPanel: View {
                     .frame(maxWidth: .infinity, minHeight: 180)
             } else {
                 ZStack(alignment: .topLeading) {
-                    HanaAVPlayerView(
+                    PlayerView(
                         player: player,
                         allowsPictureInPicture: pictureInPictureEnabled,
                         exitsFullScreenWhenPlaybackEnds: !loopPlaybackEnabled,
-                        gestureConfiguration: HanaPlayerGestureConfiguration(
+                        gestureConfiguration: PlayerGestureConfiguration(
                             longPressRate: playerLongPressRate
                         ),
                         fullscreenStatusOverlay: AnyView(
@@ -157,7 +157,7 @@ struct VideoPlayerPanel: View {
             startProgressTracking()
             return
         }
-        HanaPlaybackAudioSession.activateForVideoPlayback()
+        PlaybackAudioSession.activateForVideoPlayback()
         configuredLinkID = selectedLink.id
         let resumeTime = savedProgress()
         let playback = services.videoPlaybackStore.entry(
@@ -186,7 +186,7 @@ struct VideoPlayerPanel: View {
             ))
         }
         Task {
-            await HanaNowPlayingMetadata.apply(
+            await NowPlayingMetadata.apply(
                 to: item,
                 title: video.title,
                 artist: video.artist?.name,
@@ -213,12 +213,12 @@ struct VideoPlayerPanel: View {
         teardownTask?.cancel()
         teardownTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
-            guard !HanaAVPlayerFullscreenState.isActive,
+            guard !PlayerFullscreenState.isActive,
                   !isFullscreenPresented,
                   !isFullscreenLifecycleActive else { return }
             progressTask?.cancel()
             player?.pause()
-            HanaPlaybackAudioSession.deactivateAfterPlayback()
+            PlaybackAudioSession.deactivateAfterPlayback()
         }
     }
 

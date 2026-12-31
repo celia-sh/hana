@@ -52,9 +52,9 @@ struct WatchHistoryScreen: View {
     private var watchHistoryToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if isEditing {
-                HanaToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleEditMode)
+                ToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleEditMode)
 
-                HanaToolbarIconButton(
+                ToolbarIconButton(
                     title: areAllVisibleItemsSelected ? "取消全选" : "全选",
                     systemImage: areAllVisibleItemsSelected ? "circle" : "checkmark.circle"
                 ) {
@@ -62,7 +62,7 @@ struct WatchHistoryScreen: View {
                 }
                 .disabled(visibleWatchHistory.isEmpty)
 
-                HanaToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
+                ToolbarIconButton(title: "删除所选 \(selectedVideoCodes.count)", systemImage: "trash", role: .destructive) {
                     isSelectedDeleteConfirmationPresented = true
                 }
                 .disabled(selectedVideoCodes.isEmpty)
@@ -85,7 +85,7 @@ struct WatchHistoryScreen: View {
         Group {
             if isEditing {
                 ForEach(visibleWatchHistory) { item in
-                    HanaSelectableRow(
+                    SelectableRow(
                         isSelected: selectedVideoCodes.contains(item.videoCode),
                         accessibilityLabel: item.title
                     ) {
@@ -96,7 +96,7 @@ struct WatchHistoryScreen: View {
                 }
             } else {
                 ForEach(visibleWatchHistory) { item in
-                    NavigationLink(value: HanaRoute.video(item.videoCode)) {
+                    NavigationLink(value: Route.video(item.videoCode)) {
                         WatchHistoryRow(item: item)
                     }
                     .contextMenu {
@@ -192,12 +192,12 @@ private struct WatchHistoryRow: View {
     let item: WatchHistoryRecord
 
     var body: some View {
-        HanaVideoListRow(
+        VideoListRow(
             title: item.title,
             videoCode: item.videoCode,
             coverURL: coverURL,
             metadataItems: metadataItems,
-            style: HanaVideoListRowStyle(verticalPadding: 2)
+            style: VideoListRowStyle(verticalPadding: 2)
         )
     }
 
@@ -206,12 +206,12 @@ private struct WatchHistoryRow: View {
         return URL(string: coverURLString)
     }
 
-    private var metadataItems: [HanaVideoMetadataItem] {
-        var items = [HanaVideoMetadataItem(item.videoCode, systemImage: "number")]
+    private var metadataItems: [VideoMetadataItem] {
+        var items = [VideoMetadataItem(item.videoCode, systemImage: "number")]
         if item.progress > 1 {
-            items.append(HanaVideoMetadataItem(formatTime(item.progress), systemImage: "play.circle"))
+            items.append(VideoMetadataItem(formatTime(item.progress), systemImage: "play.circle"))
         }
-        items.append(HanaVideoMetadataItem(item.watchDate.hanaChineseDateTimeText))
+        items.append(VideoMetadataItem(item.watchDate.hanaChineseDateTimeText))
         return items
     }
 

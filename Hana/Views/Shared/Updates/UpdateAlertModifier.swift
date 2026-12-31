@@ -1,15 +1,15 @@
 import SwiftUI
 
 extension View {
-    func hanaUpdateAlert(update: Binding<HanaAvailableUpdate?>) -> some View {
-        modifier(HanaUpdateAlertModifier(update: update))
+    func hanaUpdateAlert(update: Binding<AvailableUpdate?>) -> some View {
+        modifier(UpdateAlertModifier(update: update))
     }
 }
 
-private struct HanaUpdateAlertModifier: ViewModifier {
+private struct UpdateAlertModifier: ViewModifier {
     @Environment(\.openURL) private var openURL
-    @AppStorage(HanaSettingsKey.updateLinkDestination) private var updateLinkDestination = HanaUpdateLinkDestination.defaultValue
-    @Binding var update: HanaAvailableUpdate?
+    @AppStorage(SettingsKey.updateLinkDestination) private var updateLinkDestination = UpdateLinkDestination.defaultValue
+    @Binding var update: AvailableUpdate?
 
     private var isPresented: Binding<Bool> {
         Binding {
@@ -43,9 +43,9 @@ private struct HanaUpdateAlertModifier: ViewModifier {
             )
     }
 
-    private var destination: HanaUpdateLinkDestination {
+    private var destination: UpdateLinkDestination {
 #if os(iOS)
-        HanaUpdateLinkDestination(rawValue: updateLinkDestination) ?? .github
+        UpdateLinkDestination(rawValue: updateLinkDestination) ?? .github
 #else
         .github
 #endif
@@ -55,7 +55,7 @@ private struct HanaUpdateAlertModifier: ViewModifier {
         return destination.buttonTitle
     }
 
-    private func openUpdateDestination(_ update: HanaAvailableUpdate) {
+    private func openUpdateDestination(_ update: AvailableUpdate) {
         guard let launchURL = destination.launchURL else {
             openURL(update.releaseURL)
             return

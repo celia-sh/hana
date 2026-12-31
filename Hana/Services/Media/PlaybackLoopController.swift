@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 @MainActor
-protocol HanaPlaybackLoopControllingPlayer: AnyObject {
+protocol PlaybackLoopControllingPlayer: AnyObject {
     var currentItem: AVPlayerItem? { get }
     var actionAtItemEnd: AVPlayer.ActionAtItemEnd { get set }
 
@@ -16,12 +16,12 @@ protocol HanaPlaybackLoopControllingPlayer: AnyObject {
     func play()
 }
 
-extension AVPlayer: HanaPlaybackLoopControllingPlayer {}
+extension AVPlayer: PlaybackLoopControllingPlayer {}
 
 @MainActor
-final class HanaPlaybackLoopController {
+final class PlaybackLoopController {
     private let notificationCenter: NotificationCenter
-    private weak var player: (any HanaPlaybackLoopControllingPlayer)?
+    private weak var player: (any PlaybackLoopControllingPlayer)?
     private weak var item: AVPlayerItem?
     private var endObserver: NSObjectProtocol?
     private var isLoopingEnabled = false
@@ -38,7 +38,7 @@ final class HanaPlaybackLoopController {
     }
 
     func configure(
-        player: (any HanaPlaybackLoopControllingPlayer)?,
+        player: (any PlaybackLoopControllingPlayer)?,
         item: AVPlayerItem?,
         isLoopingEnabled: Bool,
         onPlaybackEnded: @escaping @MainActor () -> Void = {}

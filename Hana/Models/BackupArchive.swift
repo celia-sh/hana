@@ -1,25 +1,25 @@
 import Foundation
 
-nonisolated struct HanaBackupArchive: Codable, Equatable, Sendable {
+nonisolated struct BackupArchive: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 1
 
     var schemaVersion: Int
     var exportedAt: Date
     var appVersion: String
     var buildNumber: String
-    var settings: HanaBackupSettings
-    var watchHistory: [HanaBackupWatchHistory]
-    var searchHistory: [HanaBackupSearchHistory]
-    var advancedSearchHistory: [HanaBackupAdvancedSearchHistory]
-    var favorites: [HanaBackupFavorite]
-    var watchLater: [HanaBackupWatchLater]
-    var playlists: [HanaBackupPlaylist]
-    var playlistItems: [HanaBackupPlaylistItem]
-    var downloadQueue: [HanaBackupDownload]
-    var downloadGroups: [HanaBackupDownloadGroup]
-    var hKeyframes: [HanaBackupHKeyframe]
+    var settings: BackupSettings
+    var watchHistory: [BackupWatchHistory]
+    var searchHistory: [BackupSearchHistory]
+    var advancedSearchHistory: [BackupAdvancedSearchHistory]
+    var favorites: [BackupFavorite]
+    var watchLater: [BackupWatchLater]
+    var playlists: [BackupPlaylist]
+    var playlistItems: [BackupPlaylistItem]
+    var downloadQueue: [BackupDownload]
+    var downloadGroups: [BackupDownloadGroup]
+    var hKeyframes: [BackupHKeyframe]
 
-    static func encode(_ archive: HanaBackupArchive) throws -> Data {
+    static func encode(_ archive: BackupArchive) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
@@ -29,11 +29,11 @@ nonisolated struct HanaBackupArchive: Codable, Equatable, Sendable {
         return try encoder.encode(archive)
     }
 
-    static func decode(_ data: Data) throws -> HanaBackupArchive {
+    static func decode(_ data: Data) throws -> BackupArchive {
         do {
-            let header = try JSONDecoder().decode(HanaBackupHeader.self, from: data)
+            let header = try JSONDecoder().decode(BackupHeader.self, from: data)
             guard header.schemaVersion == currentSchemaVersion else {
-                throw HanaBackupError.unsupportedSchemaVersion(header.schemaVersion)
+                throw BackupError.unsupportedSchemaVersion(header.schemaVersion)
             }
 
             let decoder = JSONDecoder()
@@ -48,11 +48,11 @@ nonisolated struct HanaBackupArchive: Codable, Equatable, Sendable {
                 }
                 return date
             }
-            return try decoder.decode(HanaBackupArchive.self, from: data)
-        } catch let error as HanaBackupError {
+            return try decoder.decode(BackupArchive.self, from: data)
+        } catch let error as BackupError {
             throw error
         } catch {
-            throw HanaBackupError.invalidArchive(error.localizedDescription)
+            throw BackupError.invalidArchive(error.localizedDescription)
         }
     }
 
@@ -107,11 +107,11 @@ nonisolated struct HanaBackupArchive: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated private struct HanaBackupHeader: Decodable {
+nonisolated private struct BackupHeader: Decodable {
     let schemaVersion: Int
 }
 
-nonisolated struct HanaBackupSettings: Codable, Equatable, Sendable {
+nonisolated struct BackupSettings: Codable, Equatable, Sendable {
     var siteBaseURL: String
     var appearanceMode: String
     var themeColor: String
@@ -136,7 +136,7 @@ nonisolated struct HanaBackupSettings: Codable, Equatable, Sendable {
     var disciplineModeConfiguration: DisciplineModeConfiguration?
 }
 
-nonisolated struct HanaBackupWatchHistory: Codable, Equatable, Sendable {
+nonisolated struct BackupWatchHistory: Codable, Equatable, Sendable {
     var videoCode: String
     var title: String
     var coverURLString: String?
@@ -147,33 +147,33 @@ nonisolated struct HanaBackupWatchHistory: Codable, Equatable, Sendable {
     var watchedAt: Date?
 }
 
-nonisolated struct HanaBackupSearchHistory: Codable, Equatable, Sendable {
+nonisolated struct BackupSearchHistory: Codable, Equatable, Sendable {
     var query: String
     var createdAt: Date
 }
 
-nonisolated struct HanaBackupAdvancedSearchHistory: Codable, Equatable, Sendable {
+nonisolated struct BackupAdvancedSearchHistory: Codable, Equatable, Sendable {
     var criteriaKey: String
     var summary: String
     var criteriaJSON: String
     var createdAt: Date
 }
 
-nonisolated struct HanaBackupFavorite: Codable, Equatable, Sendable {
+nonisolated struct BackupFavorite: Codable, Equatable, Sendable {
     var videoCode: String
     var title: String
     var coverURLString: String?
     var createdAt: Date
 }
 
-nonisolated struct HanaBackupWatchLater: Codable, Equatable, Sendable {
+nonisolated struct BackupWatchLater: Codable, Equatable, Sendable {
     var videoCode: String
     var title: String
     var coverURLString: String?
     var createdAt: Date
 }
 
-nonisolated struct HanaBackupPlaylist: Codable, Equatable, Sendable {
+nonisolated struct BackupPlaylist: Codable, Equatable, Sendable {
     var id: String
     var title: String
     var detail: String
@@ -182,7 +182,7 @@ nonisolated struct HanaBackupPlaylist: Codable, Equatable, Sendable {
     var updatedAt: Date
 }
 
-nonisolated struct HanaBackupPlaylistItem: Codable, Equatable, Sendable {
+nonisolated struct BackupPlaylistItem: Codable, Equatable, Sendable {
     var playlistID: String
     var videoCode: String
     var title: String
@@ -194,7 +194,7 @@ nonisolated struct HanaBackupPlaylistItem: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct HanaBackupDownload: Codable, Equatable, Sendable {
+nonisolated struct BackupDownload: Codable, Equatable, Sendable {
     var videoCode: String
     var title: String
     var coverURLString: String?
@@ -207,12 +207,12 @@ nonisolated struct HanaBackupDownload: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct HanaBackupDownloadGroup: Codable, Equatable, Sendable {
+nonisolated struct BackupDownloadGroup: Codable, Equatable, Sendable {
     var name: String
     var createdAt: Date
 }
 
-nonisolated struct HanaBackupHKeyframe: Codable, Equatable, Sendable {
+nonisolated struct BackupHKeyframe: Codable, Equatable, Sendable {
     var videoCode: String
     var title: String
     var groupTitle: String?
@@ -223,7 +223,7 @@ nonisolated struct HanaBackupHKeyframe: Codable, Equatable, Sendable {
     var updatedAt: Date
 }
 
-enum HanaBackupError: LocalizedError, Equatable {
+enum BackupError: LocalizedError, Equatable {
     case unsupportedSchemaVersion(Int)
     case invalidArchive(String)
     case invalidField(String)
@@ -252,44 +252,44 @@ enum HanaBackupError: LocalizedError, Equatable {
     }
 }
 
-extension HanaBackupArchive {
+extension BackupArchive {
     @MainActor
-    func validated() throws -> HanaBackupArchive {
+    func validated() throws -> BackupArchive {
         guard schemaVersion == Self.currentSchemaVersion else {
-            throw HanaBackupError.unsupportedSchemaVersion(schemaVersion)
+            throw BackupError.unsupportedSchemaVersion(schemaVersion)
         }
 
         var archive = self
         archive.settings = try settings.validated()
 
         guard !appVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw HanaBackupError.invalidField("应用版本")
+            throw BackupError.invalidField("应用版本")
         }
         guard !buildNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw HanaBackupError.invalidField("构建号")
+            throw BackupError.invalidField("构建号")
         }
 
-        try validateUnique(watchHistory, label: "观看历史", identity: \HanaBackupWatchHistory.videoCode)
-        try validateUnique(searchHistory, label: "搜索历史", identity: \HanaBackupSearchHistory.query)
+        try validateUnique(watchHistory, label: "观看历史", identity: \BackupWatchHistory.videoCode)
+        try validateUnique(searchHistory, label: "搜索历史", identity: \BackupSearchHistory.query)
         try validateUnique(
-            advancedSearchHistory, label: "高级搜索历史", identity: \HanaBackupAdvancedSearchHistory.criteriaKey
+            advancedSearchHistory, label: "高级搜索历史", identity: \BackupAdvancedSearchHistory.criteriaKey
         )
-        try validateUnique(favorites, label: "收藏", identity: \HanaBackupFavorite.videoCode)
-        try validateUnique(watchLater, label: "稍后观看", identity: \HanaBackupWatchLater.videoCode)
-        try validateUnique(playlists, label: "播放清单", identity: \HanaBackupPlaylist.id)
-        try validateUnique(playlistItems, label: "播放清单项目", identity: \HanaBackupPlaylistItem.identity)
-        try validateUnique(downloadQueue, label: "下载记录", identity: \HanaBackupDownload.identity)
-        try validateUnique(downloadGroups, label: "下载分组", identity: \HanaBackupDownloadGroup.name)
-        try validateUnique(hKeyframes, label: "HKeyframes", identity: \HanaBackupHKeyframe.videoCode)
+        try validateUnique(favorites, label: "收藏", identity: \BackupFavorite.videoCode)
+        try validateUnique(watchLater, label: "稍后观看", identity: \BackupWatchLater.videoCode)
+        try validateUnique(playlists, label: "播放清单", identity: \BackupPlaylist.id)
+        try validateUnique(playlistItems, label: "播放清单项目", identity: \BackupPlaylistItem.identity)
+        try validateUnique(downloadQueue, label: "下载记录", identity: \BackupDownload.identity)
+        try validateUnique(downloadGroups, label: "下载分组", identity: \BackupDownloadGroup.name)
+        try validateUnique(hKeyframes, label: "HKeyframes", identity: \BackupHKeyframe.videoCode)
 
         for record in watchHistory {
             try validateRequired(record.videoCode, field: "观看历史视频编号")
             try validateRequired(record.title, field: "观看历史标题")
             guard record.progress.isFinite, record.progress >= 0 else {
-                throw HanaBackupError.invalidField("观看进度")
+                throw BackupError.invalidField("观看进度")
             }
             if let duration = record.duration, !duration.isFinite || duration < 0 {
-                throw HanaBackupError.invalidField("视频时长")
+                throw BackupError.invalidField("视频时长")
             }
         }
 
@@ -299,10 +299,10 @@ extension HanaBackupArchive {
 
         for record in advancedSearchHistory {
             try validateRequired(record.criteriaKey, field: "高级搜索身份")
-            guard let criteria = HanimeSearchCriteria.decoded(from: record.criteriaJSON),
+            guard let criteria = SearchCriteria.decoded(from: record.criteriaJSON),
                 criteria.historyKey == record.criteriaKey
             else {
-                throw HanaBackupError.invalidField("高级搜索条件")
+                throw BackupError.invalidField("高级搜索条件")
             }
         }
 
@@ -325,7 +325,7 @@ extension HanaBackupArchive {
             try validateRequired(item.videoCode, field: "播放清单视频编号")
             try validateRequired(item.title, field: "播放清单项目标题")
             guard playlistIDs.contains(item.playlistID) else {
-                throw HanaBackupError.invalidReference("播放清单 \(item.playlistID)")
+                throw BackupError.invalidReference("播放清单 \(item.playlistID)")
             }
         }
 
@@ -342,15 +342,15 @@ extension HanaBackupArchive {
             try validateRequired(record.videoCode, field: "HKeyframe 视频编号")
             try validateRequired(record.title, field: "HKeyframe 标题")
             guard record.episode >= 0 else {
-                throw HanaBackupError.invalidField("HKeyframe 集数")
+                throw BackupError.invalidField("HKeyframe 集数")
             }
             var keyframeIDs = Set<String>()
             for keyframe in record.keyframes {
                 guard keyframe.positionMilliseconds >= 0 else {
-                    throw HanaBackupError.invalidField("HKeyframe 时间")
+                    throw BackupError.invalidField("HKeyframe 时间")
                 }
                 guard keyframeIDs.insert(keyframe.id).inserted else {
-                    throw HanaBackupError.duplicateRecord("\(record.videoCode) 的 HKeyframe")
+                    throw BackupError.duplicateRecord("\(record.videoCode) 的 HKeyframe")
                 }
             }
         }
@@ -368,7 +368,7 @@ extension HanaBackupArchive {
         for item in items {
             let value = item[keyPath: identity]
             guard identities.insert(value).inserted else {
-                throw HanaBackupError.duplicateRecord("\(label) \(value)")
+                throw BackupError.duplicateRecord("\(label) \(value)")
             }
         }
     }
@@ -376,51 +376,51 @@ extension HanaBackupArchive {
     @MainActor
     private func validateRequired(_ value: String, field: String) throws {
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw HanaBackupError.invalidField(field)
+            throw BackupError.invalidField(field)
         }
     }
 }
 
-extension HanaBackupSettings {
+extension BackupSettings {
     @MainActor
-    fileprivate func validated() throws -> HanaBackupSettings {
+    fileprivate func validated() throws -> BackupSettings {
         var settings = self
 
-        guard let normalizedURL = HanaSiteBaseURL.normalized(siteBaseURL) else {
-            throw HanaBackupError.invalidField("站点地址")
+        guard let normalizedURL = SiteBaseURL.normalized(siteBaseURL) else {
+            throw BackupError.invalidField("站点地址")
         }
         settings.siteBaseURL = normalizedURL
 
-        guard HanaAppearanceMode(rawValue: appearanceMode) != nil else {
-            throw HanaBackupError.invalidField("外观模式")
+        guard AppearanceMode(rawValue: appearanceMode) != nil else {
+            throw BackupError.invalidField("外观模式")
         }
-        guard HanaThemeColor(rawValue: themeColor) != nil else {
-            throw HanaBackupError.invalidField("主题色")
+        guard ThemeColor(rawValue: themeColor) != nil else {
+            throw BackupError.invalidField("主题色")
         }
-        guard HanaVideoQualityPreference(rawValue: defaultVideoQuality) != nil else {
-            throw HanaBackupError.invalidField("默认播放清晰度")
+        guard VideoQualityPreference(rawValue: defaultVideoQuality) != nil else {
+            throw BackupError.invalidField("默认播放清晰度")
         }
-        settings.videoLanguage = HanaVideoLanguagePreference.normalizedRawValue(videoLanguage)
-        guard HanaVideoLanguagePreference(rawValue: settings.videoLanguage) != nil else {
-            throw HanaBackupError.invalidField("字幕语言")
+        settings.videoLanguage = VideoLanguagePreference.normalizedRawValue(videoLanguage)
+        guard VideoLanguagePreference(rawValue: settings.videoLanguage) != nil else {
+            throw BackupError.invalidField("字幕语言")
         }
         guard playerLongPressRate.isFinite, playerLongPressRate > 1, playerLongPressRate <= 4 else {
-            throw HanaBackupError.invalidField("长按倍速")
+            throw BackupError.invalidField("长按倍速")
         }
-        settings.playerLongPressRate = HanaPlaybackSpeedCatalog.normalizedLongPressRate(
+        settings.playerLongPressRate = PlaybackSpeedCatalog.normalizedLongPressRate(
             playerLongPressRate)
         guard (5...30).contains(hKeyframeCountdownSeconds), hKeyframeCountdownSeconds.isMultiple(of: 5)
         else {
-            throw HanaBackupError.invalidField("HKeyframe 倒计时")
+            throw BackupError.invalidField("HKeyframe 倒计时")
         }
-        guard HanaVideoQualityPreference(rawValue: defaultDownloadQuality) != nil else {
-            throw HanaBackupError.invalidField("默认下载清晰度")
+        guard VideoQualityPreference(rawValue: defaultDownloadQuality) != nil else {
+            throw BackupError.invalidField("默认下载清晰度")
         }
         guard (1...5).contains(downloadConcurrency) else {
-            throw HanaBackupError.invalidField("下载并发数")
+            throw BackupError.invalidField("下载并发数")
         }
-        guard HanaUpdateLinkDestination(rawValue: updateLinkDestination) != nil else {
-            throw HanaBackupError.invalidField("更新链接目标")
+        guard UpdateLinkDestination(rawValue: updateLinkDestination) != nil else {
+            throw BackupError.invalidField("更新链接目标")
         }
         if let configuration = disciplineModeConfiguration {
             try configuration.validateForBackup()
@@ -436,11 +436,11 @@ extension DisciplineModeConfiguration {
             break
         case .recurring(let configuration):
             guard configuration.isValid else {
-                throw HanaBackupError.invalidField("Discipline Mode 循环配置")
+                throw BackupError.invalidField("Discipline Mode 循环配置")
             }
         case .weekly(let configuration):
             guard configuration.isValid else {
-                throw HanaBackupError.invalidField("Discipline Mode 每周配置")
+                throw BackupError.invalidField("Discipline Mode 每周配置")
             }
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct HanaSharedHKeyframeRecord: Codable, Hashable, Identifiable {
+nonisolated struct SharedHKeyframeRecord: Codable, Hashable, Identifiable {
     nonisolated struct SharedKeyframe: Codable, Hashable {
         let position: Int64
         let prompt: String?
@@ -35,8 +35,8 @@ nonisolated struct HanaSharedHKeyframeRecord: Codable, Hashable, Identifiable {
     }
 }
 
-enum HanaHKeyframeLibrary {
-    private static let cachedSharedRecords: [HanaSharedHKeyframeRecord] = {
+enum HKeyframeLibrary {
+    private static let cachedSharedRecords: [SharedHKeyframeRecord] = {
         sharedResourceURLs()
             .compactMap(decodeSharedRecord)
             .sorted {
@@ -52,22 +52,22 @@ enum HanaHKeyframeLibrary {
             }
     }()
 
-    static func allSharedRecords() -> [HanaSharedHKeyframeRecord] {
+    static func allSharedRecords() -> [SharedHKeyframeRecord] {
         cachedSharedRecords
     }
 
-    static func sharedRecord(videoCode: String) -> HanaSharedHKeyframeRecord? {
+    static func sharedRecord(videoCode: String) -> SharedHKeyframeRecord? {
         allSharedRecords().first { $0.videoCode == videoCode }
     }
 
     static func decodeShareText(_ text: String) throws -> HKeyframeRecord {
         guard let base64 = sharePayload(in: text),
               let data = Data(base64Encoded: base64) else {
-            throw HanaHKeyframeImportError.invalidShareText
+            throw HKeyframeImportError.invalidShareText
         }
         let decoder = JSONDecoder()
         do {
-            return try decoder.decode(HanaSharedHKeyframeRecord.self, from: data).record
+            return try decoder.decode(SharedHKeyframeRecord.self, from: data).record
         } catch {
             return try decoder.decode(HKeyframeSharePayload.self, from: data).record
         }
@@ -79,9 +79,9 @@ enum HanaHKeyframeLibrary {
         return ">>>\(data.base64EncodedString())<<<"
     }
 
-    nonisolated private static func decodeSharedRecord(url: URL) -> HanaSharedHKeyframeRecord? {
+    nonisolated private static func decodeSharedRecord(url: URL) -> SharedHKeyframeRecord? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(HanaSharedHKeyframeRecord.self, from: data)
+        return try? JSONDecoder().decode(SharedHKeyframeRecord.self, from: data)
     }
 
     nonisolated private static func sharedResourceURLs() -> [URL] {
@@ -113,7 +113,7 @@ enum HanaHKeyframeLibrary {
     }
 }
 
-enum HanaHKeyframeImportError: LocalizedError {
+enum HKeyframeImportError: LocalizedError {
     case invalidShareText
 
     var errorDescription: String? {
@@ -130,7 +130,7 @@ private struct HKeyframeSharePayload: Codable {
     let group: String?
     let episode: Int
     let author: String?
-    let keyframes: [HanaSharedHKeyframeRecord.SharedKeyframe]
+    let keyframes: [SharedHKeyframeRecord.SharedKeyframe]
 
     init(record: HKeyframeRecord) {
         self.videoCode = record.videoCode
@@ -139,7 +139,7 @@ private struct HKeyframeSharePayload: Codable {
         self.episode = record.episode
         self.author = record.author
         self.keyframes = record.keyframes.map {
-            HanaSharedHKeyframeRecord.SharedKeyframe(
+            SharedHKeyframeRecord.SharedKeyframe(
                 position: $0.positionMilliseconds,
                 prompt: $0.prompt
             )

@@ -6,15 +6,15 @@ import UniformTypeIdentifiers
 private let defaultDownloadGroupName = "默认分组"
 
 struct DownloadsScreen: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.modelContext) private var modelContext
-    @AppStorage(HanaSettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
+    @AppStorage(SettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
     @Query(sort: \DownloadQueueRecord.createdAt, order: .reverse) private var queue: [DownloadQueueRecord]
     @Query(sort: \DownloadGroupRecord.name, order: .forward) private var downloadGroups: [DownloadGroupRecord]
     @State private var localPlayback: LocalVideoPlayback?
     @State private var mobileDataDownloadID: String?
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var isCreateGroupPresented = false
     @State private var isGroupManagerPresented = false
     @State private var movingDownloadItem: DownloadQueueRecord?
@@ -126,9 +126,9 @@ struct DownloadsScreen: View {
         if !visibleDownloadQueue.isEmpty {
             ToolbarItemGroup(placement: .primaryAction) {
                 if isEditing {
-                    HanaToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleEditMode)
+                    ToolbarIconButton(title: "退出选择", systemImage: "xmark", action: toggleEditMode)
 
-                    HanaToolbarIconButton(
+                    ToolbarIconButton(
                         title: areAllVisibleDownloadsSelected ? "取消全选" : "全选",
                         systemImage: areAllVisibleDownloadsSelected ? "circle" : "checkmark.circle"
                     ) {
@@ -136,7 +136,7 @@ struct DownloadsScreen: View {
                     }
                     .disabled(visibleDownloadQueue.isEmpty)
 
-                    HanaToolbarIconButton(title: "删除所选 \(selectedDownloadIDs.count)", systemImage: "trash", role: .destructive) {
+                    ToolbarIconButton(title: "删除所选 \(selectedDownloadIDs.count)", systemImage: "trash", role: .destructive) {
                         isSelectedDeleteConfirmationPresented = true
                     }
                     .disabled(selectedDownloadIDs.isEmpty)
@@ -233,7 +233,7 @@ struct DownloadsScreen: View {
     }
 
     private func startDownload(_ item: DownloadQueueRecord) async {
-        await HanaDownloadStarter.start(
+        await DownloadStarter.start(
             item,
             downloadClient: services.downloadClient,
             siteSession: services.siteSession,
@@ -256,11 +256,11 @@ struct DownloadsScreen: View {
                     && item.progress == snapshot.progress
                     && item.localFileURLString == snapshot.localFileURLString
                     && item.completionNotificationSentAt == snapshot.notificationSentAt
-                    && item.status == HanaDownloadRecordSynchronizer.downloadStatusTitle(for: snapshot)
+                    && item.status == DownloadRecordSynchronizer.downloadStatusTitle(for: snapshot)
                 guard !isCurrent else {
                     continue
                 }
-                HanaDownloadRecordSynchronizer.apply(snapshot, to: item)
+                DownloadRecordSynchronizer.apply(snapshot, to: item)
                 changed = true
             }
             if changed {
@@ -273,7 +273,7 @@ struct DownloadsScreen: View {
     private func pauseDownload(_ item: DownloadQueueRecord) {
         services.downloadClient.pause(id: item.id)
         if let snapshot = services.downloadClient.persistedTask(id: item.id) {
-            HanaDownloadRecordSynchronizer.apply(snapshot, to: item)
+            DownloadRecordSynchronizer.apply(snapshot, to: item)
         }
         try? modelContext.save()
     }
@@ -281,7 +281,7 @@ struct DownloadsScreen: View {
     private func cancelDownload(_ item: DownloadQueueRecord) {
         services.downloadClient.cancel(id: item.id)
         if let snapshot = services.downloadClient.persistedTask(id: item.id) {
-            HanaDownloadRecordSynchronizer.apply(snapshot, to: item)
+            DownloadRecordSynchronizer.apply(snapshot, to: item)
         }
         try? modelContext.save()
     }
@@ -428,7 +428,7 @@ struct DownloadsScreen: View {
 
     private func synchronizeDownloadRecords(showStatus: Bool) async {
         let localFileResult = Result { try services.downloadClient.localDownloads() }
-        await HanaDownloadRecordSynchronizer.synchronize(
+        await DownloadRecordSynchronizer.synchronize(
             downloadClient: services.downloadClient,
             modelContext: modelContext,
             records: queue
@@ -461,7 +461,7 @@ private struct DownloadQueueList: View {
     var isEditing = false
     var selectedDownloadIDs = Set<String>()
     var onToggleSelection: (String) -> Void = { _ in }
-    @AppStorage(HanaSettingsKey.collapsedDownloadGroupIDs) private var collapsedGroupIDsRawValue = "[]"
+    @AppStorage(SettingsKey.collapsedDownloadGroupIDs) private var collapsedGroupIDsRawValue = "[]"
 
     var body: some View {
         Group {
@@ -475,7 +475,7 @@ private struct DownloadQueueList: View {
                         DisclosureGroup(isExpanded: groupExpansionBinding(group.id)) {
                             if isEditing {
                                 ForEach(group.items) { item in
-                                    HanaSelectableRow(
+                                    SelectableRow(
                                         isSelected: selectedDownloadIDs.contains(item.id),
                                         accessibilityLabel: item.title
                                     ) {
@@ -894,10 +894,10 @@ private struct DownloadMoveGroupSheet: View {
             .hanaSheetChrome(title: "移动分组")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) { dismiss() }
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "保存", systemImage: "checkmark") {
+                    SheetActionButton(title: "保存", systemImage: "checkmark") {
                         onMove(item, selectedGroupName)
                         dismiss()
                     }
@@ -948,7 +948,7 @@ private struct DownloadGroupManagementSheet: View {
             .hanaSheetChrome(title: "分组管理")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") { dismiss() }
+                    SheetActionButton(title: "完成", systemImage: "checkmark") { dismiss() }
                 }
             }
             .alert("重命名分组", isPresented: renameAlertBinding) {
@@ -1008,10 +1008,10 @@ private struct LocalVideoPlayback: Identifiable {
 
 private struct LocalVideoPlayerSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(HanaSettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
+    @AppStorage(SettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
     let playback: LocalVideoPlayback
     @State private var player: AVPlayer?
-    @State private var playbackLoopController = HanaPlaybackLoopController()
+    @State private var playbackLoopController = PlaybackLoopController()
 
     var body: some View {
         NavigationStack {
@@ -1024,13 +1024,13 @@ private struct LocalVideoPlayerSheet: View {
 #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
+                    SheetActionButton(title: "完成", systemImage: "checkmark") {
                         dismiss()
                     }
                 }
             }
             .onAppear {
-                HanaPlaybackAudioSession.activateForVideoPlayback()
+                PlaybackAudioSession.activateForVideoPlayback()
                 let nextPlayer = AVPlayer(url: playback.fileURL)
                 nextPlayer.isMuted = false
                 nextPlayer.volume = 1.0
@@ -1044,7 +1044,7 @@ private struct LocalVideoPlayerSheet: View {
             .onDisappear {
                 playbackLoopController.invalidate()
                 player?.pause()
-                HanaPlaybackAudioSession.deactivateAfterPlayback()
+                PlaybackAudioSession.deactivateAfterPlayback()
             }
         }
     }

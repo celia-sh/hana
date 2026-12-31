@@ -4,7 +4,7 @@ import Testing
 @testable import Hana
 
 @Suite("Home recommendation parser")
-struct HanimeHomeParserTests {
+struct HomeParserTests {
     @Test("matches Han1meViewer recommendation keys, titles, and order")
     func referenceRecommendationMapping() throws {
         let page = try parseFixture("home-recommendations-reference")
@@ -73,17 +73,17 @@ struct HanimeHomeParserTests {
         let html = try fixtureHTML("home-recommendations-unknown")
         let parser = try parser()
 
-        #expect(throws: HanimeParseError.self) {
+        #expect(throws: ParseError.self) {
             try parser.parseHome(html)
         }
     }
 
-    private func parseFixture(_ name: String) throws -> HanimeHomePage {
+    private func parseFixture(_ name: String) throws -> HomePage {
         try parser().parseHome(fixtureHTML(name))
     }
 
-    private func parser() throws -> HanimeHTMLParser {
-        HanimeHTMLParser(baseURL: try #require(URL(string: "https://example.invalid/")))
+    private func parser() throws -> SiteHTMLParser {
+        SiteHTMLParser(baseURL: try #require(URL(string: "https://example.invalid/")))
     }
 
     private func fixtureHTML(_ name: String) throws -> String {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HanaToastMessage: Identifiable, Equatable {
+struct ToastMessage: Identifiable, Equatable {
     let id = UUID()
     let text: String
     let style: Style
@@ -28,26 +28,26 @@ struct HanaToastMessage: Identifiable, Equatable {
         }
     }
 
-    static func success(_ text: String) -> HanaToastMessage {
-        HanaToastMessage(text: text, style: .success)
+    static func success(_ text: String) -> ToastMessage {
+        ToastMessage(text: text, style: .success)
     }
 
-    static func info(_ text: String) -> HanaToastMessage {
-        HanaToastMessage(text: text, style: .info)
+    static func info(_ text: String) -> ToastMessage {
+        ToastMessage(text: text, style: .info)
     }
 }
 
-struct HanaAlertMessage: Identifiable {
+struct AlertMessage: Identifiable {
     let id = UUID()
     let title: String
     let message: String
 
-    static func error(_ message: String) -> HanaAlertMessage {
-        HanaAlertMessage(title: "操作失败", message: message)
+    static func error(_ message: String) -> AlertMessage {
+        AlertMessage(title: "操作失败", message: message)
     }
 }
 
-enum HanaToastContentSize {
+enum ToastContentSize {
     case regular
     case compact
 
@@ -116,11 +116,11 @@ enum HanaToastContentSize {
 }
 
 extension View {
-    func hanaToast(_ toast: Binding<HanaToastMessage?>) -> some View {
-        modifier(HanaToastModifier(toast: toast))
+    func hanaToast(_ toast: Binding<ToastMessage?>) -> some View {
+        modifier(ToastModifier(toast: toast))
     }
 
-    func hanaFeedbackAlert(_ alert: Binding<HanaAlertMessage?>) -> some View {
+    func hanaFeedbackAlert(_ alert: Binding<AlertMessage?>) -> some View {
         self.alert(item: alert) { message in
             Alert(
                 title: Text(message.title),
@@ -131,14 +131,14 @@ extension View {
     }
 }
 
-private struct HanaToastModifier: ViewModifier {
-    @Binding var toast: HanaToastMessage?
+private struct ToastModifier: ViewModifier {
+    @Binding var toast: ToastMessage?
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
                 if let toast {
-                    HanaToastContentView(message: toast)
+                    ToastContentView(message: toast)
                         .padding(.top, 10)
                         .padding(.horizontal, 20)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -159,13 +159,13 @@ private struct HanaToastModifier: ViewModifier {
     }
 }
 
-struct HanaToastContentView: View {
+struct ToastContentView: View {
     let text: String
-    let style: HanaToastMessage.Style
+    let style: ToastMessage.Style
     let systemImage: String?
-    let size: HanaToastContentSize
+    let size: ToastContentSize
 
-    init(message: HanaToastMessage) {
+    init(message: ToastMessage) {
         self.text = message.text
         self.style = message.style
         self.systemImage = nil
@@ -174,9 +174,9 @@ struct HanaToastContentView: View {
 
     init(
         _ text: String,
-        style: HanaToastMessage.Style = .info,
+        style: ToastMessage.Style = .info,
         systemImage: String? = nil,
-        size: HanaToastContentSize = .regular
+        size: ToastContentSize = .regular
     ) {
         self.text = text
         self.style = style

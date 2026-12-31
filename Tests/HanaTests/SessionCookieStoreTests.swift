@@ -6,19 +6,19 @@ import WebKit
 
 @MainActor
 @Suite("Session cookie storage")
-struct HanaSessionCookieStoreTests {
+struct SessionCookieStoreTests {
   @Test("writes to Keychain without leaving a fallback")
   func keychainWriteSuccess() throws {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
 
     store.saveCookieHeader("session=secret", for: url)
 
     #expect(credentials.values["mirror.example"] == Data("session=secret".utf8))
-    #expect(context.defaults.string(forKey: HanaSessionCookieStore.fallbackKey(for: url)) == nil)
+    #expect(context.defaults.string(forKey: SessionCookieStore.fallbackKey(for: url)) == nil)
   }
 
   @Test("reading a Keychain session leaves UserDefaults untouched")
@@ -26,8 +26,8 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
-    let url = try #require(URL(string: HanaSiteBaseURL.defaultValue))
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let url = try #require(URL(string: SiteBaseURL.defaultValue))
     store.saveCookieHeader("session=secret", for: url)
 
     var changes = 0
@@ -49,13 +49,13 @@ struct HanaSessionCookieStoreTests {
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
     credentials.failWrites = true
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
 
     store.saveCookieHeader("session=secret", for: url)
 
     #expect(
-      context.defaults.string(forKey: HanaSessionCookieStore.fallbackKey(for: url))
+      context.defaults.string(forKey: SessionCookieStore.fallbackKey(for: url))
         == "session=secret")
     #expect(store.cookieHeader(for: url) == "session=secret")
   }
@@ -65,10 +65,10 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
-    let fallbackKey = HanaSessionCookieStore.fallbackKey(for: url)
+    let account = try #require(SessionCookieStore.account(for: url))
+    let fallbackKey = SessionCookieStore.fallbackKey(for: url)
     credentials.values[account] = Data("session=old".utf8)
     credentials.failWrites = true
 
@@ -90,10 +90,10 @@ struct HanaSessionCookieStoreTests {
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
     credentials.failReads = true
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
-    let fallbackKey = HanaSessionCookieStore.fallbackKey(for: url)
+    let account = try #require(SessionCookieStore.account(for: url))
+    let fallbackKey = SessionCookieStore.fallbackKey(for: url)
     context.defaults.set("session=fallback", forKey: fallbackKey)
 
     #expect(store.cookieHeader(for: url) == "session=fallback")
@@ -108,13 +108,13 @@ struct HanaSessionCookieStoreTests {
     let credentials = TestCredentialStore()
     credentials.failWrites = true
     let url = try #require(URL(string: "https://mirror.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
-    let fallbackKey = HanaSessionCookieStore.fallbackKey(for: url)
-    HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let account = try #require(SessionCookieStore.account(for: url))
+    let fallbackKey = SessionCookieStore.fallbackKey(for: url)
+    SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
       .saveCookieHeader("session=secret", for: url)
 
     credentials.failWrites = false
-    let relaunchedStore = HanaSessionCookieStore(
+    let relaunchedStore = SessionCookieStore(
       credentialStore: credentials,
       defaults: context.defaults
     )
@@ -129,14 +129,14 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
-    let url = try #require(URL(string: HanaSiteBaseURL.defaultValue))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
-    context.defaults.set("legacy=value", forKey: HanaSessionCookieStore.legacyCookieHeaderKey)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let url = try #require(URL(string: SiteBaseURL.defaultValue))
+    let account = try #require(SessionCookieStore.account(for: url))
+    context.defaults.set("legacy=value", forKey: SessionCookieStore.legacyCookieHeaderKey)
 
     #expect(store.cookieHeader(for: url) == "legacy=value")
     #expect(credentials.values[account] == Data("legacy=value".utf8))
-    #expect(context.defaults.string(forKey: HanaSessionCookieStore.legacyCookieHeaderKey) == nil)
+    #expect(context.defaults.string(forKey: SessionCookieStore.legacyCookieHeaderKey) == nil)
   }
 
   @Test("retains a legacy value when migration fails")
@@ -145,13 +145,13 @@ struct HanaSessionCookieStoreTests {
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
     credentials.failWrites = true
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
-    let url = try #require(URL(string: HanaSiteBaseURL.defaultValue))
-    context.defaults.set("legacy=value", forKey: HanaSessionCookieStore.legacyCookieHeaderKey)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let url = try #require(URL(string: SiteBaseURL.defaultValue))
+    context.defaults.set("legacy=value", forKey: SessionCookieStore.legacyCookieHeaderKey)
 
     #expect(store.cookieHeader(for: url) == "legacy=value")
     #expect(
-      context.defaults.string(forKey: HanaSessionCookieStore.legacyCookieHeaderKey)
+      context.defaults.string(forKey: SessionCookieStore.legacyCookieHeaderKey)
         == "legacy=value")
   }
 
@@ -160,15 +160,15 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
+    let account = try #require(SessionCookieStore.account(for: url))
     credentials.values[account] = Data([0xFF])
-    context.defaults.set("session=fallback", forKey: HanaSessionCookieStore.fallbackKey(for: url))
+    context.defaults.set("session=fallback", forKey: SessionCookieStore.fallbackKey(for: url))
 
     #expect(store.cookieHeader(for: url) == "session=fallback")
     #expect(credentials.values[account] == Data("session=fallback".utf8))
-    #expect(context.defaults.string(forKey: HanaSessionCookieStore.fallbackKey(for: url)) == nil)
+    #expect(context.defaults.string(forKey: SessionCookieStore.fallbackKey(for: url)) == nil)
   }
 
   @Test("keeps mirror hosts isolated")
@@ -176,7 +176,7 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let firstURL = try #require(URL(string: "https://one.example"))
     let secondURL = try #require(URL(string: "https://two.example"))
 
@@ -193,22 +193,22 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://mirror.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
+    let account = try #require(SessionCookieStore.account(for: url))
     store.saveCookieHeader("session=secret", for: url)
     credentials.failRemovals = true
 
     store.removeCookieHeader(for: url)
 
     #expect(credentials.values[account] != nil)
-    #expect(context.defaults.bool(forKey: HanaSessionCookieStore.tombstoneKey(for: url)))
+    #expect(context.defaults.bool(forKey: SessionCookieStore.tombstoneKey(for: url)))
     #expect(store.cookieHeader(for: url) == nil)
 
     credentials.failRemovals = false
     #expect(store.cookieHeader(for: url) == nil)
     #expect(credentials.values[account] == nil)
-    #expect(!context.defaults.bool(forKey: HanaSessionCookieStore.tombstoneKey(for: url)))
+    #expect(!context.defaults.bool(forKey: SessionCookieStore.tombstoneKey(for: url)))
   }
 
   @Test("restores Cloudflare verification from persisted cookies")
@@ -216,7 +216,7 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://cloudflare-test.invalid"))
     let cookie = try #require(
       HTTPCookie(properties: [
@@ -245,7 +245,7 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let credentials = TestCredentialStore()
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://logout-test.invalid"))
     let cookieName = "session-\(UUID().uuidString)"
     let otherCookieName = "session-\(UUID().uuidString)"
@@ -287,11 +287,11 @@ struct HanaSessionCookieStoreTests {
     let context = try TestContext()
     defer { context.cleanup() }
     let service = "sh.celia.hana.tests.\(UUID().uuidString)"
-    let credentials = HanaKeychainCredentialStore(service: service)
-    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let credentials = KeychainCredentialStore(service: service)
+    let store = SessionCookieStore(credentialStore: credentials, defaults: context.defaults)
     let url = try #require(URL(string: "https://production-store.example"))
-    let account = try #require(HanaSessionCookieStore.account(for: url))
-    let fallbackKey = HanaSessionCookieStore.fallbackKey(for: url)
+    let account = try #require(SessionCookieStore.account(for: url))
+    let fallbackKey = SessionCookieStore.fallbackKey(for: url)
     defer { try? credentials.removeData(for: account) }
 
     store.saveCookieHeader("session=secret", for: url)
@@ -341,7 +341,7 @@ struct HanaSessionCookieStoreTests {
   func cloudflareWaiterFanIn() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -381,7 +381,7 @@ struct HanaSessionCookieStoreTests {
   func delayedChallengeReusesVerificationGeneration() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -423,7 +423,7 @@ struct HanaSessionCookieStoreTests {
   func staleFlowCallbacksAreIgnored() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -457,7 +457,7 @@ struct HanaSessionCookieStoreTests {
   func genericCookieSyncIsSuppressedDuringRecovery() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -497,7 +497,7 @@ struct HanaSessionCookieStoreTests {
   func staleAsyncCookieSnapshotIsDiscarded() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -553,7 +553,7 @@ struct HanaSessionCookieStoreTests {
   func invalidationRejectsActiveFlowCompletion() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -591,7 +591,7 @@ struct HanaSessionCookieStoreTests {
   func invalidationIsSerializedAcrossFlows() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -642,7 +642,7 @@ struct HanaSessionCookieStoreTests {
   func loginDoesNotStrandCloudflareWaiter() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -668,7 +668,7 @@ struct HanaSessionCookieStoreTests {
   func cloudflareWaiterCancellation() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -693,7 +693,7 @@ struct HanaSessionCookieStoreTests {
   func partialCloudflareWaiterCancellation() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -727,7 +727,7 @@ struct HanaSessionCookieStoreTests {
   func finalCloudflareWaiterCancellation() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -752,7 +752,7 @@ struct HanaSessionCookieStoreTests {
   func cancellationRacingCompletion() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -783,7 +783,7 @@ struct HanaSessionCookieStoreTests {
   func immediateCloudflareWaiterCancellation() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -805,25 +805,25 @@ struct HanaSessionCookieStoreTests {
   func transientVerificationErrorsPreserveLoginState() throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
     let url = try #require(URL(string: "https://preserve-login.invalid"))
     let session = SiteWebSession(baseURL: url, defaults: context.defaults, cookieStore: store)
 
-    #expect(session.shouldPreserveLoginState(after: HanaNetworkError.cloudflareVerificationCancelled))
-    #expect(session.shouldPreserveLoginState(after: HanaNetworkError.cloudflareVerificationFailed))
+    #expect(session.shouldPreserveLoginState(after: NetworkError.cloudflareVerificationCancelled))
+    #expect(session.shouldPreserveLoginState(after: NetworkError.cloudflareVerificationFailed))
     #expect(session.shouldPreserveLoginState(after: CancellationError()))
-    #expect(!session.shouldPreserveLoginState(after: HanaNetworkError.authenticationFailed))
-    #expect(!session.shouldPreserveLoginState(after: HanaNetworkError.httpStatus(401, url)))
+    #expect(!session.shouldPreserveLoginState(after: NetworkError.authenticationFailed))
+    #expect(!session.shouldPreserveLoginState(after: NetworkError.httpStatus(401, url)))
   }
 
   @Test("Cloudflare completion requires a fresh scoped clearance")
   func cloudflareCompletionGateAndStatus() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -873,7 +873,7 @@ struct HanaSessionCookieStoreTests {
   func cloudflareInvalidationIsScoped() async throws {
     let context = try TestContext()
     defer { context.cleanup() }
-    let store = HanaSessionCookieStore(
+    let store = SessionCookieStore(
       credentialStore: TestCredentialStore(),
       defaults: context.defaults
     )
@@ -1021,7 +1021,7 @@ private final class ControlledCookieLoader {
 }
 
 @MainActor
-private final class TestCredentialStore: HanaCredentialStore {
+private final class TestCredentialStore: CredentialStore {
   enum Failure: Error {
     case forced
   }
@@ -1052,7 +1052,7 @@ private struct TestContext {
   let defaults: UserDefaults
 
   init() throws {
-    let suiteName = "HanaSessionCookieStoreTests.\(UUID().uuidString)"
+    let suiteName = "SessionCookieStoreTests.\(UUID().uuidString)"
     self.suiteName = suiteName
     self.defaults = try #require(UserDefaults(suiteName: suiteName))
     self.defaults.removePersistentDomain(forName: suiteName)

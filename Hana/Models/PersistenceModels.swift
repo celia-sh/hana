@@ -69,7 +69,7 @@ final class AdvancedSearchHistoryRecord {
     var criteriaJSON: String
     var createdAt: Date
 
-    init(criteria: HanimeSearchCriteria, createdAt: Date = .now) {
+    init(criteria: SearchCriteria, createdAt: Date = .now) {
         let criteria = criteria.normalized()
         self.criteriaKey = criteria.historyKey
         self.summary = criteria.summary
@@ -77,8 +77,8 @@ final class AdvancedSearchHistoryRecord {
         self.createdAt = createdAt
     }
 
-    var criteria: HanimeSearchCriteria {
-        HanimeSearchCriteria.decoded(from: criteriaJSON) ?? .empty
+    var criteria: SearchCriteria {
+        SearchCriteria.decoded(from: criteriaJSON) ?? .empty
     }
 }
 

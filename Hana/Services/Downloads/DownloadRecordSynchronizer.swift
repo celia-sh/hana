@@ -2,9 +2,9 @@ import Foundation
 import SwiftData
 
 @MainActor
-enum HanaDownloadRecordSynchronizer {
+enum DownloadRecordSynchronizer {
     static func synchronize(
-        downloadClient: HanimeDownloadClient,
+        downloadClient: DownloadClient,
         modelContext: ModelContext,
         records: [DownloadQueueRecord]
     ) async {
@@ -17,7 +17,7 @@ enum HanaDownloadRecordSynchronizer {
             modelContext: modelContext,
             records: &records
         ) || changed
-        let localDownloads: [HanimeLocalDownload]? = if downloadClient.externalDirectoryAccessError == nil {
+        let localDownloads: [LocalDownload]? = if downloadClient.externalDirectoryAccessError == nil {
             try? downloadClient.localDownloads()
         } else {
             nil
@@ -51,7 +51,7 @@ enum HanaDownloadRecordSynchronizer {
 
     @discardableResult
     static func syncPersistedTasks(
-        downloadClient: HanimeDownloadClient,
+        downloadClient: DownloadClient,
         modelContext: ModelContext,
         records: inout [DownloadQueueRecord]
     ) -> Bool {
@@ -91,7 +91,7 @@ enum HanaDownloadRecordSynchronizer {
 
     @discardableResult
     static func importLocalDownloads(
-        files: [HanimeLocalDownload],
+        files: [LocalDownload],
         modelContext: ModelContext,
         records: inout [DownloadQueueRecord]
     ) -> Bool {
@@ -142,7 +142,7 @@ enum HanaDownloadRecordSynchronizer {
 
     @discardableResult
     static func recoverInterruptedDownloads(
-        downloadClient: HanimeDownloadClient,
+        downloadClient: DownloadClient,
         records: [DownloadQueueRecord]
     ) -> Bool {
         var changed = false
@@ -155,7 +155,7 @@ enum HanaDownloadRecordSynchronizer {
         return changed
     }
 
-    static func apply(_ snapshot: HanimePersistedDownloadTask, to record: DownloadQueueRecord) {
+    static func apply(_ snapshot: PersistedDownloadTask, to record: DownloadQueueRecord) {
         record.backgroundSessionIdentifier = snapshot.sessionIdentifier
         record.backgroundTaskIdentifier = snapshot.taskIdentifier
         record.backgroundTaskStartedAt = snapshot.createdAt
@@ -203,7 +203,7 @@ enum HanaDownloadRecordSynchronizer {
         }
     }
 
-    static func downloadStatusTitle(for status: HanimeDownloadTaskStatus) -> String {
+    static func downloadStatusTitle(for status: DownloadTaskStatus) -> String {
         switch status {
         case .queued:
             "等待下载"
@@ -220,7 +220,7 @@ enum HanaDownloadRecordSynchronizer {
         }
     }
 
-    static func downloadStatusTitle(for snapshot: HanimePersistedDownloadTask) -> String {
+    static func downloadStatusTitle(for snapshot: PersistedDownloadTask) -> String {
         if snapshot.status == .failed, snapshot.failureKind == .transient {
             return "暂时失败"
         }
@@ -228,7 +228,7 @@ enum HanaDownloadRecordSynchronizer {
     }
 
     private static func matchingRecords(
-        for file: HanimeLocalDownload,
+        for file: LocalDownload,
         records: [DownloadQueueRecord]
     ) -> [DownloadQueueRecord] {
         let fileKey = downloadRecordKey(videoCode: file.videoCode, quality: file.quality)
@@ -238,7 +238,7 @@ enum HanaDownloadRecordSynchronizer {
     }
 
     private static func preferredRecord(
-        for file: HanimeLocalDownload,
+        for file: LocalDownload,
         records: [DownloadQueueRecord]
     ) -> DownloadQueueRecord? {
         records.max { lhs, rhs in
@@ -246,7 +246,7 @@ enum HanaDownloadRecordSynchronizer {
         }
     }
 
-    private static func recordScore(_ record: DownloadQueueRecord, for file: HanimeLocalDownload) -> Int {
+    private static func recordScore(_ record: DownloadQueueRecord, for file: LocalDownload) -> Int {
         if record.localFileURLString == file.fileURL.absoluteString {
             return 4
         }
@@ -262,7 +262,7 @@ enum HanaDownloadRecordSynchronizer {
         return 0
     }
 
-    private static func apply(_ file: HanimeLocalDownload, to record: DownloadQueueRecord) {
+    private static func apply(_ file: LocalDownload, to record: DownloadQueueRecord) {
         record.title = file.title ?? record.title
         record.coverURLString = file.coverURLString ?? record.coverURLString
         record.mediaURLString = file.sourceURLString ?? record.mediaURLString
@@ -384,7 +384,7 @@ enum HanaDownloadRecordSynchronizer {
         "\(videoCode.trimmingCharacters(in: .whitespacesAndNewlines))|\(quality.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
     }
 
-    private static func progressMessage(for snapshot: HanimePersistedDownloadTask) -> String? {
+    private static func progressMessage(for snapshot: PersistedDownloadTask) -> String? {
         guard let downloaded = snapshot.downloadedByteCount,
               let expected = snapshot.expectedByteCount,
               expected > 0 else {

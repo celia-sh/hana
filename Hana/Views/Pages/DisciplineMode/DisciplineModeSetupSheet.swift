@@ -28,14 +28,14 @@ struct DisciplineModeSetupSheet: View {
             .disciplineModeNavigationTitleStyle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
 
                 if canConfigure {
                     ToolbarItem(placement: .confirmationAction) {
-                        HanaSheetActionButton(title: "开启", systemImage: "lock", role: .destructive) {
+                        SheetActionButton(title: "开启", systemImage: "lock", role: .destructive) {
                             showsConfirmation = true
                         }
                         .disabled(!canActivate)

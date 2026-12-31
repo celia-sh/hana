@@ -7,7 +7,7 @@ import UIKit
 /// UIKit resolves a container-concentric corner against the window's own corners,
 /// so a hidden view that fills the window reads back each screen corner. The
 /// corners can differ: iPhone Duo's outer display is rounded less on the hinge side.
-struct HanaDisplayCornerRadii: Equatable {
+struct DisplayCornerRadii: Equatable {
     var topLeading: CGFloat
     var topTrailing: CGFloat
 }
@@ -15,13 +15,13 @@ struct HanaDisplayCornerRadii: Equatable {
 extension View {
     /// Reports the screen's top corner radii now and whenever the window changes
     /// size (rotation, folding, or moving between iPhone Duo's displays).
-    func onDisplayCornerRadiiChange(_ action: @escaping (HanaDisplayCornerRadii) -> Void) -> some View {
-        background(HanaDisplayCornerRadiiReader(onChange: action).allowsHitTesting(false))
+    func onDisplayCornerRadiiChange(_ action: @escaping (DisplayCornerRadii) -> Void) -> some View {
+        background(DisplayCornerRadiiReader(onChange: action).allowsHitTesting(false))
     }
 }
 
-private struct HanaDisplayCornerRadiiReader: UIViewRepresentable {
-    let onChange: (HanaDisplayCornerRadii) -> Void
+private struct DisplayCornerRadiiReader: UIViewRepresentable {
+    let onChange: (DisplayCornerRadii) -> Void
 
     func makeUIView(context: Context) -> ProbeHostView {
         let view = ProbeHostView()
@@ -38,9 +38,9 @@ private struct HanaDisplayCornerRadiiReader: UIViewRepresentable {
     }
 
     final class ProbeHostView: UIView {
-        var onChange: ((HanaDisplayCornerRadii) -> Void)?
+        var onChange: ((DisplayCornerRadii) -> Void)?
         private let probe = UIView()
-        private var reported: HanaDisplayCornerRadii?
+        private var reported: DisplayCornerRadii?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -77,7 +77,7 @@ private struct HanaDisplayCornerRadiiReader: UIViewRepresentable {
                 window.insertSubview(probe, at: 0)
             }
             probe.frame = window.bounds
-            let radii = HanaDisplayCornerRadii(
+            let radii = DisplayCornerRadii(
                 topLeading: probe.effectiveRadius(corner: effectiveUserInterfaceLayoutDirection == .rightToLeft ? .topRight : .topLeft),
                 topTrailing: probe.effectiveRadius(corner: effectiveUserInterfaceLayoutDirection == .rightToLeft ? .topLeft : .topRight)
             )

@@ -4,7 +4,7 @@ import Testing
 @testable import Hana
 
 @Suite("Home recommendation repository", .serialized)
-struct HanimeHomeRepositoryTests {
+struct HomeRepositoryTests {
     @Test("requests the configured homepage and returns parsed recommendations")
     @MainActor
     func homePageRequest() async throws {
@@ -21,7 +21,7 @@ struct HanimeHomeRepositoryTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [HomeRepositoryURLProtocol.self]
         let session = URLSession(configuration: configuration)
-        let defaultsSuiteName = "HanimeHomeRepositoryTests.\(UUID().uuidString)"
+        let defaultsSuiteName = "HomeRepositoryTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: defaultsSuiteName))
         defer {
             session.invalidateAndCancel()
@@ -30,17 +30,17 @@ struct HanimeHomeRepositoryTests {
         }
 
         let baseURL = try #require(URL(string: "https://example.invalid/base/"))
-        let sessionCookieStore = HanaSessionCookieStore(
+        let sessionCookieStore = SessionCookieStore(
             credentialStore: HomeRepositoryCredentialStore(),
             defaults: defaults
         )
-        let repository = HanimeRepository(
-            httpClient: HanaHTTPClient(
+        let repository = SiteRepository(
+            httpClient: HTTPClient(
                 baseURL: baseURL,
                 sessionCookieStore: sessionCookieStore,
                 session: session
             ),
-            parser: HanimeHTMLParser(baseURL: baseURL)
+            parser: SiteHTMLParser(baseURL: baseURL)
         )
 
         let page = try await repository.homePage()
@@ -53,7 +53,7 @@ struct HanimeHomeRepositoryTests {
 
 private final class HomeRepositoryFixtureBundleToken {}
 
-private struct HomeRepositoryCredentialStore: HanaCredentialStore {
+private struct HomeRepositoryCredentialStore: CredentialStore {
     func data(for account: String) throws -> Data? { nil }
     func set(_ data: Data, for account: String) throws {}
     func removeData(for account: String) throws {}

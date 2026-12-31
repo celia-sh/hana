@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-enum HanaDownloadNotifications {
+enum DownloadNotifications {
     static func requestAuthorizationIfNeeded() async {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -9,7 +9,7 @@ enum HanaDownloadNotifications {
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
     }
 
-    static func notifyCompleted(request: HanimeDownloadRequest, file: HanimeDownloadedFile) async -> Date? {
+    static func notifyCompleted(request: DownloadRequest, file: DownloadedFile) async -> Date? {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus.allowsNotificationDelivery else {

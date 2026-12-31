@@ -66,8 +66,8 @@ struct HomeContentLayoutMetrics {
 }
 
 struct HomeHeroContentTransition: View {
-    let banner: HanimeBanner
-    let sections: [HanimeHomeSection]
+    let banner: HomeBanner
+    let sections: [HomeSection]
     @Environment(\.colorScheme) private var colorScheme
     @State private var scrollY: CGFloat = 0
 
@@ -143,7 +143,7 @@ struct HomeHeroContentTransition: View {
 }
 
 private struct HomeHeroBackgroundLayer: View {
-    let banner: HanimeBanner
+    let banner: HomeBanner
     let width: CGFloat
     let heroHeight: CGFloat
     let transitionBand: CGFloat
@@ -246,7 +246,7 @@ private struct HomeHeroBackgroundLayer: View {
 }
 
 private struct HomeHeroBannerBackground: View {
-    let banner: HanimeBanner
+    let banner: HomeBanner
     let width: CGFloat
     let stretchedHeight: CGFloat
     let parallaxOffset: CGFloat
@@ -285,7 +285,7 @@ private struct HomeHeroBannerBackground: View {
 }
 
 private struct HomeHeroForeground: View {
-    let banner: HanimeBanner
+    let banner: HomeBanner
     let width: CGFloat
     let style: HomeHeroForegroundStyle
 
@@ -300,7 +300,7 @@ private struct HomeHeroForeground: View {
 }
 
 private struct HomeHeroForegroundLayout: View {
-    let banner: HanimeBanner
+    let banner: HomeBanner
     let width: CGFloat
     let style: HomeHeroForegroundStyle
 
@@ -325,7 +325,7 @@ private struct HomeHeroForegroundLayout: View {
             }
 
             if let code = banner.videoCode {
-                NavigationLink(value: HanaRoute.video(code)) {
+                NavigationLink(value: Route.video(code)) {
                     Label("播放", systemImage: "play.fill")
                         .font(style.buttonFont)
                         .padding(.horizontal, style.buttonHorizontalPadding)
@@ -456,11 +456,11 @@ private enum HomeHeroForegroundStyle {
 }
 
 private struct HomeContentSurface: View {
-    let sections: [HanimeHomeSection]
+    let sections: [HomeSection]
     let progress: CGFloat
     let contentLayout: HomeContentLayoutMetrics
 #if os(iOS)
-    @State private var displayCornerRadii: HanaDisplayCornerRadii?
+    @State private var displayCornerRadii: DisplayCornerRadii?
 #endif
 
     /// The surface starts with the screen's (or window's) own corners and
@@ -536,7 +536,7 @@ private struct HomeContentSurface: View {
 }
 
 struct HomeSectionsView: View {
-    let sections: [HanimeHomeSection]
+    let sections: [HomeSection]
     var sectionSpacing: CGFloat = 24
     var sectionTitleSpacing: CGFloat = 12
     var railSpacing: CGFloat = 14
@@ -555,7 +555,7 @@ struct HomeSectionsView: View {
 }
 
 private struct HomeSectionView: View {
-    let section: HanimeHomeSection
+    let section: HomeSection
     let sectionTitleSpacing: CGFloat
     let railSpacing: CGFloat
 #if os(iOS)
@@ -573,12 +573,12 @@ private struct HomeSectionView: View {
 #endif
     }
 
-    private var visibleGridVideos: [HanimeInfo] {
-        let count = HanaCompleteGridRows.visibleItemCount(
+    private var visibleGridVideos: [VideoItem] {
+        let count = CompleteGridRows.visibleItemCount(
             totalCount: section.videos.count,
             availableWidth: availableWidth,
-            minimumItemWidth: HanaVideoGridLinks.minimumCardWidth(for: section.videos),
-            spacing: HanaVideoGridLinks.columnSpacing,
+            minimumItemWidth: VideoGridLinks.minimumCardWidth(for: section.videos),
+            spacing: VideoGridLinks.columnSpacing,
             maximumRows: 2
         )
         return Array(section.videos.prefix(count))
@@ -595,7 +595,7 @@ private struct HomeSectionView: View {
                 Spacer(minLength: 12)
 
                 if usesGrid, visibleVideos.count < section.videos.count {
-                    NavigationLink(value: HanaRoute.homeSection(section)) {
+                    NavigationLink(value: Route.homeSection(section)) {
                         Text("查看全部")
                     }
                     .buttonStyle(.borderless)
@@ -606,7 +606,7 @@ private struct HomeSectionView: View {
             .padding(.horizontal)
 
             if usesGrid {
-                HanaVideoGridLinks(videos: visibleVideos)
+                VideoGridLinks(videos: visibleVideos)
                     .onGeometryChange(for: CGFloat.self) { geometry in
                         geometry.size.width
                     } action: { width in
@@ -621,7 +621,7 @@ private struct HomeSectionView: View {
 }
 
 private struct HomeSectionRail: View {
-    let videos: [HanimeInfo]
+    let videos: [VideoItem]
     let railSpacing: CGFloat
 
     var body: some View {
@@ -631,9 +631,9 @@ private struct HomeSectionRail: View {
             // with two-line titles got their covers squeezed.
             HStack(alignment: .top, spacing: railSpacing) {
                 ForEach(videos) { video in
-                    NavigationLink(value: HanaRoute.video(video.videoCode)) {
-                        HanaVideoGridCard(info: video)
-                            .frame(width: HanaVideoGridCard.preferredWidth(for: video))
+                    NavigationLink(value: Route.video(video.videoCode)) {
+                        VideoGridCard(info: video)
+                            .frame(width: VideoGridCard.preferredWidth(for: video))
                     }
                     .buttonStyle(.plain)
                 }
@@ -645,11 +645,11 @@ private struct HomeSectionRail: View {
 
 /// Every video of one home section, opened from 「查看全部」.
 struct HomeSectionScreen: View {
-    let section: HanimeHomeSection
+    let section: HomeSection
 
     var body: some View {
         ScrollView {
-            HanaVideoGridLinks(videos: section.videos)
+            VideoGridLinks(videos: section.videos)
                 .padding()
         }
         .navigationTitle(section.title)

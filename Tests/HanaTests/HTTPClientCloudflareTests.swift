@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 @Suite("Cloudflare HTTP retry", .serialized)
-struct HanaHTTPClientCloudflareTests {
+struct HTTPClientCloudflareTests {
   @Test("GET retries once with refreshed cookies and the original request policy")
   func getRetry() async throws {
     let harness = try Harness(mode: .firstChallengeThenSuccess)
@@ -92,7 +92,7 @@ struct HanaHTTPClientCloudflareTests {
     harness.installFreshClearance()
 
     let data = try await harness.client.postForm(
-      to: HanaEndpoint(path: "submit"),
+      to: SiteEndpoint(path: "submit"),
       fields: ["name": "value"],
       csrfToken: "csrf"
     )
@@ -114,7 +114,7 @@ struct HanaHTTPClientCloudflareTests {
     harness.installFreshClearance()
 
     let data = try await harness.client.deleteJSON(
-      to: HanaEndpoint(path: "delete"),
+      to: SiteEndpoint(path: "delete"),
       body: ["id": "42"],
       csrfToken: "csrf"
     )
@@ -137,7 +137,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: harness.baseURL)
       Issue.record("The repeated challenge unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .cloudflareVerificationFailed = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -158,7 +158,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: url)
       Issue.record("The ordinary 403 unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .httpStatus(let statusCode, let responseURL) = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -182,7 +182,7 @@ struct HanaHTTPClientCloudflareTests {
         automaticallyResolvesCloudflareChallenges: false
       )
       Issue.record("The deferred challenge unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .cloudflareChallenge(let url) = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -204,7 +204,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: url)
       Issue.record("The child-host challenge unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .httpStatus(let statusCode, let responseURL) = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -226,7 +226,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: url)
       Issue.record("The redirected child-host challenge unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .httpStatus(let statusCode, _) = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -250,7 +250,7 @@ struct HanaHTTPClientCloudflareTests {
     let defaults = try #require(UserDefaults(suiteName: defaultsSuiteName))
     defaults.removePersistentDomain(forName: defaultsSuiteName)
     let baseURL = try #require(URL(string: "https://http-cancel-\(UUID().uuidString).invalid/"))
-    let cookieStore = HanaSessionCookieStore(
+    let cookieStore = SessionCookieStore(
       credentialStore: HTTPTestCredentialStore(),
       defaults: defaults
     )
@@ -259,7 +259,7 @@ struct HanaHTTPClientCloudflareTests {
       defaults: defaults,
       cookieStore: cookieStore
     )
-    let client = HanaHTTPClient(
+    let client = HTTPClient(
       baseURL: baseURL,
       sessionCookieStore: cookieStore,
       cloudflareChallengeResolver: siteSession,
@@ -300,7 +300,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: harness.baseURL)
       Issue.record("The redirected retry challenge unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .httpStatus(let statusCode, _) = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -321,7 +321,7 @@ struct HanaHTTPClientCloudflareTests {
     do {
       _ = try await harness.client.data(from: harness.baseURL)
       Issue.record("The cancelled verification unexpectedly succeeded")
-    } catch let error as HanaNetworkError {
+    } catch let error as NetworkError {
       guard case .cloudflareVerificationCancelled = error else {
         Issue.record("Unexpected network error: \(error.localizedDescription)")
         return
@@ -334,7 +334,7 @@ struct HanaHTTPClientCloudflareTests {
 }
 
 @MainActor
-private final class ControlledChallengeResolver: HanaCloudflareChallengeResolving {
+private final class ControlledChallengeResolver: CloudflareChallengeResolving {
   var result: Bool
   var cloudflareVerificationGeneration: UInt64 = 0
   var callCount = 0
@@ -371,7 +371,7 @@ private final class ControlledChallengeResolver: HanaCloudflareChallengeResolvin
 @MainActor
 private final class Harness {
   let baseURL: URL
-  let client: HanaHTTPClient
+  let client: HTTPClient
   let resolver: ControlledChallengeResolver
 
   private let session: URLSession
@@ -387,16 +387,16 @@ private final class Harness {
     configuration.httpCookieStorage = nil
     session = URLSession(configuration: configuration)
 
-    defaultsSuiteName = "HanaHTTPClientCloudflareTests.\(UUID().uuidString)"
+    defaultsSuiteName = "HTTPClientCloudflareTests.\(UUID().uuidString)"
     defaults = try #require(UserDefaults(suiteName: defaultsSuiteName))
     defaults.removePersistentDomain(forName: defaultsSuiteName)
     baseURL = try #require(URL(string: "https://cloudflare-http-\(UUID().uuidString).invalid/"))
     resolver = ControlledChallengeResolver(result: verificationResult)
-    let cookieStore = HanaSessionCookieStore(
+    let cookieStore = SessionCookieStore(
       credentialStore: HTTPTestCredentialStore(),
       defaults: defaults
     )
-    client = HanaHTTPClient(
+    client = HTTPClient(
       baseURL: baseURL,
       sessionCookieStore: cookieStore,
       cloudflareChallengeResolver: resolver,
@@ -432,7 +432,7 @@ private final class Harness {
   }
 }
 
-private struct HTTPTestCredentialStore: HanaCredentialStore {
+private struct HTTPTestCredentialStore: CredentialStore {
   func data(for account: String) throws -> Data? { nil }
   func set(_ data: Data, for account: String) throws {}
   func removeData(for account: String) throws {}

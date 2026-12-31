@@ -10,7 +10,7 @@ import UIKit
 /// nothing here talks to MPNowPlayingInfoCenter. macOS has no
 /// `externalMetadata`.
 @MainActor
-enum HanaNowPlayingMetadata {
+enum NowPlayingMetadata {
     static func apply(
         to item: AVPlayerItem,
         title: String,

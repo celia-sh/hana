@@ -16,7 +16,7 @@ import UIKit
 import UserNotifications
 
 #if canImport(UIKit) && os(iOS)
-final class HanaAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -29,7 +29,7 @@ final class HanaAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        HanaInterfaceOrientationController.supportedInterfaceOrientations
+        InterfaceOrientationController.supportedInterfaceOrientations
     }
 
     func application(
@@ -37,7 +37,7 @@ final class HanaAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping () -> Void
     ) {
-        HanimeDownloadClient.handleBackgroundEvents(
+        DownloadClient.handleBackgroundEvents(
             identifier: identifier,
             completionHandler: completionHandler
         )
@@ -55,9 +55,9 @@ final class HanaAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 @main
 struct HanaApp: App {
 #if canImport(UIKit) && os(iOS)
-    @UIApplicationDelegateAdaptor(HanaAppDelegate.self) private var appDelegate
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 #endif
-    @State private var services = HanaServices()
+    @State private var services = AppServices()
     @State private var disciplineModeStore = DisciplineModeStore()
     @State private var servicesIdentity = UUID()
 
@@ -97,7 +97,7 @@ struct HanaApp: App {
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("设置...") {
-                    HanaSettingsWindowController.shared.open(
+                    SettingsWindowController.shared.open(
                         services: services,
                         disciplineModeStore: disciplineModeStore,
                         reloadServicesAction: reloadServicesAction,
@@ -110,10 +110,10 @@ struct HanaApp: App {
 #endif
     }
 
-    private var reloadServicesAction: HanaServiceReloadAction {
-        HanaServiceReloadAction { baseURL in
+    private var reloadServicesAction: ServiceReloadAction {
+        ServiceReloadAction { baseURL in
             services.siteSession.cancel()
-            services = HanaServices(baseURL: baseURL)
+            services = AppServices(baseURL: baseURL)
             servicesIdentity = UUID()
         }
     }
@@ -121,17 +121,17 @@ struct HanaApp: App {
 
 #if os(macOS)
 @MainActor
-private final class HanaSettingsWindowController {
-    static let shared = HanaSettingsWindowController()
+private final class SettingsWindowController {
+    static let shared = SettingsWindowController()
 
     private var window: NSWindow?
 
     private init() {}
 
     func open(
-        services: HanaServices,
+        services: AppServices,
         disciplineModeStore: DisciplineModeStore,
-        reloadServicesAction: HanaServiceReloadAction,
+        reloadServicesAction: ServiceReloadAction,
         modelContainer: ModelContainer
     ) {
         let rootView = makeRootView(
@@ -176,9 +176,9 @@ private final class HanaSettingsWindowController {
     }
 
     private func makeRootView(
-        services: HanaServices,
+        services: AppServices,
         disciplineModeStore: DisciplineModeStore,
-        reloadServicesAction: HanaServiceReloadAction,
+        reloadServicesAction: ServiceReloadAction,
         modelContainer: ModelContainer
     ) -> AnyView {
         AnyView(

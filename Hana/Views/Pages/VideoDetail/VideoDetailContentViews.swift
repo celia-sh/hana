@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct VideoDetailHeader: View {
-    let video: HanimeVideo
+    let video: Video
 
     private var secondaryTitle: String? {
         guard let chineseTitle = video.chineseTitle?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else {
@@ -89,15 +89,15 @@ struct VideoIntroductionPreview: View {
 }
 
 struct VideoArtistSection: View {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
     @Environment(\.colorScheme) private var colorScheme
-    let video: HanimeVideo
-    @State private var artist: HanimeArtist?
+    let video: Video
+    @State private var artist: Artist?
     @State private var isWorking = false
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var isUnsubscribeConfirmationPresented = false
 
-    private var currentArtist: HanimeArtist? {
+    private var currentArtist: Artist? {
         artist ?? video.artist
     }
 
@@ -106,9 +106,9 @@ struct VideoArtistSection: View {
             if let artist = currentArtist {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 12) {
-                        NavigationLink(value: HanaRoute.lockedSearch(.artist(
+                        NavigationLink(value: Route.lockedSearch(.artist(
                             name: artist.name,
-                            genre: HanimeSearchOptionCatalog.genreSearchKey(matching: artist.genre)
+                            genre: SearchOptionCatalog.genreSearchKey(matching: artist.genre)
                         ))) {
                             HStack(spacing: 12) {
                                 CoverView(url: artist.avatarURL, blurInDemoMode: false)
@@ -151,7 +151,7 @@ struct VideoArtistSection: View {
     }
 
     @ViewBuilder
-    private func subscriptionButton(artist: HanimeArtist) -> some View {
+    private func subscriptionButton(artist: Artist) -> some View {
         Button {
             handleSubscribeTap()
         } label: {
@@ -233,12 +233,12 @@ struct VideoArtistSection: View {
 }
 
 struct VideoLibraryActionsView: View {
-    @Environment(HanaServices.self) private var services
-    let video: HanimeVideo
+    @Environment(AppServices.self) private var services
+    let video: Video
     @State private var isFavorite = false
     @State private var favoriteCount: Int?
     @State private var isWatchLater = false
-    @State private var playlists: [HanimeVideoListState.Playlist] = []
+    @State private var playlists: [VideoListState.Playlist] = []
     @State private var isWorking = false
     @State private var actionErrorMessage: String?
     @State private var isPlaylistSheetPresented = false
@@ -427,8 +427,8 @@ struct VideoLibraryActionsView: View {
         isPlaylistSheetPresented = true
     }
 
-    private func applyPlaylistChanges(_ desiredPlaylists: [HanimeVideoListState.Playlist]) {
-        let changes = desiredPlaylists.compactMap { desiredPlaylist -> HanimeVideoListState.Playlist? in
+    private func applyPlaylistChanges(_ desiredPlaylists: [VideoListState.Playlist]) {
+        let changes = desiredPlaylists.compactMap { desiredPlaylist -> VideoListState.Playlist? in
             guard let currentPlaylist = playlists.first(where: { $0.code == desiredPlaylist.code }),
                   currentPlaylist.isSelected != desiredPlaylist.isSelected else {
                 return nil
@@ -494,19 +494,19 @@ struct VideoLibraryActionsView: View {
 }
 
 struct VideoPlaylistPickerSheet: View {
-    let playlists: [HanimeVideoListState.Playlist]
+    let playlists: [VideoListState.Playlist]
     let isWorking: Bool
-    let onApply: ([HanimeVideoListState.Playlist]) -> Void
+    let onApply: ([VideoListState.Playlist]) -> Void
     let onCreate: (String, String) -> Void
-    @State private var draftPlaylists: [HanimeVideoListState.Playlist]
+    @State private var draftPlaylists: [VideoListState.Playlist]
 #if os(macOS)
     @State private var macOSPage = VideoPlaylistMacOSPage.playlists
 #endif
 
     init(
-        playlists: [HanimeVideoListState.Playlist],
+        playlists: [VideoListState.Playlist],
         isWorking: Bool,
-        onApply: @escaping ([HanimeVideoListState.Playlist]) -> Void,
+        onApply: @escaping ([VideoListState.Playlist]) -> Void,
         onCreate: @escaping (String, String) -> Void
     ) {
         self.playlists = playlists
@@ -553,7 +553,7 @@ struct VideoPlaylistPickerSheet: View {
                 }
 
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
+                    SheetActionButton(title: "完成", systemImage: "checkmark") {
                         onApply(draftPlaylists)
                     }
                     .disabled(isWorking)
@@ -596,7 +596,7 @@ struct VideoPlaylistPickerSheet: View {
                 .accessibilityLabel("新建播放清单")
                 .disabled(isWorking)
 
-                HanaToolbarIconButton(title: "完成", systemImage: "checkmark") {
+                ToolbarIconButton(title: "完成", systemImage: "checkmark") {
                     onApply(draftPlaylists)
                 }
                 .disabled(isWorking)
@@ -633,7 +633,7 @@ struct VideoPlaylistPickerSheet: View {
     }
 #endif
 
-    private func playlistRow(_ playlist: HanimeVideoListState.Playlist) -> some View {
+    private func playlistRow(_ playlist: VideoListState.Playlist) -> some View {
         Button {
             guard let index = draftPlaylists.firstIndex(where: { $0.code == playlist.code }) else { return }
             draftPlaylists[index].isSelected.toggle()
@@ -698,7 +698,7 @@ private struct VideoPlaylistCreationPage: View {
         .hanaSheetChrome(title: "新建播放清单")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                HanaSheetActionButton(
+                SheetActionButton(
                     title: "创建并加入当前视频",
                     systemImage: "checkmark"
                 ) {
@@ -713,7 +713,7 @@ private struct VideoPlaylistCreationPage: View {
     private var macOSBody: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                HanaToolbarIconButton(title: "返回", systemImage: "chevron.left") {
+                ToolbarIconButton(title: "返回", systemImage: "chevron.left") {
                     onBack?()
                 }
 
@@ -786,15 +786,15 @@ private struct VideoPlaylistCreationPage: View {
 }
 
 struct RelatedVideosSection: View {
-    let videos: [HanimeInfo]
+    let videos: [VideoItem]
     var showsTitle = true
     @State private var availableWidth: CGFloat = 0
 
     // Same card widths as the app's other grids, so posters come three across on a phone.
     private var minimumCardWidth: CGFloat {
-        HanaVideoGridLinks.minimumCardWidth(for: videos)
+        VideoGridLinks.minimumCardWidth(for: videos)
     }
-    private let columnSpacing = HanaVideoGridLinks.columnSpacing
+    private let columnSpacing = VideoGridLinks.columnSpacing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -808,7 +808,7 @@ struct RelatedVideosSection: View {
                         .font(.headline)
                 }
 
-                HanaVideoGridLinks(videos: visibleVideos)
+                VideoGridLinks(videos: visibleVideos)
             }
         }
         .onGeometryChange(for: CGFloat.self) { geometry in
@@ -818,8 +818,8 @@ struct RelatedVideosSection: View {
         }
     }
 
-    private var visibleVideos: [HanimeInfo] {
-        let visibleCount = HanaCompleteGridRows.visibleItemCount(
+    private var visibleVideos: [VideoItem] {
+        let visibleCount = CompleteGridRows.visibleItemCount(
             totalCount: videos.count,
             availableWidth: availableWidth,
             minimumItemWidth: minimumCardWidth,

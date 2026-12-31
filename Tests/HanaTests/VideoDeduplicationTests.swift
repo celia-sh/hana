@@ -4,7 +4,7 @@ import Testing
 @testable import Hana
 
 @Suite("Remote video deduplication")
-struct HanimeVideoDeduplicationTests {
+struct VideoDeduplicationTests {
     @Test("preserves order and the complete first item")
     func firstItemWins() {
         let first = info(code: "1001", title: "First", duration: "10:00")
@@ -26,13 +26,13 @@ struct HanimeVideoDeduplicationTests {
         let second = info(code: "1002", title: "Second")
         let nextSecondConflict = info(code: "1002", title: "Next second conflict")
 
-        let current = HanimeAccountVideoList(
+        let current = AccountVideoList(
             videos: [first, currentConflict],
             description: "Current",
             csrfToken: "old",
             maxPage: 1
         )
-        let next = HanimeAccountVideoList(
+        let next = AccountVideoList(
             videos: [nextConflict, second, nextSecondConflict],
             description: "Next",
             csrfToken: "new",
@@ -53,13 +53,13 @@ struct HanimeVideoDeduplicationTests {
         let first = info(code: "1001", title: "First")
         let conflict = info(code: "1001", title: "Conflict")
         let second = info(code: "1002", title: "Second")
-        let current = HanimeSubscriptionsPage(
+        let current = SubscriptionsPage(
             artists: [],
             videos: [first, conflict],
             csrfToken: nil,
             maxPage: 1
         )
-        let next = HanimeSubscriptionsPage(
+        let next = SubscriptionsPage(
             artists: [],
             videos: [conflict, second, second],
             csrfToken: "next",
@@ -74,8 +74,8 @@ struct HanimeVideoDeduplicationTests {
         #expect(result.maxPage == 2)
     }
 
-    private func info(code: String, title: String, duration: String? = nil) -> HanimeInfo {
-        HanimeInfo(
+    private func info(code: String, title: String, duration: String? = nil) -> VideoItem {
+        VideoItem(
             title: title,
             coverURL: URL(string: "https://example.invalid/covers/\(code).jpg"),
             videoCode: code,

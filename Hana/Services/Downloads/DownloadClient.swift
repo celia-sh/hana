@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-nonisolated struct HanimeDownloadRequest: Codable, Sendable {
+nonisolated struct DownloadRequest: Codable, Sendable {
     let id: String
     let videoCode: String
     let title: String
@@ -10,12 +10,12 @@ nonisolated struct HanimeDownloadRequest: Codable, Sendable {
     let mediaURL: URL
 }
 
-nonisolated struct HanimeDownloadedFile: Sendable {
+nonisolated struct DownloadedFile: Sendable {
     let fileURL: URL
     let byteCount: Int64?
 }
 
-nonisolated struct HanimeLocalDownload: Identifiable, Hashable, Sendable {
+nonisolated struct LocalDownload: Identifiable, Hashable, Sendable {
     var id: String { "\(videoCode)-\(quality)-\(fileURL.absoluteString)" }
 
     let videoCode: String
@@ -28,7 +28,7 @@ nonisolated struct HanimeLocalDownload: Identifiable, Hashable, Sendable {
     let completedAt: Date?
 }
 
-nonisolated enum HanimeDownloadTaskStatus: String, Codable, Sendable {
+nonisolated enum DownloadTaskStatus: String, Codable, Sendable {
     case queued
     case running
     case paused
@@ -43,12 +43,12 @@ nonisolated enum HanimeDownloadTaskStatus: String, Codable, Sendable {
     }
 }
 
-nonisolated enum HanimeDownloadFailureKind: String, Codable, Sendable {
+nonisolated enum DownloadFailureKind: String, Codable, Sendable {
     case transient
     case permanent
 }
 
-nonisolated enum HanimeDownloadError: LocalizedError, Sendable {
+nonisolated enum DownloadError: LocalizedError, Sendable {
     case paused
     case alreadyScheduled
 
@@ -62,12 +62,12 @@ nonisolated enum HanimeDownloadError: LocalizedError, Sendable {
     }
 }
 
-nonisolated struct HanimePersistedDownloadTask: Codable, Identifiable, Sendable {
+nonisolated struct PersistedDownloadTask: Codable, Identifiable, Sendable {
     let id: String
-    var request: HanimeDownloadRequest
+    var request: DownloadRequest
     var sessionIdentifier: String
     var taskIdentifier: Int?
-    var status: HanimeDownloadTaskStatus
+    var status: DownloadTaskStatus
     var progress: Double
     var downloadedByteCount: Int64?
     var expectedByteCount: Int64?
@@ -78,20 +78,20 @@ nonisolated struct HanimePersistedDownloadTask: Codable, Identifiable, Sendable 
     var completedAt: Date?
     var notificationSentAt: Date?
     var resumeData: Data? = nil
-    var failureKind: HanimeDownloadFailureKind? = nil
+    var failureKind: DownloadFailureKind? = nil
     var queuePosition: Int64? = nil
     var createdFromResumeData: Bool? = nil
 }
 
-nonisolated struct HanimeDownloadManifest: Codable, Sendable {
+nonisolated struct DownloadManifest: Codable, Sendable {
     var schemaVersion: Int = 1
     var videoCode: String
     var title: String
     var coverURLString: String?
-    var items: [HanimeDownloadManifestItem]
+    var items: [DownloadManifestItem]
 }
 
-nonisolated struct HanimeDownloadManifestItem: Codable, Identifiable, Sendable {
+nonisolated struct DownloadManifestItem: Codable, Identifiable, Sendable {
     var id: String { fileName }
 
     var quality: String
@@ -101,7 +101,7 @@ nonisolated struct HanimeDownloadManifestItem: Codable, Identifiable, Sendable {
     var completedAt: Date
 }
 
-nonisolated final class HanimeDownloadDirectoryAccess {
+nonisolated final class DownloadDirectoryAccess {
     private let stopAccessing: () -> Void
     private var isActive = true
 
@@ -120,7 +120,7 @@ nonisolated final class HanimeDownloadDirectoryAccess {
     }
 }
 
-nonisolated struct HanimeDownloadFileStore {
+nonisolated struct DownloadFileStore {
     let fileManager: FileManager
     private let externalDirectoryResolver: () throws -> URL?
     private let defaultDownloadsRootURLOverride: ((Bool) throws -> URL)?
@@ -130,7 +130,7 @@ nonisolated struct HanimeDownloadFileStore {
     init(
         fileManager: FileManager = .default,
         externalDirectoryResolver: @escaping () throws -> URL? = {
-            try HanaDownloadDirectoryPreference.resolvedExternalDirectory()
+            try DownloadDirectoryPreference.resolvedExternalDirectory()
         },
         defaultDownloadsRootURL: ((Bool) throws -> URL)? = nil,
         startAccessingExternalDirectory: @escaping (URL) -> Bool = {
@@ -150,8 +150,8 @@ nonisolated struct HanimeDownloadFileStore {
     func moveDownloadedFile(
         from temporaryURL: URL,
         response: HTTPURLResponse,
-        request: HanimeDownloadRequest
-    ) throws -> HanimeDownloadedFile {
+        request: DownloadRequest
+    ) throws -> DownloadedFile {
         try withDownloadsRootURL(create: true) { downloadsURL in
             let destinationURL = try destinationURL(for: request, response: response, downloadsURL: downloadsURL)
             let folderURL = destinationURL.deletingLastPathComponent()
@@ -164,11 +164,11 @@ nonisolated struct HanimeDownloadFileStore {
             let values = try? destinationURL.resourceValues(forKeys: [.fileSizeKey])
             let byteCount = values?.fileSize.map(Int64.init)
             try writeManifest(for: request, fileURL: destinationURL, byteCount: byteCount)
-            return HanimeDownloadedFile(fileURL: destinationURL, byteCount: byteCount)
+            return DownloadedFile(fileURL: destinationURL, byteCount: byteCount)
         }
     }
 
-    func localDownloads() throws -> [HanimeLocalDownload] {
+    func localDownloads() throws -> [LocalDownload] {
         try withDownloadsRootURL(create: false) { downloadsURL in
             guard fileManager.fileExists(atPath: downloadsURL.path) else {
                 return []
@@ -180,7 +180,7 @@ nonisolated struct HanimeDownloadFileStore {
                 options: [.skipsHiddenFiles]
             )
 
-            var files = [HanimeLocalDownload]()
+            var files = [LocalDownload]()
             for folderURL in videoFolders {
                 let values = try? folderURL.resourceValues(forKeys: [.isDirectoryKey])
                 guard values?.isDirectory == true else { continue }
@@ -197,7 +197,7 @@ nonisolated struct HanimeDownloadFileStore {
                 for fileURL in fileURLs where Self.videoFileExtensions.contains(fileURL.pathExtension.lowercased()) {
                     let fileValues = try? fileURL.resourceValues(forKeys: [.fileSizeKey])
                     let metadata = metadataByFileName[fileURL.lastPathComponent]
-                    files.append(HanimeLocalDownload(
+                    files.append(LocalDownload(
                         videoCode: videoCode,
                         title: manifest?.title,
                         coverURLString: manifest?.coverURLString,
@@ -219,14 +219,14 @@ nonisolated struct HanimeDownloadFileStore {
         }
     }
 
-    func beginExternalDirectoryAccess() throws -> HanimeDownloadDirectoryAccess? {
+    func beginExternalDirectoryAccess() throws -> DownloadDirectoryAccess? {
         guard let externalURL = try externalDirectoryResolver() else {
             return nil
         }
         guard startAccessingExternalDirectory(externalURL) else {
-            throw HanaDownloadDirectoryError.accessDenied
+            throw DownloadDirectoryError.accessDenied
         }
-        return HanimeDownloadDirectoryAccess {
+        return DownloadDirectoryAccess {
             stopAccessingExternalDirectory(externalURL)
         }
     }
@@ -261,7 +261,7 @@ nonisolated struct HanimeDownloadFileStore {
 
     func exportDefaultDownloadsToExternalDirectory() throws -> Int {
         guard let externalURL = try externalDirectoryResolver() else {
-            throw HanaDownloadDirectoryError.directoryNotConfigured
+            throw DownloadDirectoryError.directoryNotConfigured
         }
         let sourceURL = try defaultDownloadsRootURL(create: false)
         guard fileManager.fileExists(atPath: sourceURL.path) else {
@@ -278,7 +278,7 @@ nonisolated struct HanimeDownloadFileStore {
 
     func importExternalDownloadsToDefaultDirectory() throws -> Int {
         guard let externalURL = try externalDirectoryResolver() else {
-            throw HanaDownloadDirectoryError.directoryNotConfigured
+            throw DownloadDirectoryError.directoryNotConfigured
         }
         return try withExternalDirectoryAccess(externalURL) {
             let sourceURL = externalURL.appending(path: "HanaDownloads", directoryHint: .isDirectory)
@@ -291,7 +291,7 @@ nonisolated struct HanimeDownloadFileStore {
     }
 
     private func destinationURL(
-        for request: HanimeDownloadRequest,
+        for request: DownloadRequest,
         response: HTTPURLResponse,
         downloadsURL: URL
     ) throws -> URL {
@@ -340,7 +340,7 @@ nonisolated struct HanimeDownloadFileStore {
 
     private func withExternalDirectoryAccess<T>(_ url: URL, _ body: () throws -> T) throws -> T {
         guard startAccessingExternalDirectory(url) else {
-            throw HanaDownloadDirectoryError.accessDenied
+            throw DownloadDirectoryError.accessDenied
         }
         defer { stopAccessingExternalDirectory(url) }
         return try body()
@@ -396,7 +396,7 @@ nonisolated struct HanimeDownloadFileStore {
     }
 
     private func fileExtension(
-        for request: HanimeDownloadRequest,
+        for request: DownloadRequest,
         response: HTTPURLResponse
     ) -> String {
         let pathExtension = request.mediaURL.pathExtension
@@ -417,12 +417,12 @@ nonisolated struct HanimeDownloadFileStore {
     }
 
     private func writeManifest(
-        for request: HanimeDownloadRequest,
+        for request: DownloadRequest,
         fileURL: URL,
         byteCount: Int64?
     ) throws {
         let folderURL = fileURL.deletingLastPathComponent()
-        var manifest = (try? readManifest(in: folderURL)) ?? HanimeDownloadManifest(
+        var manifest = (try? readManifest(in: folderURL)) ?? DownloadManifest(
             videoCode: request.videoCode,
             title: request.title,
             coverURLString: request.coverURLString,
@@ -432,7 +432,7 @@ nonisolated struct HanimeDownloadFileStore {
         manifest.title = request.title
         manifest.coverURLString = request.coverURLString
 
-        let item = HanimeDownloadManifestItem(
+        let item = DownloadManifestItem(
             quality: request.quality,
             sourceURLString: request.mediaURL.absoluteString,
             fileName: fileURL.lastPathComponent,
@@ -446,14 +446,14 @@ nonisolated struct HanimeDownloadFileStore {
         try writeManifest(manifest, in: folderURL)
     }
 
-    private func readManifest(in folderURL: URL) throws -> HanimeDownloadManifest {
+    private func readManifest(in folderURL: URL) throws -> DownloadManifest {
         let data = try Data(contentsOf: manifestURL(in: folderURL))
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(HanimeDownloadManifest.self, from: data)
+        return try decoder.decode(DownloadManifest.self, from: data)
     }
 
-    private func writeManifest(_ manifest: HanimeDownloadManifest, in folderURL: URL) throws {
+    private func writeManifest(_ manifest: DownloadManifest, in folderURL: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -479,7 +479,7 @@ nonisolated struct HanimeDownloadFileStore {
     ]
 }
 
-nonisolated struct HanimeDownloadTaskStateStore {
+nonisolated struct DownloadTaskStateStore {
     let fileManager: FileManager
     let stateDirectoryURLOverride: URL?
 
@@ -488,27 +488,27 @@ nonisolated struct HanimeDownloadTaskStateStore {
         self.stateDirectoryURLOverride = stateDirectoryURL
     }
 
-    func allTasks() throws -> [HanimePersistedDownloadTask] {
+    func allTasks() throws -> [PersistedDownloadTask] {
         try readTasks().sorted { $0.updatedAt > $1.updatedAt }
     }
 
-    func task(id: String) throws -> HanimePersistedDownloadTask? {
+    func task(id: String) throws -> PersistedDownloadTask? {
         try readTasks().first { $0.id == id }
     }
 
     @discardableResult
     func markQueued(
-        request: HanimeDownloadRequest,
+        request: DownloadRequest,
         sessionIdentifier: String,
         clearResumeData: Bool = false,
         errorDescription: String? = nil,
         preserveQueuePosition: Bool = false,
         atFront: Bool = false
-    ) throws -> HanimePersistedDownloadTask {
+    ) throws -> PersistedDownloadTask {
         var tasks = try readTasks()
         let now = Date()
         let previous = tasks.first { $0.id == request.id }
-        var task = previous ?? HanimePersistedDownloadTask(
+        var task = previous ?? PersistedDownloadTask(
             id: request.id,
             request: request,
             sessionIdentifier: sessionIdentifier,
@@ -551,17 +551,17 @@ nonisolated struct HanimeDownloadTaskStateStore {
 
     @discardableResult
     func markRunning(
-        request: HanimeDownloadRequest,
+        request: DownloadRequest,
         taskIdentifier: Int,
         sessionIdentifier: String,
         downloadedByteCount: Int64? = nil,
         expectedByteCount: Int64? = nil,
         createdFromResumeData: Bool = false
-    ) throws -> HanimePersistedDownloadTask {
+    ) throws -> PersistedDownloadTask {
         var tasks = try readTasks()
         let now = Date()
         let previous = tasks.first { $0.id == request.id }
-        var task = previous ?? HanimePersistedDownloadTask(
+        var task = previous ?? PersistedDownloadTask(
             id: request.id,
             request: request,
             sessionIdentifier: sessionIdentifier,
@@ -602,7 +602,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
         taskIdentifier: Int,
         downloadedByteCount: Int64,
         expectedByteCount: Int64
-    ) throws -> HanimePersistedDownloadTask? {
+    ) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -624,7 +624,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
         taskIdentifier: Int,
         fileOffset: Int64,
         expectedByteCount: Int64
-    ) throws -> HanimePersistedDownloadTask? {
+    ) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -649,7 +649,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
         requestID: String,
         resumeData: Data?,
         preserveQueuePosition: Bool = false
-    ) throws -> HanimePersistedDownloadTask? {
+    ) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -679,10 +679,10 @@ nonisolated struct HanimeDownloadTaskStateStore {
     @discardableResult
     func markFailed(
         requestID: String,
-        failureKind: HanimeDownloadFailureKind,
+        failureKind: DownloadFailureKind,
         errorDescription: String,
         resumeData: Data?
-    ) throws -> HanimePersistedDownloadTask? {
+    ) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -708,7 +708,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
     }
 
     @discardableResult
-    func markCancelled(requestID: String) throws -> HanimePersistedDownloadTask? {
+    func markCancelled(requestID: String) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -731,14 +731,14 @@ nonisolated struct HanimeDownloadTaskStateStore {
 
     @discardableResult
     func markCompleted(
-        request: HanimeDownloadRequest,
+        request: DownloadRequest,
         taskIdentifier: Int,
         sessionIdentifier: String,
-        file: HanimeDownloadedFile
-    ) throws -> HanimePersistedDownloadTask {
+        file: DownloadedFile
+    ) throws -> PersistedDownloadTask {
         var tasks = try readTasks()
         let now = Date()
-        var task = tasks.first { $0.id == request.id } ?? HanimePersistedDownloadTask(
+        var task = tasks.first { $0.id == request.id } ?? PersistedDownloadTask(
             id: request.id,
             request: request,
             sessionIdentifier: sessionIdentifier,
@@ -790,7 +790,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
     }
 
     @discardableResult
-    func markRequeuePending(requestID: String) throws -> HanimePersistedDownloadTask? {
+    func markRequeuePending(requestID: String) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
@@ -802,12 +802,12 @@ nonisolated struct HanimeDownloadTaskStateStore {
         return task
     }
 
-    private func replace(_ task: HanimePersistedDownloadTask, in tasks: inout [HanimePersistedDownloadTask]) {
+    private func replace(_ task: PersistedDownloadTask, in tasks: inout [PersistedDownloadTask]) {
         tasks.removeAll { $0.id == task.id }
         tasks.append(task)
     }
 
-    private func resetTransferState(_ task: inout HanimePersistedDownloadTask) {
+    private func resetTransferState(_ task: inout PersistedDownloadTask) {
         task.progress = 0
         task.downloadedByteCount = nil
         task.expectedByteCount = nil
@@ -823,7 +823,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
     }
 
     private func nextQueuePosition(
-        in tasks: [HanimePersistedDownloadTask],
+        in tasks: [PersistedDownloadTask],
         atFront: Bool
     ) -> Int64 {
         let positions = tasks.compactMap(\.queuePosition)
@@ -835,7 +835,7 @@ nonisolated struct HanimeDownloadTaskStateStore {
         return position == .max ? .max : position + 1
     }
 
-    private func readTasks() throws -> [HanimePersistedDownloadTask] {
+    private func readTasks() throws -> [PersistedDownloadTask] {
         let url = try stateURL(create: false)
         guard fileManager.fileExists(atPath: url.path) else {
             return []
@@ -843,10 +843,10 @@ nonisolated struct HanimeDownloadTaskStateStore {
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([HanimePersistedDownloadTask].self, from: data)
+        return try decoder.decode([PersistedDownloadTask].self, from: data)
     }
 
-    private func writeTasks(_ tasks: [HanimePersistedDownloadTask]) throws {
+    private func writeTasks(_ tasks: [PersistedDownloadTask]) throws {
         let url = try stateURL(create: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -874,11 +874,11 @@ nonisolated struct HanimeDownloadTaskStateStore {
     }
 }
 
-private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate {
-    private weak var client: HanimeDownloadClient?
-    private let fileStore: HanimeDownloadFileStore
+private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate {
+    private weak var client: DownloadClient?
+    private let fileStore: DownloadFileStore
 
-    init(client: HanimeDownloadClient, fileStore: HanimeDownloadFileStore) {
+    init(client: DownloadClient, fileStore: DownloadFileStore) {
         self.client = client
         self.fileStore = fileStore
     }
@@ -890,7 +890,7 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
         totalBytesWritten: Int64,
         totalBytesExpectedToWrite: Int64
     ) {
-        guard let request = HanimeDownloadClient.request(from: downloadTask),
+        guard let request = DownloadClient.request(from: downloadTask),
               totalBytesExpectedToWrite > 0 else {
             return
         }
@@ -912,7 +912,7 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
         didResumeAtOffset fileOffset: Int64,
         expectedTotalBytes: Int64
     ) {
-        guard let request = HanimeDownloadClient.request(from: downloadTask) else {
+        guard let request = DownloadClient.request(from: downloadTask) else {
             return
         }
         Task { @MainActor [weak client] in
@@ -930,13 +930,13 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
         downloadTask: URLSessionDownloadTask,
         didFinishDownloadingTo location: URL
     ) {
-        guard let request = HanimeDownloadClient.request(from: downloadTask),
+        guard let request = DownloadClient.request(from: downloadTask),
               let response = downloadTask.response as? HTTPURLResponse else {
             Task { @MainActor [weak client] in
                 client?.completeTask(
                     taskIdentifier: downloadTask.taskIdentifier,
                     requestID: nil,
-                    error: HanaNetworkError.invalidResponse
+                    error: NetworkError.invalidResponse
                 )
             }
             return
@@ -944,7 +944,7 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
 
         do {
             guard (200..<300).contains(response.statusCode) else {
-                throw HanaNetworkError.httpStatus(response.statusCode, request.mediaURL)
+                throw NetworkError.httpStatus(response.statusCode, request.mediaURL)
             }
             let file = try fileStore.moveDownloadedFile(
                 from: location,
@@ -974,7 +974,7 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
         task: URLSessionTask,
         didCompleteWithError error: Error?
     ) {
-        let requestID = HanimeDownloadClient.request(from: task)?.id
+        let requestID = DownloadClient.request(from: task)?.id
         guard let error else {
             Task { @MainActor [weak client] in
                 client?.completeTask(
@@ -997,60 +997,60 @@ private final class HanimeBackgroundDownloadDelegate: NSObject, URLSessionDownlo
 
     nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         Task { @MainActor in
-            HanimeDownloadClient.finishBackgroundEvents(identifier: session.configuration.identifier ?? "")
+            DownloadClient.finishBackgroundEvents(identifier: session.configuration.identifier ?? "")
         }
     }
 }
 
-private enum HanimeDownloadTaskIntent {
+private enum DownloadTaskIntent {
     case pause
     case cancel
     case requeue
 }
 
-private enum HanimeDownloadTaskCreationMode {
+private enum DownloadTaskCreationMode {
     case fresh
     case resumed
 }
 
 @Observable
-final class HanimeDownloadClient {
+final class DownloadClient {
     static let backgroundSessionIdentifier: String = {
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? "sh.celia.hana"
         return "\(bundleIdentifier).downloads"
     }()
     private static let backgroundEventsNotification = Notification.Name("HanaDownloadClientBackgroundEvents")
 
-    private let httpClient: HanaHTTPClient
+    private let httpClient: HTTPClient
     private let defaults: UserDefaults
     private let sessionConfigurationOverride: URLSessionConfiguration?
     private let backgroundTasksProviderOverride: (@Sendable () async -> [URLSessionTask])?
-    private let fileStore: HanimeDownloadFileStore
-    private let stateStore: HanimeDownloadTaskStateStore
-    @ObservationIgnored private lazy var backgroundDelegate = HanimeBackgroundDownloadDelegate(
+    private let fileStore: DownloadFileStore
+    private let stateStore: DownloadTaskStateStore
+    @ObservationIgnored private lazy var backgroundDelegate = BackgroundDownloadDelegate(
         client: self,
         fileStore: fileStore
     )
     @ObservationIgnored private lazy var backgroundSession: URLSession = makeBackgroundSession()
     @ObservationIgnored private var backgroundEventsObserver: NSObjectProtocol?
-    @ObservationIgnored private var externalDirectoryAccess: HanimeDownloadDirectoryAccess?
-    @ObservationIgnored private var externalDirectoryAccessFailure: HanaDownloadDirectoryError?
+    @ObservationIgnored private var externalDirectoryAccess: DownloadDirectoryAccess?
+    @ObservationIgnored private var externalDirectoryAccessFailure: DownloadDirectoryError?
     private var activeTasks: [String: URLSessionDownloadTask] = [:]
     private var pendingRequestIDs: [String] = []
-    private var pendingRequests: [String: HanimeDownloadRequest] = [:]
+    private var pendingRequests: [String: DownloadRequest] = [:]
     private var activeRequestIDsInStartOrder: [String] = []
     private var progressByID: [String: Double] = [:]
-    private var continuationsByRequestID: [String: CheckedContinuation<HanimeDownloadedFile, Error>] = [:]
+    private var continuationsByRequestID: [String: CheckedContinuation<DownloadedFile, Error>] = [:]
     private var requestIDsByTaskID: [Int: String] = [:]
-    private var taskIntentsByTaskID: [Int: HanimeDownloadTaskIntent] = [:]
-    private var taskCreationModesByTaskID: [Int: HanimeDownloadTaskCreationMode] = [:]
+    private var taskIntentsByTaskID: [Int: DownloadTaskIntent] = [:]
+    private var taskCreationModesByTaskID: [Int: DownloadTaskCreationMode] = [:]
     private var finalizedTaskIDs = Set<Int>()
     @ObservationIgnored private var backgroundTaskRestoration: Task<Void, Never>?
     @ObservationIgnored private var didRestoreBackgroundTasks = false
     private static var backgroundCompletionHandlers: [String: () -> Void] = [:]
 
     init(
-        httpClient: HanaHTTPClient,
+        httpClient: HTTPClient,
         fileManager: FileManager = .default,
         defaults: UserDefaults = .standard,
         downloadsRootURL: URL? = nil,
@@ -1070,15 +1070,15 @@ final class HanimeDownloadClient {
                 return rootURL
             }
         }
-        let fileStore = HanimeDownloadFileStore(
+        let fileStore = DownloadFileStore(
             fileManager: fileManager,
             externalDirectoryResolver: {
-                try HanaDownloadDirectoryPreference.resolvedExternalDirectory(defaults: defaults)
+                try DownloadDirectoryPreference.resolvedExternalDirectory(defaults: defaults)
             },
             defaultDownloadsRootURL: defaultDownloadsRootURL
         )
         self.fileStore = fileStore
-        self.stateStore = HanimeDownloadTaskStateStore(
+        self.stateStore = DownloadTaskStateStore(
             fileManager: fileManager,
             stateDirectoryURL: downloadsRootURL
         )
@@ -1106,16 +1106,16 @@ final class HanimeDownloadClient {
     }
 
     func download(
-        _ request: HanimeDownloadRequest,
-        onTaskCreated: ((HanimePersistedDownloadTask) -> Void)? = nil
-    ) async throws -> HanimeDownloadedFile {
+        _ request: DownloadRequest,
+        onTaskCreated: ((PersistedDownloadTask) -> Void)? = nil
+    ) async throws -> DownloadedFile {
         await restoreBackgroundTasks()
         try Task.checkCancellation()
 
         guard activeTasks[request.id] == nil,
               pendingRequests[request.id] == nil,
               continuationsByRequestID[request.id] == nil else {
-            throw HanimeDownloadError.alreadyScheduled
+            throw DownloadError.alreadyScheduled
         }
 
         let snapshot = try stateStore.markQueued(
@@ -1184,7 +1184,7 @@ final class HanimeDownloadClient {
                 requestID: id,
                 resumeData: persistedTask(id: id)?.resumeData
             )
-            resumeContinuation(requestID: id, throwing: HanimeDownloadError.paused)
+            resumeContinuation(requestID: id, throwing: DownloadError.paused)
             schedulePendingDownloads()
         }
     }
@@ -1230,7 +1230,7 @@ final class HanimeDownloadClient {
         }
     }
 
-    func localDownloads() throws -> [HanimeLocalDownload] {
+    func localDownloads() throws -> [LocalDownload] {
         do {
             return try fileStore.localDownloads()
         } catch {
@@ -1251,7 +1251,7 @@ final class HanimeDownloadClient {
         }
     }
 
-    var externalDirectoryAccessError: HanaDownloadDirectoryError? {
+    var externalDirectoryAccessError: DownloadDirectoryError? {
         externalDirectoryAccessFailure
     }
 
@@ -1273,11 +1273,11 @@ final class HanimeDownloadClient {
         }
     }
 
-    func persistedTasks() -> [HanimePersistedDownloadTask] {
+    func persistedTasks() -> [PersistedDownloadTask] {
         (try? stateStore.allTasks()) ?? []
     }
 
-    func persistedTask(id: String) -> HanimePersistedDownloadTask? {
+    func persistedTask(id: String) -> PersistedDownloadTask? {
         try? stateStore.task(id: id)
     }
 
@@ -1303,7 +1303,7 @@ final class HanimeDownloadClient {
     private func performBackgroundTaskRestoration() async {
         activateBackgroundSession()
         let tasks = await allBackgroundSessionTasks()
-        let restoredTasks = tasks.compactMap { task -> (URLSessionDownloadTask, HanimeDownloadRequest)? in
+        let restoredTasks = tasks.compactMap { task -> (URLSessionDownloadTask, DownloadRequest)? in
             guard let downloadTask = task as? URLSessionDownloadTask,
                   let request = Self.request(from: task) else {
                 return nil
@@ -1329,7 +1329,7 @@ final class HanimeDownloadClient {
             activeTasks[request.id] = downloadTask
             requestIDsByTaskID[downloadTask.taskIdentifier] = request.id
             let wasCreatedFromResumeData = persistedTask(id: request.id)?.createdFromResumeData == true
-            let creationMode: HanimeDownloadTaskCreationMode = wasCreatedFromResumeData
+            let creationMode: DownloadTaskCreationMode = wasCreatedFromResumeData
                 ? .resumed
                 : .fresh
             taskCreationModesByTaskID[downloadTask.taskIdentifier] = creationMode
@@ -1428,12 +1428,12 @@ final class HanimeDownloadClient {
     }
 
     private func recordDirectoryAccessFailure(from error: Error) {
-        guard let directoryError = error as? HanaDownloadDirectoryError else { return }
+        guard let directoryError = error as? DownloadDirectoryError else { return }
         externalDirectoryAccessFailure = directoryError
     }
 
-    private static func directoryAccessError(from error: Error) -> HanaDownloadDirectoryError {
-        error as? HanaDownloadDirectoryError ?? .accessDenied
+    private static func directoryAccessError(from error: Error) -> DownloadDirectoryError {
+        error as? DownloadDirectoryError ?? .accessDenied
     }
 
     private func activateBackgroundSession() {
@@ -1495,8 +1495,8 @@ final class HanimeDownloadClient {
 
     fileprivate func completeTask(
         taskIdentifier: Int,
-        request: HanimeDownloadRequest,
-        file: HanimeDownloadedFile
+        request: DownloadRequest,
+        file: DownloadedFile
     ) {
         guard finalizeTask(taskIdentifier: taskIdentifier, requestID: request.id) else {
             return
@@ -1509,7 +1509,7 @@ final class HanimeDownloadClient {
             file: file
         )
         Task {
-            if let sentAt = await HanaDownloadNotifications.notifyCompleted(request: request, file: file) {
+            if let sentAt = await DownloadNotifications.notifyCompleted(request: request, file: file) {
                 try? self.stateStore.markNotificationSent(requestID: request.id, sentAt: sentAt)
             }
         }
@@ -1557,7 +1557,7 @@ final class HanimeDownloadClient {
             break
         }
 
-        let resolvedError = error ?? HanaNetworkError.invalidResponse
+        let resolvedError = error ?? NetworkError.invalidResponse
         if taskCreationModesByTaskID[taskIdentifier] == .resumed,
            Self.isUnusableResumeData(resolvedError),
            let request = persistedTask(id: resolvedRequestID)?.request {
@@ -1596,9 +1596,9 @@ final class HanimeDownloadClient {
     }
 
     private var maximumConcurrentDownloadCount: Int {
-        let configuredValue = defaults.object(forKey: HanaSettingsKey.downloadConcurrency) == nil
+        let configuredValue = defaults.object(forKey: SettingsKey.downloadConcurrency) == nil
             ? 2
-            : defaults.integer(forKey: HanaSettingsKey.downloadConcurrency)
+            : defaults.integer(forKey: SettingsKey.downloadConcurrency)
         return min(max(configuredValue, 1), 5)
     }
 
@@ -1638,7 +1638,7 @@ final class HanimeDownloadClient {
         }
     }
 
-    private func enqueue(_ request: HanimeDownloadRequest, atFront: Bool = false) {
+    private func enqueue(_ request: DownloadRequest, atFront: Bool = false) {
         guard activeTasks[request.id] == nil,
               pendingRequests[request.id] == nil else {
             return
@@ -1682,12 +1682,12 @@ final class HanimeDownloadClient {
         }
     }
 
-    private func startDownloadTask(for request: HanimeDownloadRequest) throws {
+    private func startDownloadTask(for request: DownloadRequest) throws {
         let taskDescription = try Self.taskDescription(for: request)
         let snapshot = try stateStore.task(id: request.id)
         let resumeData = snapshot?.resumeData
         let task: URLSessionDownloadTask
-        let creationMode: HanimeDownloadTaskCreationMode
+        let creationMode: DownloadTaskCreationMode
 
         if let resumeData {
             task = backgroundSession.downloadTask(withResumeData: resumeData)
@@ -1704,7 +1704,7 @@ final class HanimeDownloadClient {
         }
 
         task.taskDescription = taskDescription
-        let runningSnapshot: HanimePersistedDownloadTask
+        let runningSnapshot: PersistedDownloadTask
         do {
             runningSnapshot = try stateStore.markRunning(
                 request: request,
@@ -1751,7 +1751,7 @@ final class HanimeDownloadClient {
         }
         let snapshot = try? stateStore.markPaused(requestID: requestID, resumeData: resumeData)
         progressByID[requestID] = snapshot?.progress
-        resumeContinuation(requestID: requestID, throwing: HanimeDownloadError.paused)
+        resumeContinuation(requestID: requestID, throwing: DownloadError.paused)
         schedulePendingDownloads()
     }
 
@@ -1789,7 +1789,7 @@ final class HanimeDownloadClient {
         }
         guard let request else {
             removePendingRequest(id: requestID)
-            resumeContinuation(requestID: requestID, throwing: HanaNetworkError.invalidResponse)
+            resumeContinuation(requestID: requestID, throwing: NetworkError.invalidResponse)
             schedulePendingDownloads()
             return
         }
@@ -1812,8 +1812,8 @@ final class HanimeDownloadClient {
     }
 
     private static func isOrderedBeforeInQueue(
-        _ lhs: HanimePersistedDownloadTask,
-        _ rhs: HanimePersistedDownloadTask
+        _ lhs: PersistedDownloadTask,
+        _ rhs: PersistedDownloadTask
     ) -> Bool {
         switch (lhs.queuePosition, rhs.queuePosition) {
         case let (left?, right?) where left != right:
@@ -1850,7 +1850,7 @@ final class HanimeDownloadClient {
         return unusableResumeCodes.contains(URLError.Code(rawValue: nsError.code))
     }
 
-    nonisolated private static func failureKind(for error: Error) -> HanimeDownloadFailureKind {
+    nonisolated private static func failureKind(for error: Error) -> DownloadFailureKind {
         let nsError = error as NSError
         guard nsError.domain == NSURLErrorDomain else {
             return .permanent
@@ -1880,21 +1880,21 @@ final class HanimeDownloadClient {
         completionHandler()
     }
 
-    private static func taskDescription(for request: HanimeDownloadRequest) throws -> String {
+    private static func taskDescription(for request: DownloadRequest) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(request)
         guard let text = String(data: data, encoding: .utf8) else {
-            throw HanaNetworkError.invalidTextEncoding
+            throw NetworkError.invalidTextEncoding
         }
         return text
     }
 
-    nonisolated fileprivate static func request(from task: URLSessionTask) -> HanimeDownloadRequest? {
+    nonisolated fileprivate static func request(from task: URLSessionTask) -> DownloadRequest? {
         guard let description = task.taskDescription,
               let data = description.data(using: .utf8) else {
             return nil
         }
-        return try? JSONDecoder().decode(HanimeDownloadRequest.self, from: data)
+        return try? JSONDecoder().decode(DownloadRequest.self, from: data)
     }
 }

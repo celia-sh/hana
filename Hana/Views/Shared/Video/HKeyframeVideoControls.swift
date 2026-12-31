@@ -4,11 +4,11 @@ import SwiftUI
 
 struct VideoHKeyframeControls: View {
     @Environment(\.modelContext) private var modelContext
-    @AppStorage(HanaSettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
+    @AppStorage(SettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
+    @AppStorage(SettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
+    @AppStorage(SettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
     @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var localRecords: [HKeyframeRecord]
-    let video: HanimeVideo
+    let video: Video
     let player: AVPlayer?
     @State private var isKeyframeEditorPresented = false
     @State private var pendingPositionMilliseconds: Int64?
@@ -108,22 +108,22 @@ struct VideoHKeyframeControls: View {
 }
 
 struct VideoHKeyframeCountdownOverlay: View {
-    @AppStorage(HanaSettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
-    @AppStorage(HanaSettingsKey.hKeyframeCountdownSeconds) private var countdownSeconds = 10
-    @AppStorage(HanaSettingsKey.hKeyframeShowPrompt) private var showPrompt = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
+    @AppStorage(SettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
+    @AppStorage(SettingsKey.hKeyframeCountdownSeconds) private var countdownSeconds = 10
+    @AppStorage(SettingsKey.hKeyframeShowPrompt) private var showPrompt = true
+    @AppStorage(SettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
+    @AppStorage(SettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
     @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var localRecords: [HKeyframeRecord]
     let videoCode: String
     let player: AVPlayer?
     var isSuppressed = false
-    var size: HanaToastContentSize = .regular
+    var size: ToastContentSize = .regular
 
     var body: some View {
         if hKeyframesEnabled && !isSuppressed {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 if let next = nextKeyframe() {
-                    HanaToastContentView(
+                    ToastContentView(
                         toastText(for: next),
                         style: .info,
                         systemImage: "timer",

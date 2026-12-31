@@ -6,8 +6,8 @@ import Testing
 /// 跟进 Han1meViewer 记录的站点改版。HTML 片段按上游提交里的测试样例去标识化。
 @MainActor
 @Suite("Site markup compatibility")
-struct HanimeSiteCompatTests {
-  private let parser = HanimeHTMLParser(baseURL: URL(string: "https://example.invalid/")!)
+struct SiteCompatTests {
+  private let parser = SiteHTMLParser(baseURL: URL(string: "https://example.invalid/")!)
 
   // MARK: - Video sources (Han1meViewer 7d202f1f)
 
@@ -260,7 +260,7 @@ struct HanimeSiteCompatTests {
     #expect(page.videos.map(\.videoCode) == ["3001", "3002"])
     #expect(page.videos.map(\.playlistItemID) == ["77", nil])
 
-    let url = try HanaEndpoint.playlistItem(id: "77").url(relativeTo: URL(string: "https://example.invalid/")!)
+    let url = try SiteEndpoint.playlistItem(id: "77").url(relativeTo: URL(string: "https://example.invalid/")!)
     #expect(url.absoluteString == "https://example.invalid/playlist/items/77")
   }
 
@@ -292,7 +292,7 @@ struct HanimeSiteCompatTests {
     String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
   }
 
-  private func parseVideo(sources: String, extraBody: String = "") throws -> HanimeVideo {
+  private func parseVideo(sources: String, extraBody: String = "") throws -> Video {
     let html = """
       <!doctype html>
       <html><head><title>Example</title></head><body>

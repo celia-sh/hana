@@ -1,18 +1,18 @@
 import Foundation
 import Security
 
-enum HanaCredentialStoreError: Error, Equatable {
+enum CredentialStoreError: Error, Equatable {
   case unexpectedStatus(OSStatus)
   case invalidResult
 }
 
-protocol HanaCredentialStore {
+protocol CredentialStore {
   func data(for account: String) throws -> Data?
   func set(_ data: Data, for account: String) throws
   func removeData(for account: String) throws
 }
 
-struct HanaKeychainCredentialStore: HanaCredentialStore {
+struct KeychainCredentialStore: CredentialStore {
   static let defaultService = "sh.celia.hana.site-session.cookies"
 
   let service: String
@@ -32,10 +32,10 @@ struct HanaKeychainCredentialStore: HanaCredentialStore {
       return nil
     }
     guard status == errSecSuccess else {
-      throw HanaCredentialStoreError.unexpectedStatus(status)
+      throw CredentialStoreError.unexpectedStatus(status)
     }
     guard let data = result as? Data else {
-      throw HanaCredentialStoreError.invalidResult
+      throw CredentialStoreError.invalidResult
     }
     return data
   }
@@ -53,19 +53,19 @@ struct HanaKeychainCredentialStore: HanaCredentialStore {
         updates as CFDictionary
       )
       guard updateStatus == errSecSuccess else {
-        throw HanaCredentialStoreError.unexpectedStatus(updateStatus)
+        throw CredentialStoreError.unexpectedStatus(updateStatus)
       }
       return
     }
     guard status == errSecSuccess else {
-      throw HanaCredentialStoreError.unexpectedStatus(status)
+      throw CredentialStoreError.unexpectedStatus(status)
     }
   }
 
   func removeData(for account: String) throws {
     let status = SecItemDelete(baseQuery(for: account) as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else {
-      throw HanaCredentialStoreError.unexpectedStatus(status)
+      throw CredentialStoreError.unexpectedStatus(status)
     }
   }
 
@@ -79,14 +79,14 @@ struct HanaKeychainCredentialStore: HanaCredentialStore {
   }
 }
 
-final class HanaSessionCookieStore {
+final class SessionCookieStore {
   static let legacyCookieHeaderKey = "Hana.SiteWebSession.cookieHeader"
 
-  private let credentialStore: any HanaCredentialStore
+  private let credentialStore: any CredentialStore
   private let defaults: UserDefaults
 
   init(
-    credentialStore: any HanaCredentialStore = HanaKeychainCredentialStore(),
+    credentialStore: any CredentialStore = KeychainCredentialStore(),
     defaults: UserDefaults = .standard
   ) {
     self.credentialStore = credentialStore
@@ -218,7 +218,7 @@ final class HanaSessionCookieStore {
   }
 
   private static func canReadLegacyValue(for baseURL: URL) -> Bool {
-    account(for: baseURL) == URL(string: HanaSiteBaseURL.defaultValue)?.host()?.lowercased()
+    account(for: baseURL) == URL(string: SiteBaseURL.defaultValue)?.host()?.lowercased()
   }
 
   private static func keySuffix(for baseURL: URL) -> String {

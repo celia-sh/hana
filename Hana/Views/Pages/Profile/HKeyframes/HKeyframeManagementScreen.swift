@@ -5,8 +5,8 @@ struct HKeyframeManagementScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var records: [HKeyframeRecord]
     @State private var query = ""
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
 
     private var visibleRecords: [HKeyframeRecord] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -77,10 +77,10 @@ struct HKeyframeManagementScreen: View {
 
     private func importFromPasteboard() {
         do {
-            guard let text = HanaPasteboard.string else {
-                throw HanaHKeyframeImportError.invalidShareText
+            guard let text = Pasteboard.string else {
+                throw HKeyframeImportError.invalidShareText
             }
-            let record = try HanaHKeyframeLibrary.decodeShareText(text)
+            let record = try HKeyframeLibrary.decodeShareText(text)
             let videoCode = record.videoCode
             try? modelContext.delete(
                 model: HKeyframeRecord.self,
@@ -138,8 +138,8 @@ struct HKeyframeRecordDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Bindable var record: HKeyframeRecord
-    @State private var toastMessage: HanaToastMessage?
-    @State private var alertMessage: HanaAlertMessage?
+    @State private var toastMessage: ToastMessage?
+    @State private var alertMessage: AlertMessage?
     @State private var editingKeyframe: HKeyframeEntry?
     @State private var isManualAddPresented = false
 
@@ -432,7 +432,7 @@ struct HKeyframeRecordDetailScreen: View {
 
     private func copyShareText() {
         do {
-            HanaPasteboard.string = try HanaHKeyframeLibrary.shareText(for: record)
+            Pasteboard.string = try HKeyframeLibrary.shareText(for: record)
             toastMessage = .success("已复制到剪贴板")
         } catch {
             alertMessage = .error(error.localizedDescription)

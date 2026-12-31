@@ -4,7 +4,7 @@ import Foundation
 import AVFAudio
 #endif
 
-enum HanaPlaybackAudioSession {
+enum PlaybackAudioSession {
     static func activateForVideoPlayback() {
 #if canImport(AVFAudio) && !os(macOS)
         let session = AVAudioSession.sharedInstance()

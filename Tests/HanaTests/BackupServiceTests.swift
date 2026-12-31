@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 @Suite("Hana backup service")
 @MainActor
-struct HanaBackupServiceTests {
+struct BackupServiceTests {
     @Test("registers the backup filename extension")
     func backupFilenameExtensionRegistration() {
         #expect(UTType.hanaBackup.preferredFilenameExtension == "hanabackup")
@@ -26,30 +26,30 @@ struct HanaBackupServiceTests {
             createdAt: Date(timeIntervalSince1970: 1_700_000_000),
             mode: .weekly(.init(allowedWeekdayNumbers: [2, 4, 6]))
         )
-        sourceDefaults.set("dark", forKey: HanaSettingsKey.appearanceMode)
-        sourceDefaults.set(3, forKey: HanaSettingsKey.downloadConcurrency)
+        sourceDefaults.set("dark", forKey: SettingsKey.appearanceMode)
+        sourceDefaults.set(3, forKey: SettingsKey.downloadConcurrency)
         sourceDefaults.set(
             try JSONEncoder().encode(disciplineConfiguration),
-            forKey: HanaSettingsKey.disciplineModeConfiguration
+            forKey: SettingsKey.disciplineModeConfiguration
         )
 
-        let sourceArchive = try HanaBackupService.makeArchive(
+        let sourceArchive = try BackupService.makeArchive(
             modelContext: sourceContext,
             defaults: sourceDefaults,
             exportedAt: exportedAt
         )
-        let decodedArchive = try HanaBackupArchive.decode(HanaBackupArchive.encode(sourceArchive))
+        let decodedArchive = try BackupArchive.decode(BackupArchive.encode(sourceArchive))
 
         let destinationContainer = try makeContainer()
         let destinationContext = destinationContainer.mainContext
         let destinationDefaults = makeDefaults()
-        let summary = try HanaBackupService.importArchive(
+        let summary = try BackupService.importArchive(
             decodedArchive,
             modelContext: destinationContext,
             defaults: destinationDefaults
         )
         let verificationContext = ModelContext(destinationContainer)
-        let destinationArchive = try HanaBackupService.makeArchive(
+        let destinationArchive = try BackupService.makeArchive(
             modelContext: verificationContext,
             defaults: destinationDefaults,
             exportedAt: exportedAt
@@ -79,7 +79,7 @@ struct HanaBackupServiceTests {
             )
         ]
 
-        let decodedArchive = try HanaBackupArchive.decode(HanaBackupArchive.encode(archive))
+        let decodedArchive = try BackupArchive.decode(BackupArchive.encode(archive))
 
         #expect(decodedArchive.exportedAt == importedDate)
         #expect(decodedArchive.favorites.first?.createdAt == importedDate)
@@ -95,7 +95,7 @@ struct HanaBackupServiceTests {
         )
         try context.save()
 
-        let summary = try HanaBackupService.importArchive(
+        let summary = try BackupService.importArchive(
             decodedArchive,
             modelContext: context,
             defaults: makeDefaults()
@@ -115,7 +115,7 @@ struct HanaBackupServiceTests {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
 
-        let decodedArchive = try HanaBackupArchive.decode(encoder.encode(archive))
+        let decodedArchive = try BackupArchive.decode(encoder.encode(archive))
 
         #expect(decodedArchive == archive)
     }
@@ -123,19 +123,19 @@ struct HanaBackupServiceTests {
     @Test("rejects future versions and malformed JSON")
     func rejectsUnsupportedFiles() throws {
         var futureArchive = makeEmptyArchive()
-        futureArchive.schemaVersion = HanaBackupArchive.currentSchemaVersion + 1
+        futureArchive.schemaVersion = BackupArchive.currentSchemaVersion + 1
 
         do {
-            _ = try HanaBackupArchive.decode(HanaBackupArchive.encode(futureArchive))
+            _ = try BackupArchive.decode(BackupArchive.encode(futureArchive))
             Issue.record("Future schema version was accepted")
-        } catch let error as HanaBackupError {
-            #expect(error == .unsupportedSchemaVersion(HanaBackupArchive.currentSchemaVersion + 1))
+        } catch let error as BackupError {
+            #expect(error == .unsupportedSchemaVersion(BackupArchive.currentSchemaVersion + 1))
         }
 
         do {
-            _ = try HanaBackupArchive.decode(Data("{".utf8))
+            _ = try BackupArchive.decode(Data("{".utf8))
             Issue.record("Malformed JSON was accepted")
-        } catch let error as HanaBackupError {
+        } catch let error as BackupError {
             guard case .invalidArchive = error else {
                 Issue.record("Unexpected malformed JSON error: \(error)")
                 return
@@ -148,17 +148,17 @@ struct HanaBackupServiceTests {
         let container = try makeContainer()
         var archive = makeEmptyArchive()
         let criteria = [
-            HanimeSearchCriteria(query: "najar", genre: "2D 動畫"),
-            HanimeSearchCriteria(tags: ["无码"]),
+            SearchCriteria(query: "najar", genre: "2D 動畫"),
+            SearchCriteria(tags: ["无码"]),
         ]
         archive.searchHistory = criteria.enumerated().map { index, criteria in
-            HanaBackupSearchHistory(
+            BackupSearchHistory(
                 query: criteria.summary,
                 createdAt: Date(timeIntervalSince1970: TimeInterval(100 + index))
             )
         }
         archive.advancedSearchHistory = try criteria.enumerated().map { index, criteria in
-            HanaBackupAdvancedSearchHistory(
+            BackupAdvancedSearchHistory(
                 criteriaKey: criteria.historyKey,
                 summary: criteria.summary,
                 criteriaJSON: try #require(criteria.encodedJSONString()),
@@ -166,7 +166,7 @@ struct HanaBackupServiceTests {
             )
         }
 
-        let summary = try HanaBackupService.importArchive(
+        let summary = try BackupService.importArchive(
             archive,
             modelContext: container.mainContext,
             defaults: makeDefaults()
@@ -181,7 +181,7 @@ struct HanaBackupServiceTests {
     func validationFailuresAreAtomic() throws {
         let duplicateContainer = try makeContainer()
         let duplicateDefaults = makeDefaults()
-        duplicateDefaults.set("light", forKey: HanaSettingsKey.appearanceMode)
+        duplicateDefaults.set("light", forKey: SettingsKey.appearanceMode)
         var duplicateArchive = makeEmptyArchive()
         duplicateArchive.settings.appearanceMode = "dark"
         duplicateArchive.searchHistory = [
@@ -189,8 +189,8 @@ struct HanaBackupServiceTests {
             .init(query: "same", createdAt: Date(timeIntervalSince1970: 200)),
         ]
 
-        #expect(throws: HanaBackupError.self) {
-            try HanaBackupService.importArchive(
+        #expect(throws: BackupError.self) {
+            try BackupService.importArchive(
                 duplicateArchive,
                 modelContext: duplicateContainer.mainContext,
                 defaults: duplicateDefaults
@@ -198,7 +198,7 @@ struct HanaBackupServiceTests {
         }
         #expect(
             try duplicateContainer.mainContext.fetch(FetchDescriptor<SearchHistoryRecord>()).isEmpty)
-        #expect(duplicateDefaults.string(forKey: HanaSettingsKey.appearanceMode) == "light")
+        #expect(duplicateDefaults.string(forKey: SettingsKey.appearanceMode) == "light")
 
         let referenceContainer = try makeContainer()
         let referenceDefaults = makeDefaults()
@@ -213,8 +213,8 @@ struct HanaBackupServiceTests {
             )
         ]
 
-        #expect(throws: HanaBackupError.self) {
-            try HanaBackupService.importArchive(
+        #expect(throws: BackupError.self) {
+            try BackupService.importArchive(
                 referenceArchive,
                 modelContext: referenceContainer.mainContext,
                 defaults: referenceDefaults
@@ -229,7 +229,7 @@ struct HanaBackupServiceTests {
 
         let container = try makeContainer()
         let defaults = makeDefaults()
-        defaults.set("system", forKey: HanaSettingsKey.appearanceMode)
+        defaults.set("system", forKey: SettingsKey.appearanceMode)
         var archive = makeEmptyArchive()
         archive.settings.appearanceMode = "dark"
         archive.searchHistory = [
@@ -237,7 +237,7 @@ struct HanaBackupServiceTests {
         ]
 
         #expect(throws: InjectedFailure.self) {
-            try HanaBackupService.importArchive(
+            try BackupService.importArchive(
                 archive,
                 modelContext: container.mainContext,
                 defaults: defaults,
@@ -246,7 +246,7 @@ struct HanaBackupServiceTests {
         }
 
         #expect(try container.mainContext.fetch(FetchDescriptor<SearchHistoryRecord>()).isEmpty)
-        #expect(defaults.string(forKey: HanaSettingsKey.appearanceMode) == "system")
+        #expect(defaults.string(forKey: SettingsKey.appearanceMode) == "system")
     }
 
     @Test("merges newer records and keeps local download ownership")
@@ -315,7 +315,7 @@ struct HanaBackupServiceTests {
             ),
         ]
 
-        let summary = try HanaBackupService.importArchive(
+        let summary = try BackupService.importArchive(
             archive,
             modelContext: context,
             defaults: makeDefaults()
@@ -334,11 +334,11 @@ struct HanaBackupServiceTests {
         #expect(keptDownload.status == "已完成")
         #expect(keptDownload.localFileURLString == "file:///Users/test/local.mp4")
         #expect(restoredDownload.status == "等待下载")
-        #expect(restoredDownload.mediaURLString == HanaBackupService.restoredDownloadMediaURL)
+        #expect(restoredDownload.mediaURLString == BackupService.restoredDownloadMediaURL)
         #expect(restoredDownload.downloadGroupName == "默认分组")
         #expect(restoredDownload.localFileURLString == nil)
         #expect(restoredDownload.progress == 0)
-        #expect(restoredDownload.errorMessage == HanaBackupService.restoredDownloadMessage)
+        #expect(restoredDownload.errorMessage == BackupService.restoredDownloadMessage)
     }
 
     @Test("export excludes credentials paths and temporary download URLs")
@@ -359,12 +359,12 @@ struct HanaBackupServiceTests {
         context.insert(download)
         try context.save()
         defaults.set("COOKIE_SECRET", forKey: "Hana.SiteWebSession.cookieHeader")
-        defaults.set("PROXY_SECRET", forKey: HanaSettingsKey.networkProxyHost)
-        defaults.set(4321, forKey: HanaSettingsKey.networkProxyPort)
+        defaults.set("PROXY_SECRET", forKey: SettingsKey.networkProxyHost)
+        defaults.set(4321, forKey: SettingsKey.networkProxyPort)
         defaults.set(Data("BOOKMARK_SECRET".utf8), forKey: "hana.settings.downloadDirectoryBookmark")
 
-        let archive = try HanaBackupService.makeArchive(modelContext: context, defaults: defaults)
-        let json = try #require(String(data: HanaBackupArchive.encode(archive), encoding: .utf8))
+        let archive = try BackupService.makeArchive(modelContext: context, defaults: defaults)
+        let json = try #require(String(data: BackupArchive.encode(archive), encoding: .utf8))
 
         for secret in [
             "COOKIE_SECRET",
@@ -400,40 +400,40 @@ struct HanaBackupServiceTests {
     }
 
     private func makeDefaults() -> UserDefaults {
-        let suiteName = "HanaBackupServiceTests.\(UUID().uuidString)"
+        let suiteName = "BackupServiceTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return defaults
     }
 
-    private func makeEmptyArchive() -> HanaBackupArchive {
-        HanaBackupArchive(
-            schemaVersion: HanaBackupArchive.currentSchemaVersion,
+    private func makeEmptyArchive() -> BackupArchive {
+        BackupArchive(
+            schemaVersion: BackupArchive.currentSchemaVersion,
             exportedAt: Date(timeIntervalSince1970: 1_800_000_000),
             appVersion: "1.0",
             buildNumber: "1",
-            settings: HanaBackupSettings(
-                siteBaseURL: HanaSiteBaseURL.defaultValue,
-                appearanceMode: HanaAppearanceMode.system.rawValue,
-                themeColor: HanaThemeColor.defaultValue,
+            settings: BackupSettings(
+                siteBaseURL: SiteBaseURL.defaultValue,
+                appearanceMode: AppearanceMode.system.rawValue,
+                themeColor: ThemeColor.defaultValue,
                 demoModeEnabled: false,
-                defaultVideoQuality: HanaVideoQualityPreference.defaultValue.rawValue,
+                defaultVideoQuality: VideoQualityPreference.defaultValue.rawValue,
                 allowResumePlayback: true,
                 showPlayedIndicator: true,
-                videoLanguage: HanaVideoLanguagePreference.zhHans.rawValue,
+                videoLanguage: VideoLanguagePreference.zhHans.rawValue,
                 pictureInPictureEnabled: true,
                 loopPlaybackEnabled: false,
-                playerLongPressRate: HanaPlaybackSpeedCatalog.defaultLongPressRate,
+                playerLongPressRate: PlaybackSpeedCatalog.defaultLongPressRate,
                 hKeyframesEnabled: true,
                 hKeyframeCountdownSeconds: 10,
                 hKeyframeShowPrompt: true,
                 sharedHKeyframesEnabled: true,
                 sharedHKeyframesPreferred: false,
-                defaultDownloadQuality: HanaVideoQualityPreference.defaultValue.rawValue,
+                defaultDownloadQuality: VideoQualityPreference.defaultValue.rawValue,
                 downloadConcurrency: 2,
                 warnBeforeMobileDataDownload: true,
                 autoCheckForUpdates: true,
-                updateLinkDestination: HanaUpdateLinkDestination.defaultValue,
+                updateLinkDestination: UpdateLinkDestination.defaultValue,
                 disciplineModeConfiguration: nil
             ),
             watchHistory: [],
@@ -466,7 +466,7 @@ struct HanaBackupServiceTests {
         context.insert(SearchHistoryRecord(query: "query", createdAt: baseDate))
         context.insert(
             AdvancedSearchHistoryRecord(
-                criteria: HanimeSearchCriteria(query: "advanced", tags: ["tag"]),
+                criteria: SearchCriteria(query: "advanced", tags: ["tag"]),
                 createdAt: baseDate
             )
         )

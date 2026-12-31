@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// How a remote video list lays itself out, decided from the list's own width.
-struct HanaVideoListLayout: Equatable {
+struct VideoListLayout: Equatable {
     var width: CGFloat = 0
 
     /// Below this width landscape videos stay as list rows (slab iPhone, Duo outer
@@ -14,22 +14,22 @@ struct HanaVideoListLayout: Equatable {
         width >= Self.gridMinimumWidth
     }
 
-    func columnCount(for style: HanimeInfo.Style) -> Int {
-        HanaCompleteGridRows.columnCount(
+    func columnCount(for style: VideoItem.Style) -> Int {
+        CompleteGridRows.columnCount(
             availableWidth: width - Self.sectionMargins,
             minimumItemWidth: style == .compact
-                ? HanaVideoGridLinks.portraitMinimumWidth
-                : HanaVideoGridLinks.normalMinimumWidth,
-            spacing: HanaVideoGridLinks.columnSpacing
+                ? VideoGridLinks.portraitMinimumWidth
+                : VideoGridLinks.normalMinimumWidth,
+            spacing: VideoGridLinks.columnSpacing
         )
     }
 }
 
-/// A `List` that tells its content how wide it is, so `HanaVideoSections` can pick
+/// A `List` that tells its content how wide it is, so `VideoSections` can pick
 /// rows or cards.
-struct HanaVideoList<Content: View>: View {
-    @State private var layout = HanaVideoListLayout()
-    @ViewBuilder let content: (HanaVideoListLayout) -> Content
+struct VideoList<Content: View>: View {
+    @State private var layout = VideoListLayout()
+    @ViewBuilder let content: (VideoListLayout) -> Content
 
     var body: some View {
         List {
@@ -48,19 +48,19 @@ struct HanaVideoList<Content: View>: View {
 /// The video part of a remote video list: portrait posters as a card grid, then
 /// landscape videos as rows (narrow) or as cards (wide). Card rows sit straight on
 /// the list background; only list rows get the grouped background.
-struct HanaVideoSections<Header: View>: View {
-    let videos: [HanimeInfo]
-    let layout: HanaVideoListLayout
+struct VideoSections<Header: View>: View {
+    let videos: [VideoItem]
+    let layout: VideoListLayout
     /// False when the header has nothing to show this time, so no blank header
     /// row is made (macOS pins it at the top of the list as an empty band).
     var showsHeader = true
     /// Set while the list is picking videos: the same rows and cards stay in
     /// place (so the scroll position holds) and a tap toggles instead of opening.
-    var selection: HanaVideoSelection? = nil
-    var onVideoAppear: (HanimeInfo) -> Void = { _ in }
+    var selection: VideoSelection? = nil
+    var onVideoAppear: (VideoItem) -> Void = { _ in }
     /// Swipe to delete on landscape list rows. Cards have no swipe; lists that
     /// can delete also offer it through their selection mode.
-    var onDelete: (([HanimeInfo]) -> Void)? = nil
+    var onDelete: (([VideoItem]) -> Void)? = nil
     @ViewBuilder var header: () -> Header
 
     var body: some View {
@@ -82,9 +82,9 @@ struct HanaVideoSections<Header: View>: View {
                         videoButton(video, isCard: false) { isSelected in
                             HStack(spacing: 12) {
                                 if let isSelected {
-                                    HanaSelectionMark(isSelected: isSelected)
+                                    SelectionMark(isSelected: isSelected)
                                 }
-                                HanaVideoListRow(info: video)
+                                VideoListRow(info: video)
                             }
                         }
                         .onAppear {
@@ -107,7 +107,7 @@ struct HanaVideoSections<Header: View>: View {
     @ViewBuilder
     private func section<Rows: View>(showsHeader: Bool, @ViewBuilder rows: () -> Rows) -> some View {
         if showsHeader, self.showsHeader, Header.self != EmptyView.self {
-            HanaListSection {
+            ListSection {
                 rows()
             } header: {
                 header()
@@ -122,7 +122,7 @@ struct HanaVideoSections<Header: View>: View {
     /// One list row per grid row, so the list stays lazy and `onVideoAppear`
     /// fires as rows scroll in rather than for the whole grid at once.
     @ViewBuilder
-    private func cardRows(_ videos: [HanimeInfo], columns: Int) -> some View {
+    private func cardRows(_ videos: [VideoItem], columns: Int) -> some View {
         let columns = max(columns, 1)
         let rows = stride(from: 0, to: videos.count, by: columns).map { start in
             Array(videos[start..<min(start + columns, videos.count)])
@@ -134,13 +134,13 @@ struct HanaVideoSections<Header: View>: View {
         sectionCornerSpacer
 
         ForEach(Array(rows.enumerated()), id: \.element.first?.videoCode) { index, row in
-            HStack(alignment: .top, spacing: HanaVideoGridLinks.columnSpacing) {
+            HStack(alignment: .top, spacing: VideoGridLinks.columnSpacing) {
                 ForEach(row) { video in
                     videoButton(video, isCard: true) { isSelected in
-                        HanaVideoGridCard(info: video)
+                        VideoGridCard(info: video)
                             .overlay(alignment: .topLeading) {
                                 if let isSelected {
-                                    HanaSelectionMark(isSelected: isSelected, isOverImage: true)
+                                    SelectionMark(isSelected: isSelected, isOverImage: true)
                                         .padding(8)
                                 }
                             }
@@ -175,7 +175,7 @@ struct HanaVideoSections<Header: View>: View {
     /// selecting, otherwise whether the video is selected.
     @ViewBuilder
     private func videoButton<Label: View>(
-        _ video: HanimeInfo,
+        _ video: VideoItem,
         isCard: Bool,
         @ViewBuilder label: (Bool?) -> Label
     ) -> some View {
@@ -191,14 +191,14 @@ struct HanaVideoSections<Header: View>: View {
             .accessibilityLabel(video.title)
             .accessibilityValue(isSelected ? "已选择" : "未选择")
         } else if isCard {
-            NavigationLink(value: HanaRoute.video(video.videoCode)) {
+            NavigationLink(value: Route.video(video.videoCode)) {
                 label(nil)
             }
             .buttonStyle(.plain)
             // Inside a List every link gets its own chevron otherwise.
             .navigationLinkIndicatorVisibility(.hidden)
         } else {
-            NavigationLink(value: HanaRoute.video(video.videoCode)) {
+            NavigationLink(value: Route.video(video.videoCode)) {
                 label(nil)
             }
         }
@@ -214,13 +214,13 @@ struct HanaVideoSections<Header: View>: View {
     }
 }
 
-extension HanaVideoSections where Header == EmptyView {
+extension VideoSections where Header == EmptyView {
     init(
-        videos: [HanimeInfo],
-        layout: HanaVideoListLayout,
-        selection: HanaVideoSelection? = nil,
-        onVideoAppear: @escaping (HanimeInfo) -> Void = { _ in },
-        onDelete: (([HanimeInfo]) -> Void)? = nil
+        videos: [VideoItem],
+        layout: VideoListLayout,
+        selection: VideoSelection? = nil,
+        onVideoAppear: @escaping (VideoItem) -> Void = { _ in },
+        onDelete: (([VideoItem]) -> Void)? = nil
     ) {
         self.init(videos: videos, layout: layout, selection: selection, onVideoAppear: onVideoAppear, onDelete: onDelete) {
             EmptyView()
@@ -228,16 +228,16 @@ extension HanaVideoSections where Header == EmptyView {
     }
 }
 
-struct HanaVideoSelection {
+struct VideoSelection {
     let selectedCodes: Set<String>
-    let toggle: (HanimeInfo) -> Void
+    let toggle: (VideoItem) -> Void
 }
 
 /// A list section whose title scrolls with its rows. macOS pins section headers
 /// under the toolbar with a blurred fill and a full-width divider, which read as a
 /// second toolbar band (and as a stray line under the first title); there the title
 /// is the section's first row instead. iOS keeps the system header.
-struct HanaListSection<Content: View, Header: View>: View {
+struct ListSection<Content: View, Header: View>: View {
     private let content: Content
     private let header: Header
 

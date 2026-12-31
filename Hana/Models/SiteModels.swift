@@ -1,26 +1,26 @@
 import Foundation
 
-enum HanaRoute: Hashable {
+enum Route: Hashable {
     case video(String)
-    case homeSection(HanimeHomeSection)
-    case search(HanimeSearchCriteria)
-    case lockedSearch(HanimeSearchCriteria)
+    case homeSection(HomeSection)
+    case search(SearchCriteria)
+    case lockedSearch(SearchCriteria)
     case watchHistory
     case watchLater
     case playlists
-    case remotePlaylist(HanimePlaylistSummary)
+    case remotePlaylist(PlaylistSummary)
     case downloads
     case settings
 }
 
-struct HanimeSearchOption: Identifiable, Hashable, Sendable {
+struct SearchOption: Identifiable, Hashable, Sendable {
     var id: String { value ?? title }
 
     let title: String
     let value: String?
 }
 
-struct HanimeSearchCriteria: Hashable, Codable, Sendable {
+struct SearchCriteria: Hashable, Codable, Sendable {
     var query: String = ""
     var genre: String?
     var sort: String?
@@ -31,18 +31,18 @@ struct HanimeSearchCriteria: Hashable, Codable, Sendable {
     var tags: [String] = []
     var brands: [String] = []
 
-    static let empty = HanimeSearchCriteria()
+    static let empty = SearchCriteria()
 
-    static func tag(_ tag: String) -> HanimeSearchCriteria {
-        HanimeSearchCriteria(tags: [tag])
+    static func tag(_ tag: String) -> SearchCriteria {
+        SearchCriteria(tags: [tag])
     }
 
-    static func artist(name: String, genre: String?) -> HanimeSearchCriteria {
-        HanimeSearchCriteria(query: name, genre: genre)
+    static func artist(name: String, genre: String?) -> SearchCriteria {
+        SearchCriteria(query: name, genre: genre)
     }
 
-    static func genre(_ genre: String) -> HanimeSearchCriteria {
-        HanimeSearchCriteria(genre: genre)
+    static func genre(_ genre: String) -> SearchCriteria {
+        SearchCriteria(genre: genre)
     }
 
     var isEmpty: Bool {
@@ -88,7 +88,7 @@ struct HanimeSearchCriteria: Hashable, Codable, Sendable {
             items.append("时长：\(duration)")
         }
         let visibleTags = criteria.tags.filter { tag in
-            criteria.query.isEmpty || !HanimeSearchOptionCatalog.tagSearchKey(tag, matches: criteria.query)
+            criteria.query.isEmpty || !SearchOptionCatalog.tagSearchKey(tag, matches: criteria.query)
         }
         if !visibleTags.isEmpty {
             items.append("标签：\(visibleTags.joined(separator: "、"))")
@@ -111,15 +111,15 @@ struct HanimeSearchCriteria: Hashable, Codable, Sendable {
             || !criteria.brands.isEmpty
     }
 
-    func applyingLockedQuery(_ lockedQuery: String?) -> HanimeSearchCriteria {
+    func applyingLockedQuery(_ lockedQuery: String?) -> SearchCriteria {
         guard let lockedQuery else { return normalized() }
         var criteria = normalized()
         criteria.query = lockedQuery
         return criteria.normalized()
     }
 
-    func normalized() -> HanimeSearchCriteria {
-        HanimeSearchCriteria(
+    func normalized() -> SearchCriteria {
+        SearchCriteria(
             query: query.trimmingCharacters(in: .whitespacesAndNewlines),
             genre: normalizedOptional(genre),
             sort: normalizedOptional(sort),
@@ -187,20 +187,20 @@ struct HanimeSearchCriteria: Hashable, Codable, Sendable {
         return String(data: data, encoding: .utf8)
     }
 
-    static func decoded(from json: String) -> HanimeSearchCriteria? {
+    static func decoded(from json: String) -> SearchCriteria? {
         guard let data = json.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(HanimeSearchCriteria.self, from: data).normalized()
+        return try? JSONDecoder().decode(SearchCriteria.self, from: data).normalized()
     }
 }
 
-extension HanimeSearchOption {
-    static let genres: [HanimeSearchOption] = HanimeSearchOptionCatalog.genres
-    static let sortOptions: [HanimeSearchOption] = HanimeSearchOptionCatalog.sortOptions
-    static let dateOptions: [HanimeSearchOption] = HanimeSearchOptionCatalog.dateOptions
-    static let durationOptions: [HanimeSearchOption] = HanimeSearchOptionCatalog.durationOptions
+extension SearchOption {
+    static let genres: [SearchOption] = SearchOptionCatalog.genres
+    static let sortOptions: [SearchOption] = SearchOptionCatalog.sortOptions
+    static let dateOptions: [SearchOption] = SearchOptionCatalog.dateOptions
+    static let durationOptions: [SearchOption] = SearchOptionCatalog.durationOptions
 }
 
-struct HanimeBanner: Identifiable, Hashable, Sendable {
+struct HomeBanner: Identifiable, Hashable, Sendable {
     var id: String { videoCode ?? title }
 
     let title: String
@@ -209,31 +209,31 @@ struct HanimeBanner: Identifiable, Hashable, Sendable {
     let videoCode: String?
 }
 
-struct HanimeHomeSection: Identifiable, Hashable, Sendable {
+struct HomeSection: Identifiable, Hashable, Sendable {
     var id: String { key }
 
     let key: String
     let title: String
-    let videos: [HanimeInfo]
+    let videos: [VideoItem]
 }
 
-struct HanimeHomePage: Hashable, Sendable {
-    let banner: HanimeBanner?
-    let sections: [HanimeHomeSection]
+struct HomePage: Hashable, Sendable {
+    let banner: HomeBanner?
+    let sections: [HomeSection]
 }
 
-struct HanimeUserProfile: Hashable, Sendable {
+struct UserProfile: Hashable, Sendable {
     let id: String
     let username: String
     let avatarURL: URL?
 }
 
-enum HanimeMyListKind: String, Hashable, Sendable {
+enum MyListKind: String, Hashable, Sendable {
     case favorites = "likes"
     case watchLater = "saves"
 }
 
-struct HanimeInfo: Identifiable, Hashable, Sendable {
+struct VideoItem: Identifiable, Hashable, Sendable {
     enum Style: String, Codable, Sendable {
         case normal
         case compact
@@ -252,8 +252,8 @@ struct HanimeInfo: Identifiable, Hashable, Sendable {
     /// 自定义播放清单里的条目 ID（卡片 id="playlist-item-<ID>"），删除条目时使用。
     var playlistItemID: String? = nil
 
-    static let placeholders: [HanimeInfo] = [
-        HanimeInfo(
+    static let placeholders: [VideoItem] = [
+        VideoItem(
             title: "等待首页解析",
             coverURL: nil,
             videoCode: "placeholder-home",
@@ -266,21 +266,21 @@ struct HanimeInfo: Identifiable, Hashable, Sendable {
     ]
 }
 
-extension Sequence where Element == HanimeInfo {
-    func deduplicatedByVideoCode() -> [HanimeInfo] {
+extension Sequence where Element == VideoItem {
+    func deduplicatedByVideoCode() -> [VideoItem] {
         var seen = Set<String>()
         return filter { seen.insert($0.videoCode).inserted }
     }
 }
 
-struct HanimeAccountVideoList: Hashable, Sendable {
-    let videos: [HanimeInfo]
+struct AccountVideoList: Hashable, Sendable {
+    let videos: [VideoItem]
     let description: String?
     let csrfToken: String?
     let maxPage: Int
 }
 
-struct HanimePlaylistSummary: Identifiable, Hashable, Sendable {
+struct PlaylistSummary: Identifiable, Hashable, Sendable {
     var id: String { listCode }
 
     let listCode: String
@@ -289,13 +289,13 @@ struct HanimePlaylistSummary: Identifiable, Hashable, Sendable {
     let coverURL: URL?
 }
 
-struct HanimePlaylistsPage: Hashable, Sendable {
-    let playlists: [HanimePlaylistSummary]
+struct PlaylistsPage: Hashable, Sendable {
+    let playlists: [PlaylistSummary]
     let csrfToken: String?
     let maxPage: Int
 }
 
-struct HanimeSubscriptionArtist: Identifiable, Hashable, Sendable {
+struct SubscriptionArtist: Identifiable, Hashable, Sendable {
     var id: String { artistID ?? name }
 
     let name: String
@@ -308,14 +308,14 @@ struct HanimeSubscriptionArtist: Identifiable, Hashable, Sendable {
     }
 }
 
-struct HanimeSubscriptionsPage: Hashable, Sendable {
-    let artists: [HanimeSubscriptionArtist]
-    let videos: [HanimeInfo]
+struct SubscriptionsPage: Hashable, Sendable {
+    let artists: [SubscriptionArtist]
+    let videos: [VideoItem]
     let csrfToken: String?
     let maxPage: Int
 }
 
-struct HanimeArtist: Identifiable, Hashable, Sendable {
+struct Artist: Identifiable, Hashable, Sendable {
     struct Subscription: Hashable, Sendable {
         let userID: String
         let artistID: String
@@ -334,7 +334,7 @@ struct HanimeArtist: Identifiable, Hashable, Sendable {
     }
 }
 
-struct HanimeVideoListState: Hashable, Sendable {
+struct VideoListState: Hashable, Sendable {
     struct Playlist: Identifiable, Hashable, Sendable {
         var id: String { code }
 
@@ -348,16 +348,16 @@ struct HanimeVideoListState: Hashable, Sendable {
     var playlists: [Playlist]
 }
 
-struct HanimeVideoSeries: Hashable, Sendable {
+struct VideoSeries: Hashable, Sendable {
     let title: String?
-    let videos: [HanimeSeriesVideo]
+    let videos: [SeriesVideo]
 
     var currentVideoCode: String? {
         videos.first(where: \.isCurrent)?.videoCode
     }
 }
 
-struct HanimeSeriesVideo: Identifiable, Hashable, Sendable {
+struct SeriesVideo: Identifiable, Hashable, Sendable {
     var id: String { videoCode }
 
     let videoCode: String
@@ -389,7 +389,7 @@ struct ResolutionLink: Identifiable, Hashable, Sendable {
     }
 }
 
-struct HanimeVideo: Identifiable, Hashable, Sendable {
+struct Video: Identifiable, Hashable, Sendable {
     var id: String { videoCode }
 
     let videoCode: String
@@ -401,20 +401,20 @@ struct HanimeVideo: Identifiable, Hashable, Sendable {
     let views: String?
     let tags: [String]
     let resolutions: [ResolutionLink]
-    let relatedVideos: [HanimeInfo]
-    let series: HanimeVideoSeries?
+    let relatedVideos: [VideoItem]
+    let series: VideoSeries?
     let originalComicURL: URL?
     let favoriteCount: Int?
     let isFavorite: Bool
     let csrfToken: String?
     let currentUserID: String?
-    let artist: HanimeArtist?
-    let listState: HanimeVideoListState?
+    let artist: Artist?
+    let listState: VideoListState?
 }
 
-extension HanimeVideo {
-    func updatingFavorite(isFavorite: Bool, favoriteCount: Int?) -> HanimeVideo {
-        HanimeVideo(
+extension Video {
+    func updatingFavorite(isFavorite: Bool, favoriteCount: Int?) -> Video {
+        Video(
             videoCode: videoCode,
             title: title,
             coverURL: coverURL,
@@ -437,7 +437,7 @@ extension HanimeVideo {
     }
 }
 
-struct HanimeCommentPost: Hashable, Sendable {
+struct CommentPost: Hashable, Sendable {
     let foreignID: String?
     let isPositive: Bool
     let likeUserID: String?
@@ -447,7 +447,7 @@ struct HanimeCommentPost: Hashable, Sendable {
     var unlikeCommentStatus: Bool
 }
 
-struct HanimeComment: Identifiable, Hashable, Sendable {
+struct Comment: Identifiable, Hashable, Sendable {
     var id: String {
         commentID ?? post.foreignID ?? "\(username)-\(date)-\(content)"
     }
@@ -461,22 +461,22 @@ struct HanimeComment: Identifiable, Hashable, Sendable {
     let hasMoreReplies: Bool
     let replyCount: Int?
     var commentID: String?
-    var post: HanimeCommentPost
+    var post: CommentPost
     let reportableID: String?
     let reportableType: String?
 
     var isLiked: Bool { post.likeCommentStatus }
     var isDisliked: Bool { post.unlikeCommentStatus }
 
-    func toggledLike() -> HanimeComment {
+    func toggledLike() -> Comment {
         toggledReaction(isPositive: true)
     }
 
-    func toggledDislike() -> HanimeComment {
+    func toggledDislike() -> Comment {
         toggledReaction(isPositive: false)
     }
 
-    private func toggledReaction(isPositive: Bool) -> HanimeComment {
+    private func toggledReaction(isPositive: Bool) -> Comment {
         var copy = self
         let count = copy.thumbUp ?? 0
         if isPositive {
@@ -502,8 +502,8 @@ struct HanimeComment: Identifiable, Hashable, Sendable {
     }
 }
 
-struct HanimeCommentsPage: Hashable, Sendable {
-    var comments: [HanimeComment]
+struct CommentsPage: Hashable, Sendable {
+    var comments: [Comment]
     let currentUserID: String?
     let csrfToken: String?
     /// 网站分批返回评论（每批 100 条）；非 nil 表示还有下一批，值为请求用的 offset。
@@ -512,7 +512,7 @@ struct HanimeCommentsPage: Hashable, Sendable {
     var hasMore: Bool { nextOffset != nil }
 
     /// 追加下一批评论，按 id 去重并保留先出现的那条。
-    func appending(_ next: HanimeCommentsPage) -> HanimeCommentsPage {
+    func appending(_ next: CommentsPage) -> CommentsPage {
         var copy = self
         var seen = Set(comments.map(\.id))
         let added = next.comments.filter { seen.insert($0.id).inserted }

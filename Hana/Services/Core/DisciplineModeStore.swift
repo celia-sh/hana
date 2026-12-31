@@ -36,14 +36,14 @@ final class DisciplineModeStore {
     func activate(_ configuration: DisciplineModeConfiguration) {
         self.configuration = configuration
         if let data = try? encoder.encode(configuration) {
-            defaults.set(data, forKey: HanaSettingsKey.disciplineModeConfiguration)
+            defaults.set(data, forKey: SettingsKey.disciplineModeConfiguration)
         }
         refresh()
     }
 
     func clear() {
         configuration = nil
-        defaults.removeObject(forKey: HanaSettingsKey.disciplineModeConfiguration)
+        defaults.removeObject(forKey: SettingsKey.disciplineModeConfiguration)
         refresh()
     }
 
@@ -61,7 +61,7 @@ final class DisciplineModeStore {
     }
 
     private static func loadConfiguration(defaults: UserDefaults, decoder: JSONDecoder) -> DisciplineModeConfiguration? {
-        guard let data = defaults.data(forKey: HanaSettingsKey.disciplineModeConfiguration) else {
+        guard let data = defaults.data(forKey: SettingsKey.disciplineModeConfiguration) else {
             return nil
         }
         return try? decoder.decode(DisciplineModeConfiguration.self, from: data)

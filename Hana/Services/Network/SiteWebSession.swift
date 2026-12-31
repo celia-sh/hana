@@ -90,7 +90,7 @@ private struct CloudflareWaiter {
 }
 
 @Observable
-final class SiteWebSession: HanaCloudflareChallengeResolving {
+final class SiteWebSession: CloudflareChallengeResolving {
     let baseURL: URL
     var activeFlow: SiteWebFlow?
     var lastSyncedCookieCount = 0
@@ -106,7 +106,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
     var avatarURLString: String?
 
     private let defaults: UserDefaults
-    private let cookieStore: HanaSessionCookieStore
+    private let cookieStore: SessionCookieStore
     private let now: () -> Date
     private let cloudflareWebInvalidator: (() async -> Void)?
     private var cloudflarePreparationID: UUID?
@@ -149,7 +149,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
     }
 
     private var canReadLegacyKeys: Bool {
-        baseURL.host() == URL(string: HanaSiteBaseURL.defaultValue)?.host()
+        baseURL.host() == URL(string: SiteBaseURL.defaultValue)?.host()
     }
 
     var hasStoredCookies: Bool {
@@ -194,7 +194,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
     init(
         baseURL: URL,
         defaults: UserDefaults = .standard,
-        cookieStore: HanaSessionCookieStore,
+        cookieStore: SessionCookieStore,
         now: @escaping () -> Date = Date.init,
         cloudflareWebInvalidator: (() async -> Void)? = nil
     ) {
@@ -203,7 +203,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
         self.cookieStore = cookieStore
         self.now = now
         self.cloudflareWebInvalidator = cloudflareWebInvalidator
-        let legacyHost = baseURL.host() == URL(string: HanaSiteBaseURL.defaultValue)?.host()
+        let legacyHost = baseURL.host() == URL(string: SiteBaseURL.defaultValue)?.host()
         let keySuffix = Self.keySuffix(for: baseURL)
         let isLoggedInKey = Self.scopedKey("isLoggedIn", suffix: keySuffix)
         let userIDKey = Self.scopedKey("userID", suffix: keySuffix)
@@ -224,7 +224,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
 
     @discardableResult
     func handle(_ error: Error) -> Bool {
-        if case HanaNetworkError.cloudflareChallenge(let url) = error {
+        if case NetworkError.cloudflareChallenge(let url) = error {
             Task { await requestCloudflareVerification(url) }
             return true
         }
@@ -236,7 +236,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
             || (error as? URLError)?.code == .cancelled {
             return true
         }
-        guard let networkError = error as? HanaNetworkError else { return false }
+        guard let networkError = error as? NetworkError else { return false }
         switch networkError {
         case .cloudflareChallenge,
              .cloudflareVerificationCancelled,
@@ -405,7 +405,7 @@ final class SiteWebSession: HanaCloudflareChallengeResolving {
         sync(cookies: cookies, acceptsCloudflareClearance: false)
     }
 
-    func updateLoginState(user: HanimeUserProfile?) {
+    func updateLoginState(user: UserProfile?) {
         guard let user else {
             isLoggedIn = false
             userID = nil

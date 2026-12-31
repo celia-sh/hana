@@ -51,12 +51,12 @@ struct HKeyframeEditSheet: View {
             .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaSheetActionButton(title: "保存", systemImage: "checkmark") {
+                    SheetActionButton(title: "保存", systemImage: "checkmark") {
                         save()
                     }
                     .disabled(positionMilliseconds < 0)

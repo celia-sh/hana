@@ -1,30 +1,30 @@
 import Foundation
 
-struct HanimeSearchOptionSection: Identifiable, Hashable, Sendable {
+struct SearchOptionSection: Identifiable, Hashable, Sendable {
     var id: String { title }
 
     let title: String
-    let options: [HanimeSearchOption]
+    let options: [SearchOption]
 }
 
-enum HanimeSearchOptionCatalog {
-    static let genres: [HanimeSearchOption] = nonEmpty(loadOptions(named: "genre"), fallback: fallbackGenres)
-    static let sortOptions: [HanimeSearchOption] = nonEmpty(loadOptions(named: "sort_option"), fallback: fallbackSortOptions)
-    static let dateOptions: [HanimeSearchOption] = nonEmpty(loadOptions(named: "release_date"), fallback: fallbackDateOptions)
-    static let durationOptions: [HanimeSearchOption] = nonEmpty(loadOptions(named: "duration"), fallback: fallbackDurationOptions)
-    static let tagSections: [HanimeSearchOptionSection] = loadTagSections()
-    static let brandSections: [HanimeSearchOptionSection] = [
-        HanimeSearchOptionSection(title: "厂商", options: loadOptions(named: "brands"))
+enum SearchOptionCatalog {
+    static let genres: [SearchOption] = nonEmpty(loadOptions(named: "genre"), fallback: fallbackGenres)
+    static let sortOptions: [SearchOption] = nonEmpty(loadOptions(named: "sort_option"), fallback: fallbackSortOptions)
+    static let dateOptions: [SearchOption] = nonEmpty(loadOptions(named: "release_date"), fallback: fallbackDateOptions)
+    static let durationOptions: [SearchOption] = nonEmpty(loadOptions(named: "duration"), fallback: fallbackDurationOptions)
+    static let tagSections: [SearchOptionSection] = loadTagSections()
+    static let brandSections: [SearchOptionSection] = [
+        SearchOptionSection(title: "厂商", options: loadOptions(named: "brands"))
     ]
 
-    static func searchCriteria(forDetailTag label: String) -> HanimeSearchCriteria {
+    static func searchCriteria(forDetailTag label: String) -> SearchCriteria {
         let tag = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tag.isEmpty else { return .empty }
 
         if let searchKey = tagSearchKey(matching: tag) {
-            return HanimeSearchCriteria(query: tag, tags: [searchKey])
+            return SearchCriteria(query: tag, tags: [searchKey])
         }
-        return HanimeSearchCriteria(query: tag)
+        return SearchCriteria(query: tag)
     }
 
     static func tagSearchKey(matching label: String?) -> String? {
@@ -52,17 +52,17 @@ enum HanimeSearchOptionCatalog {
         return false
     }
 
-    private static func nonEmpty(_ options: [HanimeSearchOption], fallback: [HanimeSearchOption]) -> [HanimeSearchOption] {
+    private static func nonEmpty(_ options: [SearchOption], fallback: [SearchOption]) -> [SearchOption] {
         options.isEmpty ? fallback : options
     }
 
-    private static func loadTagSections() -> [HanimeSearchOptionSection] {
+    private static func loadTagSections() -> [SearchOptionSection] {
         guard let data = data(named: "tags") else { return [] }
         do {
             let resource = try JSONDecoder().decode([String: [SearchOptionResource]].self, from: data)
             return tagSectionOrder.compactMap { key, title in
                 guard let options = resource[key] else { return nil }
-                return HanimeSearchOptionSection(title: title, options: options.compactMap(\.option))
+                return SearchOptionSection(title: title, options: options.compactMap(\.option))
             }
         } catch {
             return []
@@ -79,7 +79,7 @@ enum HanimeSearchOptionCatalog {
         }
     }
 
-    private static func loadOptions(named name: String) -> [HanimeSearchOption] {
+    private static func loadOptions(named name: String) -> [SearchOption] {
         loadResources(named: name).compactMap(\.option)
     }
 
@@ -129,57 +129,57 @@ enum HanimeSearchOptionCatalog {
         ("sex_positions", "姿势")
     ]
 
-    private static let fallbackGenres: [HanimeSearchOption] = [
-        HanimeSearchOption(title: "里番", value: "裏番"),
-        HanimeSearchOption(title: "泡面番", value: "泡麵番"),
-        HanimeSearchOption(title: "Motion Anime", value: "Motion Anime"),
-        HanimeSearchOption(title: "3D 动画", value: "3DCG"),
-        HanimeSearchOption(title: "2.5D", value: "2.5D"),
-        HanimeSearchOption(title: "2D 动画", value: "2D動畫"),
-        HanimeSearchOption(title: "AI 生成", value: "AI生成"),
-        HanimeSearchOption(title: "MMD", value: "MMD"),
-        HanimeSearchOption(title: "Cosplay", value: "Cosplay")
+    private static let fallbackGenres: [SearchOption] = [
+        SearchOption(title: "里番", value: "裏番"),
+        SearchOption(title: "泡面番", value: "泡麵番"),
+        SearchOption(title: "Motion Anime", value: "Motion Anime"),
+        SearchOption(title: "3D 动画", value: "3DCG"),
+        SearchOption(title: "2.5D", value: "2.5D"),
+        SearchOption(title: "2D 动画", value: "2D動畫"),
+        SearchOption(title: "AI 生成", value: "AI生成"),
+        SearchOption(title: "MMD", value: "MMD"),
+        SearchOption(title: "Cosplay", value: "Cosplay")
     ]
 
-    private static let avFallbackGenres: [HanimeSearchOption] = [
-        HanimeSearchOption(title: "日本AV", value: "日本AV"),
-        HanimeSearchOption(title: "素人业余", value: "素人業餘"),
-        HanimeSearchOption(title: "高清无码", value: "高清無碼"),
-        HanimeSearchOption(title: "AI解码", value: "AI解碼"),
-        HanimeSearchOption(title: "国产AV", value: "國產AV"),
-        HanimeSearchOption(title: "国产素人", value: "國產素人")
+    private static let avFallbackGenres: [SearchOption] = [
+        SearchOption(title: "日本AV", value: "日本AV"),
+        SearchOption(title: "素人业余", value: "素人業餘"),
+        SearchOption(title: "高清无码", value: "高清無碼"),
+        SearchOption(title: "AI解码", value: "AI解碼"),
+        SearchOption(title: "国产AV", value: "國產AV"),
+        SearchOption(title: "国产素人", value: "國產素人")
     ]
 
-    private static let fallbackSortOptions: [HanimeSearchOption] = [
-        HanimeSearchOption(title: "最新上市", value: "最新上市"),
-        HanimeSearchOption(title: "最新上传", value: "最新上傳"),
-        HanimeSearchOption(title: "本日排行", value: "本日排行"),
-        HanimeSearchOption(title: "本周排行", value: "本週排行"),
-        HanimeSearchOption(title: "本月排行", value: "本月排行"),
-        HanimeSearchOption(title: "观看次数", value: "觀看次數"),
-        HanimeSearchOption(title: "点赞比例", value: "讚好比例"),
-        HanimeSearchOption(title: "他们在看", value: "他們在看"),
-        HanimeSearchOption(title: "时长最长", value: "時長最長")
+    private static let fallbackSortOptions: [SearchOption] = [
+        SearchOption(title: "最新上市", value: "最新上市"),
+        SearchOption(title: "最新上传", value: "最新上傳"),
+        SearchOption(title: "本日排行", value: "本日排行"),
+        SearchOption(title: "本周排行", value: "本週排行"),
+        SearchOption(title: "本月排行", value: "本月排行"),
+        SearchOption(title: "观看次数", value: "觀看次數"),
+        SearchOption(title: "点赞比例", value: "讚好比例"),
+        SearchOption(title: "他们在看", value: "他們在看"),
+        SearchOption(title: "时长最长", value: "時長最長")
     ]
 
-    private static let fallbackDateOptions: [HanimeSearchOption] = [
-        HanimeSearchOption(title: "过去 24 小时", value: "過去 24 小時"),
-        HanimeSearchOption(title: "过去 2 天", value: "過去 2 天"),
-        HanimeSearchOption(title: "过去 1 周", value: "過去 1 週"),
-        HanimeSearchOption(title: "过去 1 个月", value: "過去 1 個月"),
-        HanimeSearchOption(title: "过去 3 个月", value: "過去 3 個月"),
-        HanimeSearchOption(title: "过去 1 年", value: "過去 1 年")
+    private static let fallbackDateOptions: [SearchOption] = [
+        SearchOption(title: "过去 24 小时", value: "過去 24 小時"),
+        SearchOption(title: "过去 2 天", value: "過去 2 天"),
+        SearchOption(title: "过去 1 周", value: "過去 1 週"),
+        SearchOption(title: "过去 1 个月", value: "過去 1 個月"),
+        SearchOption(title: "过去 3 个月", value: "過去 3 個月"),
+        SearchOption(title: "过去 1 年", value: "過去 1 年")
     ]
 
-    private static let fallbackDurationOptions: [HanimeSearchOption] = [
-        HanimeSearchOption(title: "1 分钟以上", value: "1 分鐘 +"),
-        HanimeSearchOption(title: "5 分钟以上", value: "5 分鐘 +"),
-        HanimeSearchOption(title: "10 分钟以上", value: "10 分鐘 +"),
-        HanimeSearchOption(title: "20 分钟以上", value: "20 分鐘 +"),
-        HanimeSearchOption(title: "30 分钟以上", value: "30 分鐘 +"),
-        HanimeSearchOption(title: "60 分钟以上", value: "60 分鐘 +"),
-        HanimeSearchOption(title: "0 到 10 分钟", value: "0 - 10 分鐘"),
-        HanimeSearchOption(title: "0 到 20 分钟", value: "0 - 20 分鐘")
+    private static let fallbackDurationOptions: [SearchOption] = [
+        SearchOption(title: "1 分钟以上", value: "1 分鐘 +"),
+        SearchOption(title: "5 分钟以上", value: "5 分鐘 +"),
+        SearchOption(title: "10 分钟以上", value: "10 分鐘 +"),
+        SearchOption(title: "20 分钟以上", value: "20 分鐘 +"),
+        SearchOption(title: "30 分钟以上", value: "30 分鐘 +"),
+        SearchOption(title: "60 分钟以上", value: "60 分鐘 +"),
+        SearchOption(title: "0 到 10 分钟", value: "0 - 10 分鐘"),
+        SearchOption(title: "0 到 20 分钟", value: "0 - 20 分鐘")
     ]
 
     fileprivate static func normalizedLookupText(_ text: String) -> String {
@@ -199,18 +199,18 @@ private struct SearchOptionResource: Decodable {
         case searchKey = "search_key"
     }
 
-    var option: HanimeSearchOption? {
+    var option: SearchOption? {
         let title = lang?.simplifiedChinese
             ?? lang?.traditionalChinese
             ?? lang?.english
             ?? name
             ?? searchKey
         guard let title, !title.isEmpty else { return nil }
-        return HanimeSearchOption(title: title, value: searchKey ?? name ?? title)
+        return SearchOption(title: title, value: searchKey ?? name ?? title)
     }
 
     func matches(_ value: String) -> Bool {
-        let normalizedValue = HanimeSearchOptionCatalog.normalizedLookupText(value)
+        let normalizedValue = SearchOptionCatalog.normalizedLookupText(value)
         return [
             lang?.simplifiedChinese,
             lang?.traditionalChinese,
@@ -219,7 +219,7 @@ private struct SearchOptionResource: Decodable {
             searchKey
         ].contains { candidate in
             guard let candidate else { return false }
-            return HanimeSearchOptionCatalog.normalizedLookupText(candidate) == normalizedValue
+            return SearchOptionCatalog.normalizedLookupText(candidate) == normalizedValue
         }
     }
 

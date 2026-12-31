@@ -4,7 +4,7 @@ import Testing
 @testable import Hana
 
 @Suite("Favorite repository", .serialized)
-struct HanimeFavoriteRepositoryTests {
+struct FavoriteRepositoryTests {
     @Test("successful favorite changes update the cached video and revision")
     @MainActor
     func successfulFavoriteChanges() async throws {
@@ -71,7 +71,7 @@ struct HanimeFavoriteRepositoryTests {
             try await repository.setVideoFavorite(video: video, shouldFavorite: true)
             Issue.record("The favorite request unexpectedly succeeded")
         } catch {
-            #expect(error is HanaNetworkError)
+            #expect(error is NetworkError)
         }
 
         let cached = try #require(repository.cachedVideo(code: "9001"))
@@ -136,7 +136,7 @@ struct HanimeFavoriteRepositoryTests {
         html: String,
         postStatusCode: Int,
         deleteResponseData: Data? = nil
-    ) throws -> (HanimeRepository, URLSession) {
+    ) throws -> (SiteRepository, URLSession) {
         FavoriteRepositoryURLProtocol.reset(
             responseData: Data(html.utf8),
             postStatusCode: postStatusCode,
@@ -147,19 +147,19 @@ struct HanimeFavoriteRepositoryTests {
         configuration.protocolClasses = [FavoriteRepositoryURLProtocol.self]
         let session = URLSession(configuration: configuration)
         let baseURL = try #require(URL(string: "https://example.invalid/"))
-        let defaults = try #require(UserDefaults(suiteName: "HanimeFavoriteRepositoryTests.\(UUID().uuidString)"))
-        let cookieStore = HanaSessionCookieStore(
+        let defaults = try #require(UserDefaults(suiteName: "FavoriteRepositoryTests.\(UUID().uuidString)"))
+        let cookieStore = SessionCookieStore(
             credentialStore: FavoriteRepositoryCredentialStore(),
             defaults: defaults
         )
         return (
-            HanimeRepository(
-                httpClient: HanaHTTPClient(
+            SiteRepository(
+                httpClient: HTTPClient(
                     baseURL: baseURL,
                     sessionCookieStore: cookieStore,
                     session: session
                 ),
-                parser: HanimeHTMLParser(baseURL: baseURL)
+                parser: SiteHTMLParser(baseURL: baseURL)
             ),
             session
         )
@@ -183,7 +183,7 @@ struct HanimeFavoriteRepositoryTests {
     }
 }
 
-private struct FavoriteRepositoryCredentialStore: HanaCredentialStore {
+private struct FavoriteRepositoryCredentialStore: CredentialStore {
     func data(for account: String) throws -> Data? { nil }
     func set(_ data: Data, for account: String) throws {}
     func removeData(for account: String) throws {}

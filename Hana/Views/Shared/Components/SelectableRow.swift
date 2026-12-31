@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HanaSelectableRow<Content: View>: View {
+struct SelectableRow<Content: View>: View {
     let isSelected: Bool
     let accessibilityLabel: String
     let action: () -> Void
@@ -9,7 +9,7 @@ struct HanaSelectableRow<Content: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 12) {
-                HanaSelectionMark(isSelected: isSelected)
+                SelectionMark(isSelected: isSelected)
 
                 content()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -23,7 +23,7 @@ struct HanaSelectableRow<Content: View>: View {
 }
 
 /// The circle / checkmark shown on items while a list is selecting.
-struct HanaSelectionMark: View {
+struct SelectionMark: View {
     let isSelected: Bool
     /// On a cover image: a white ring with a soft shadow, and a white tick on
     /// the accent fill once selected, so it reads on any picture.

@@ -2,15 +2,15 @@ import SwiftData
 import SwiftUI
 
 struct HKeyframeSettingsScreen: View {
-    @AppStorage(HanaSettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
-    @AppStorage(HanaSettingsKey.hKeyframeCountdownSeconds) private var countdownSeconds = 10
-    @AppStorage(HanaSettingsKey.hKeyframeShowPrompt) private var showPrompt = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
-    @AppStorage(HanaSettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
+    @AppStorage(SettingsKey.hKeyframesEnabled) private var hKeyframesEnabled = true
+    @AppStorage(SettingsKey.hKeyframeCountdownSeconds) private var countdownSeconds = 10
+    @AppStorage(SettingsKey.hKeyframeShowPrompt) private var showPrompt = true
+    @AppStorage(SettingsKey.sharedHKeyframesEnabled) private var sharedEnabled = true
+    @AppStorage(SettingsKey.sharedHKeyframesPreferred) private var sharedPreferred = false
     @Query(sort: \HKeyframeRecord.updatedAt, order: .reverse) private var localRecords: [HKeyframeRecord]
 
     private var sharedCount: Int {
-        HanaHKeyframeLibrary.allSharedRecords().count
+        HKeyframeLibrary.allSharedRecords().count
     }
 
     var body: some View {
@@ -74,9 +74,9 @@ private struct SharedHKeyframeLibraryScreen: View {
     @State private var query = ""
     @State private var targetGroupID: String?
 
-    private var records: [HanaSharedHKeyframeRecord] {
+    private var records: [SharedHKeyframeRecord] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let allRecords = HanaHKeyframeLibrary.allSharedRecords()
+        let allRecords = HKeyframeLibrary.allSharedRecords()
         guard !text.isEmpty else { return allRecords }
         return allRecords.filter { record in
             record.title.localizedStandardContains(text)
@@ -113,7 +113,7 @@ private struct SharedHKeyframeLibraryScreen: View {
                     ForEach(groups) { group in
                         Section {
                             ForEach(group.records) { record in
-                                NavigationLink(value: HanaRoute.video(record.videoCode)) {
+                                NavigationLink(value: Route.video(record.videoCode)) {
                                     SharedHKeyframeRecordRow(record: record)
                                 }
                             }
@@ -149,11 +149,11 @@ private struct SharedHKeyframeLibraryScreen: View {
 private struct SharedHKeyframeGroup: Identifiable {
     var id: String { title }
     let title: String
-    let records: [HanaSharedHKeyframeRecord]
+    let records: [SharedHKeyframeRecord]
 }
 
 private struct SharedHKeyframeRecordRow: View {
-    let record: HanaSharedHKeyframeRecord
+    let record: SharedHKeyframeRecord
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

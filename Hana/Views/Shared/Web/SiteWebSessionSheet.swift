@@ -42,11 +42,11 @@ struct SiteWebSessionSheet: View {
             .hanaSheetChrome(title: flow.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel, action: onCancel)
+                    SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel, action: onCancel)
                 }
                 if flow.kind == .login {
                     ToolbarItem(placement: .confirmationAction) {
-                        HanaSheetActionButton(title: "完成", systemImage: "checkmark") {
+                        SheetActionButton(title: "完成", systemImage: "checkmark") {
                             onComplete(cookies)
                         }
                     }
@@ -57,7 +57,7 @@ struct SiteWebSessionSheet: View {
 }
 
 private struct SiteCloudflareFlowPresenter: ViewModifier {
-    @Environment(HanaServices.self) private var services
+    @Environment(AppServices.self) private var services
 
     func body(content: Content) -> some View {
         let flow = Binding<SiteWebFlow?>(
@@ -107,7 +107,7 @@ struct SiteWebView: UIViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = HanaHTTPClient.userAgent
+        webView.customUserAgent = HTTPClient.userAgent
         webView.navigationDelegate = context.coordinator
         webView.load(URLRequest(url: flow.url))
         return webView
@@ -140,7 +140,7 @@ struct SiteWebView: NSViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = HanaHTTPClient.userAgent
+        webView.customUserAgent = HTTPClient.userAgent
         webView.navigationDelegate = context.coordinator
         webView.load(URLRequest(url: flow.url))
         return webView

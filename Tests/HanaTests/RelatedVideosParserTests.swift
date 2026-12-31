@@ -4,7 +4,7 @@ import Testing
 @testable import Hana
 
 @Suite("Related videos parser")
-struct HanimeRelatedVideosParserTests {
+struct RelatedVideosParserTests {
     @Test("normal related cards preserve metadata")
     func normalRelatedCards() throws {
         let videos = try parseFixture("related-videos-normal")
@@ -53,7 +53,7 @@ struct HanimeRelatedVideosParserTests {
         #expect(video.style == .compact)
     }
 
-    private func parseFixture(_ name: String) throws -> [HanimeInfo] {
+    private func parseFixture(_ name: String) throws -> [VideoItem] {
         let baseURL = try #require(URL(string: "https://example.invalid/"))
         let fixtureURL = try #require(
             Bundle(for: RelatedVideosFixtureBundleToken.self).url(
@@ -62,7 +62,7 @@ struct HanimeRelatedVideosParserTests {
             )
         )
         let html = try String(contentsOf: fixtureURL, encoding: .utf8)
-        return try HanimeHTMLParser(baseURL: baseURL)
+        return try SiteHTMLParser(baseURL: baseURL)
             .parseVideo(html, videoCode: "7000")
             .relatedVideos
     }
