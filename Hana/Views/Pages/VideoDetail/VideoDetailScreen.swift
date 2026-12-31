@@ -8,6 +8,7 @@ struct VideoDetailScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage(HanaSettingsKey.defaultVideoQuality) private var defaultVideoQuality = HanaVideoQualityPreference.defaultValue.rawValue
+    @AppStorage(HanaSettingsKey.defaultDownloadQuality) private var defaultDownloadQuality = HanaVideoQualityPreference.defaultValue.rawValue
     @AppStorage(HanaSettingsKey.startDownloadsImmediately) private var startDownloadsImmediately = true
     @AppStorage(HanaSettingsKey.warnBeforeMobileDataDownload) private var warnBeforeMobileDataDownload = true
     let videoCode: String
@@ -20,6 +21,7 @@ struct VideoDetailScreen: View {
     @State private var isPlayerFullscreenPresented = false
     @State private var addedDownloadLinkID: String?
     @State private var pendingAutomaticDownload: DownloadQueueRecord?
+    @State private var toastMessage: HanaToastMessage?
     /// Owned here so a layout change, which moves the comments to the other
     /// column, keeps the loaded comments and sort instead of fetching again.
     @State private var commentsModel = HanimeCommentsModel()
@@ -48,6 +50,7 @@ struct VideoDetailScreen: View {
         }
         .navigationTitle("详情")
         .hanaInlineNavigationTitleDisplayMode()
+        .hanaToast($toastMessage)
         .toolbar {
             videoQualityToolbar
         }
@@ -210,12 +213,12 @@ struct VideoDetailScreen: View {
                 }
                 .accessibilityLabel("播放清晰度：\(playbackQualityTitle(for: video))")
 
+                // A tap downloads the quality set in 下载偏好; holding offers the others.
                 Menu {
                     Section("下载清晰度") {
                         ForEach(video.resolutions) { link in
                             Button {
-                                enqueueDownload(video: video, link: link)
-                                addedDownloadLinkID = link.id
+                                download(video: video, link: link)
                             } label: {
                                 Label(
                                     link.quality,
@@ -226,8 +229,13 @@ struct VideoDetailScreen: View {
                     }
                 } label: {
                     Image(systemName: "arrow.down.circle")
+                } primaryAction: {
+                    if let link = preferredLink(in: video, preferenceRawValue: defaultDownloadQuality) {
+                        download(video: video, link: link)
+                    }
                 }
-                .accessibilityLabel("下载清晰度")
+                .accessibilityLabel("下载")
+                .accessibilityHint("按下载偏好的清晰度下载，长按可选择其他清晰度")
             }
         }
     }
@@ -393,6 +401,12 @@ struct VideoDetailScreen: View {
 
     private func playbackQualityTitle(for video: HanimeVideo) -> String {
         video.resolutions.first { $0.id == selectedPlaybackLinkID }?.quality ?? "播放"
+    }
+
+    private func download(video: HanimeVideo, link: ResolutionLink) {
+        enqueueDownload(video: video, link: link)
+        addedDownloadLinkID = link.id
+        toastMessage = .success("已加入下载 · \(link.quality)")
     }
 
     private func enqueueDownload(video: HanimeVideo, link: ResolutionLink) {
