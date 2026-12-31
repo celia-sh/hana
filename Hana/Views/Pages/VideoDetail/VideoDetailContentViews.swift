@@ -787,6 +787,7 @@ private struct VideoPlaylistCreationPage: View {
 
 struct RelatedVideosSection: View {
     let videos: [HanimeInfo]
+    var showsTitle = true
     @State private var availableWidth: CGFloat = 0
 
     // Same card widths as the app's other grids, so posters come three across on a phone.
@@ -802,8 +803,10 @@ struct RelatedVideosSection: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 36)
             } else {
-                Text("相关影片")
-                    .font(.headline)
+                if showsTitle {
+                    Text("相关影片")
+                        .font(.headline)
+                }
 
                 HanaVideoGridLinks(videos: visibleVideos)
             }
