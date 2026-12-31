@@ -87,40 +87,37 @@ struct VideoDetailScreen: View {
         GeometryReader { proxy in
             let layout = HanaVideoDetailAdaptiveLayout(
                 containerWidth: proxy.size.width,
-                containerHeight: proxy.size.height,
                 horizontalSizeClass: horizontalSizeClass
             )
-            let columnHeight = max(proxy.size.height - layout.verticalPadding * 2, 0)
-
             if layout.usesSideBySideLayout {
-                HStack(alignment: .top, spacing: layout.columnSpacing) {
-                    ScrollView(.vertical, showsIndicators: false) {
+                // Each column scrolls edge to edge so its indicator sits on the column edge;
+                // the page padding lives in the scroll content margins instead.
+                HStack(spacing: 0) {
+                    ScrollView {
                         primaryColumn(video)
-                            .padding(.bottom, layout.bottomContentPadding)
-                            .frame(width: layout.playerColumnWidth, alignment: .topLeading)
                     }
+                    .contentMargins(.leading, layout.horizontalPadding, for: .scrollContent)
+                    .contentMargins(.trailing, layout.columnSpacing / 2, for: .scrollContent)
+                    .contentMargins(.bottom, layout.bottomContentPadding, for: .scrollContent)
                     .refreshable {
                         await loadVideo(forceRefresh: true)
                     }
-                    .frame(width: layout.playerColumnWidth, height: columnHeight, alignment: .topLeading)
+                    .frame(width: layout.horizontalPadding + layout.playerColumnWidth + layout.columnSpacing / 2)
 
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 20) {
                             topSwitchBar(mode: .secondary)
                             secondaryColumn(video)
                         }
-                        .padding(.bottom, layout.bottomContentPadding)
-                        .frame(width: layout.sideColumnWidth, alignment: .topLeading)
                     }
+                    .contentMargins(.leading, layout.columnSpacing / 2, for: .scrollContent)
+                    .contentMargins(.trailing, layout.horizontalPadding, for: .scrollContent)
+                    .contentMargins(.bottom, layout.bottomContentPadding, for: .scrollContent)
                     .refreshable {
                         await loadVideo(forceRefresh: true)
                     }
-                    .frame(width: layout.sideColumnWidth, height: columnHeight, alignment: .topLeading)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(width: layout.contentWidth, alignment: .topLeading)
-                .frame(maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, layout.horizontalPadding)
-                .padding(.vertical, layout.verticalPadding)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
@@ -476,7 +473,6 @@ private enum HanaVideoDetailTopSwitchMode {
 
 private struct HanaVideoDetailAdaptiveLayout {
     let containerWidth: CGFloat
-    let containerHeight: CGFloat
     let horizontalSizeClass: UserInterfaceSizeClass?
 
     private let compactHorizontalPadding: CGFloat = 20
