@@ -379,6 +379,15 @@ struct ResolutionLink: Identifiable, Hashable, Sendable {
     let quality: String
     let url: URL
     let mimeType: String?
+
+    /// 清晰度对应的视频高度：「4K」→ 2160，「1080P」→ 1080；无法识别为 nil。
+    var height: Int? {
+        switch quality.uppercased() {
+        case "4K": 2160
+        case "8K": 4320
+        default: Int(quality.uppercased().prefix { $0.isNumber })
+        }
+    }
 }
 
 struct HanimeVideo: Identifiable, Hashable, Sendable {

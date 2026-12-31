@@ -380,6 +380,15 @@ enum HanaVideoQualityPreference: String, CaseIterable, Identifiable {
     var qualityText: String {
         rawValue
     }
+
+    var height: Int {
+        switch self {
+        case .p480: 480
+        case .p720: 720
+        case .p1080: 1080
+        case .p2160: 2160
+        }
+    }
 }
 
 enum HanaVideoLanguagePreference: String, CaseIterable, Identifiable {

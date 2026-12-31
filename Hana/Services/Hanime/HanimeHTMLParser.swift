@@ -247,14 +247,16 @@ struct HanimeHTMLParser {
     /// 首批之后的评论：`loadComment?offset=` 返回 `{items_html, has_more, next_offset}`。
     func parseMoreComments(_ json: String) throws -> HanimeCommentsPage {
         let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
-        guard let dictionary = object as? [String: Any],
-              let html = dictionary["items_html"] as? String else {
+        guard let dictionary = object as? [String: Any] else {
             throw HanimeParseError.missingRequiredField("items_html")
         }
+        // 字段缺失或类型不对时按「没有更多」处理，与网站前端一致。
+        let html = dictionary["items_html"] as? String ?? ""
         let body = try documentBody(from: html)
         let comments = try body.getElementsByClass("comment-item-block").array().compactMap(parseCommentBlock)
         let hasMore = (dictionary["has_more"] as? Bool) == true
         let nextOffset = (dictionary["next_offset"] as? NSNumber)?.intValue
+            ?? (dictionary["next_offset"] as? String).flatMap(Int.init)
         return HanimeCommentsPage(
             comments: comments,
             currentUserID: nil,
@@ -417,9 +419,9 @@ struct HanimeHTMLParser {
             uploadTime = parts.dropFirst().first?.trimmedNonEmpty()
         } else if let link = try subtitle?.select("a").first() {
             artist = try link.text().trimmedNonEmpty()
-            uploadTime = try (subtitle?.select("span.subtitle-time").first() ?? subtitle?.select("span").first())?
-                .text()
-                .trimmedNonEmpty()
+            let timeSpan = try subtitle?.select("span.subtitle-time").first()
+                ?? subtitle?.children().first { $0.tagName() == "span" }
+            uploadTime = try timeSpan?.text().trimmedNonEmpty()
         }
 
         return HanimeInfo(

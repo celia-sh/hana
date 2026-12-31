@@ -106,6 +106,12 @@ struct HanimeSiteCompatTests {
     #expect(merged.comments.map(\.commentID) == ["1", "2", "3"])
     #expect(merged.nextOffset == 200)
 
+    let stringOffset = try parser.parseMoreComments(
+      jsonString(["items_html": html, "has_more": true, "next_offset": "300"]))
+    #expect(stringOffset.nextOffset == 300)
+    let missingHTML = try parser.parseMoreComments(jsonString(["has_more": true, "next_offset": 300]))
+    #expect(missingHTML.comments.isEmpty)
+
     let lastJSON = try jsonString(["items_html": html, "has_more": true, "next_offset": 300])
     let repeated = merged.appending(try parser.parseMoreComments(lastJSON))
     #expect(repeated.comments.count == 3)
@@ -202,6 +208,7 @@ struct HanimeSiteCompatTests {
       #"<div class="subtitle"><a href="/search?query=a">Studio A • 2026-07-17</a></div>"#,
       #"<div class="subtitle"><a href="/search?query=a">Studio A</a> • <span class="subtitle-time">2026-07-17</span></div>"#,
       #"<div class="subtitle"><a href="/search?query=a">Studio A</a><span>2026-07-17</span></div>"#,
+      #"<div class="subtitle"><a href="/search?query=a"><span>Studio A</span></a><span>2026-07-17</span></div>"#,
     ]
   )
   func cardSubtitle(subtitle: String) throws {
@@ -231,6 +238,7 @@ struct HanimeSiteCompatTests {
         """)
 
     #expect(video.resolutions.map(\.quality) == ["4K", "1080P", "720P", "Unknown"])
+    #expect(video.resolutions.map(\.height) == [2160, 1080, 720, nil])
   }
 
   // MARK: - Playlist items (Han1meViewer 6445ca11)
@@ -271,7 +279,7 @@ struct HanimeSiteCompatTests {
         <input id="is_positive" name="is_positive" value="1">
       </div>
       \(index == 1 ? "<div class=\"load-replies-btn\">查看 3 則回覆</div>" : "")
-      <div id="reply-section-wrapper-\(id)"></div>
+      <div id="reply-section-wrapper-9\(id)"></div>
     </div>
     """
   }

@@ -51,6 +51,8 @@ struct HanimeCommentsSection: View {
     @State private var state: LoadableState<HanimeCommentsPage> = .idle
     @State private var sort = HanimeCommentSort.latest
     @State private var isLoadingMore = false
+    /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
+    @State private var loadGeneration = 0
     @State private var draftTarget: HanimeCommentDraftTarget?
     @State private var selectedThread: HanimeComment?
     @State private var reportTarget: HanimeComment?
@@ -113,6 +115,7 @@ struct HanimeCommentsSection: View {
                             }
                         }
 
+                        // 「最新」是网站顺序，滚到底再加载下一批；其他排序要先拿到全部评论才准确。
                         HanaInfiniteScrollTrigger(
                             isActive: page.hasMore,
                             isLoading: isLoadingMore
@@ -137,6 +140,10 @@ struct HanimeCommentsSection: View {
             if currentCommentsPage == nil {
                 await loadComments()
             }
+        }
+        .task(id: "\(taskKey)-\(sort.rawValue)-\(loadGeneration)-\(currentCommentsPage != nil)") {
+            guard sort != .latest else { return }
+            await loadAllRemainingComments()
         }
         .sheet(item: $draftTarget) { target in
             HanimeCommentComposerSheet(title: target.title) { text in
@@ -263,6 +270,7 @@ struct HanimeCommentsSection: View {
     }
 
     private func loadComments() async {
+        loadGeneration += 1
         state = .loading
         do {
             state = .loaded(try await services.repository.comments(type: commentType, code: targetCode))
@@ -275,22 +283,36 @@ struct HanimeCommentsSection: View {
         }
     }
 
-    private func loadMoreComments() async {
-        guard !isLoadingMore, let page = currentCommentsPage, let offset = page.nextOffset else { return }
+    private func loadAllRemainingComments() async {
+        while !Task.isCancelled, currentCommentsPage?.hasMore == true {
+            guard await loadMoreComments() else { return }
+        }
+    }
+
+    /// 返回是否成功并入了一批。
+    @discardableResult
+    private func loadMoreComments() async -> Bool {
+        guard !isLoadingMore, let page = currentCommentsPage, let offset = page.nextOffset else { return false }
+        let generation = loadGeneration
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
             let next = try await services.repository.moreComments(type: commentType, code: targetCode, offset: offset)
-            // 加载期间列表可能已被刷新（例如发了新评论），只在仍是同一批时合并。
-            guard let current = currentCommentsPage, current.nextOffset == offset else { return }
+            // 加载期间列表可能已被整页刷新（例如发了新评论），旧的翻页结果丢弃。
+            guard generation == loadGeneration, let current = currentCommentsPage, current.nextOffset == offset else {
+                return false
+            }
             state = .loaded(current.appending(next))
+            return true
         } catch is CancellationError {
+            return false
         } catch {
             if services.siteSession.handle(error) {
                 alertMessage = .error("需要 Cloudflare 验证")
             } else {
                 alertMessage = .error(error.localizedDescription)
             }
+            return false
         }
     }
 
