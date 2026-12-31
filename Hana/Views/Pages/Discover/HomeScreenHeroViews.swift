@@ -462,9 +462,16 @@ private struct HomeContentSurface: View {
     let contentLayout: HomeContentLayoutMetrics
 
     private var cornerRadius: CGFloat {
-        let start = min(max(width * 0.04, 28), 42)
-        let end: CGFloat = 0
-        return start - (start - end) * progress
+        startCornerRadius * (1 - progress)
+    }
+
+    private var startCornerRadius: CGFloat {
+#if os(macOS)
+        // Matches the window corner, measured from a macOS 27 window with a toolbar.
+        16.5
+#else
+        min(max(width * 0.04, 28), 42)
+#endif
     }
 
     var body: some View {
@@ -491,7 +498,7 @@ private struct HomeContentSurfaceBackground: View {
     var body: some View {
         UnevenRoundedRectangle(
             cornerRadii: .init(
-                topLeading: leadingCornerRadius,
+                topLeading: cornerRadius,
                 bottomLeading: 0,
                 bottomTrailing: 0,
                 topTrailing: cornerRadius
@@ -499,15 +506,6 @@ private struct HomeContentSurfaceBackground: View {
             style: .continuous
         )
         .fill(homeHeroSystemBackground)
-        .homeContentSurfaceMacOSBackgroundExtension()
-    }
-
-    private var leadingCornerRadius: CGFloat {
-#if os(macOS)
-        0
-#else
-        cornerRadius
-#endif
     }
 }
 
@@ -587,15 +585,6 @@ private extension View {
         self
 #else
         clipped()
-#endif
-    }
-
-    @ViewBuilder
-    func homeContentSurfaceMacOSBackgroundExtension() -> some View {
-#if os(macOS)
-        backgroundExtensionEffect()
-#else
-        self
 #endif
     }
 }
