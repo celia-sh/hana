@@ -35,27 +35,26 @@ struct SubscriptionsScreen: View {
         .hanaFeedbackAlert($alertMessage)
         .toolbar {
             if services.siteSession.isLoggedIn {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Menu {
-                        Picker("排序", selection: $sort) {
-                            ForEach(AccountVideoListSort.allCases) { value in
-                                Text(value.title).tag(value)
+                if isSelectionMode {
+                    selectionToolbar
+                } else {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Menu {
+                            Picker("排序", selection: $sort) {
+                                ForEach(AccountVideoListSort.allCases) { value in
+                                    Text(value.title).tag(value)
+                                }
                             }
+                            .pickerStyle(.inline)
+                        } label: {
+                            Label("排序", systemImage: "arrow.up.arrow.down")
                         }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label("排序", systemImage: "arrow.up.arrow.down")
-                    }
 
-                    Button {
-                        isSelectionMode.toggle()
-                        if !isSelectionMode {
-                            selectedArtistIDs.removeAll()
+                        Button("选择", systemImage: "checklist") {
+                            isSelectionMode = true
                         }
-                    } label: {
-                        Label(isSelectionMode ? "完成" : "管理", systemImage: "checklist")
+                        .disabled(loadedPage?.artists.isEmpty != false)
                     }
-
                 }
             }
         }
@@ -88,33 +87,6 @@ struct SubscriptionsScreen: View {
                 List {
                     if !artists.isEmpty {
                         Section("订阅作者") {
-                            if isSelectionMode {
-                                HStack {
-                                    let visibleArtistIDs = Set(artists.map(\.id))
-                                    let isAllVisibleSelected = !visibleArtistIDs.isEmpty
-                                        && visibleArtistIDs.isSubset(of: selectedArtistIDs)
-
-                                    Button(isAllVisibleSelected ? "取消全选" : "全选") {
-                                        if isAllVisibleSelected {
-                                            selectedArtistIDs.subtract(visibleArtistIDs)
-                                        } else {
-                                            selectedArtistIDs.formUnion(visibleArtistIDs)
-                                        }
-                                    }
-                                    .disabled(artists.isEmpty)
-
-                                    Spacer()
-
-                                    Button(role: .destructive) {
-                                        Task { await unsubscribeSelectedArtists(from: page) }
-                                    } label: {
-                                        Text("取消订阅")
-                                    }
-                                    .disabled(isUnsubscribing || selectedArtistIDs.isEmpty)
-                                }
-                                .buttonStyle(.borderless)
-                            }
-
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 12) {
                                     ForEach(artists) { artist in
@@ -158,6 +130,10 @@ struct SubscriptionsScreen: View {
                                 }
                                 .padding(.vertical, 4)
                             }
+                            // The row keeps no side insets so avatars scroll to the
+                            // card's edges; the margin moves into the scroll content.
+                            .contentMargins(.horizontal, 20, for: .scrollContent)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         }
                     }
 
@@ -211,6 +187,50 @@ struct SubscriptionsScreen: View {
 
     private func openLogin() {
         services.siteSession.requestLogin()
+    }
+
+    private var loadedPage: HanimeSubscriptionsPage? {
+        if case .loaded(let page) = state { return page }
+        return nil
+    }
+
+    /// Selecting artists swaps the toolbar for the selection's own actions.
+    @ToolbarContentBuilder
+    private var selectionToolbar: some ToolbarContent {
+        let artists = loadedPage.map(visibleArtists(from:)) ?? []
+        let visibleArtistIDs = Set(artists.map(\.id))
+        let isAllVisibleSelected = !visibleArtistIDs.isEmpty
+            && visibleArtistIDs.isSubset(of: selectedArtistIDs)
+
+        ToolbarItemGroup(placement: .primaryAction) {
+            HanaToolbarIconButton(title: "退出选择", systemImage: "xmark") {
+                isSelectionMode = false
+                selectedArtistIDs.removeAll()
+            }
+            .disabled(isUnsubscribing)
+
+            HanaToolbarIconButton(
+                title: isAllVisibleSelected ? "取消全选" : "全选",
+                systemImage: isAllVisibleSelected ? "circle" : "checkmark.circle"
+            ) {
+                if isAllVisibleSelected {
+                    selectedArtistIDs.subtract(visibleArtistIDs)
+                } else {
+                    selectedArtistIDs.formUnion(visibleArtistIDs)
+                }
+            }
+            .disabled(artists.isEmpty || isUnsubscribing)
+
+            HanaToolbarIconButton(
+                title: "取消订阅 \(selectedArtistIDs.count)",
+                systemImage: "person.crop.circle.badge.minus",
+                role: .destructive
+            ) {
+                guard let page = loadedPage else { return }
+                Task { await unsubscribeSelectedArtists(from: page) }
+            }
+            .disabled(isUnsubscribing || selectedArtistIDs.isEmpty)
+        }
     }
 
     private func visibleArtists(from page: HanimeSubscriptionsPage) -> [HanimeSubscriptionArtist] {
