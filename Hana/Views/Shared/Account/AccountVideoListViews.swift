@@ -167,28 +167,16 @@ struct AccountVideoListScreen: View {
                         }
                     }
 
-                    if isEditing {
-                        Section {
-                            ForEach(videos) { video in
-                                HanaSelectableRow(
-                                    isSelected: selectedVideoCodes.contains(video.videoCode),
-                                    accessibilityLabel: video.title
-                                ) {
-                                    toggleSelection(video.videoCode)
-                                } content: {
-                                    HanaVideoSelectionRowContent(video: video)
-                                }
-                                .onAppear {
-                                    preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                            }
-                        }
-                    } else {
-                        HanaVideoSections(videos: videos, layout: layout) { video in
-                            preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                        } onDelete: { videosToDelete in
-                            Task { await deleteVideos(videosToDelete, from: page) }
-                        }
+                    HanaVideoSections(
+                        videos: videos,
+                        layout: layout,
+                        selection: isEditing
+                            ? HanaVideoSelection(selectedCodes: selectedVideoCodes) { toggleSelection($0.videoCode) }
+                            : nil
+                    ) { video in
+                        preloadNextPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
+                    } onDelete: { videosToDelete in
+                        Task { await deleteVideos(videosToDelete, from: page) }
                     }
 
                     Section {

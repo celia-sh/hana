@@ -712,28 +712,16 @@ struct RemotePlaylistDetailScreen: View {
                         }
                     }
 
-                    if isEditing {
-                        Section {
-                            ForEach(videos) { video in
-                                HanaSelectableRow(
-                                    isSelected: selectedVideoCodes.contains(video.videoCode),
-                                    accessibilityLabel: video.title
-                                ) {
-                                    toggleVideoSelection(video.videoCode)
-                                } content: {
-                                    HanaVideoSelectionRowContent(video: video)
-                                }
-                                .onAppear {
-                                    preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                                }
-                            }
-                        }
-                    } else {
-                        HanaVideoSections(videos: videos, layout: layout) { video in
-                            preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
-                        } onDelete: { videosToDelete in
-                            Task { await deleteVideos(videosToDelete, from: page) }
-                        }
+                    HanaVideoSections(
+                        videos: videos,
+                        layout: layout,
+                        selection: isEditing
+                            ? HanaVideoSelection(selectedCodes: selectedVideoCodes) { toggleVideoSelection($0.videoCode) }
+                            : nil
+                    ) { video in
+                        preloadNextPlaylistItemPageIfNeeded(after: video, in: videos, maxPage: page.maxPage)
+                    } onDelete: { videosToDelete in
+                        Task { await deleteVideos(videosToDelete, from: page) }
                     }
 
                     Section {
