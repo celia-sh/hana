@@ -50,6 +50,7 @@ struct HanimeCommentsSection: View {
     let title: String
     @State private var state: LoadableState<HanimeCommentsPage> = .idle
     @State private var sort = HanimeCommentSort.latest
+    @State private var isLoadingMore = false
     @State private var draftTarget: HanimeCommentDraftTarget?
     @State private var selectedThread: HanimeComment?
     @State private var reportTarget: HanimeComment?
@@ -110,6 +111,13 @@ struct HanimeCommentsSection: View {
                                 Divider()
                                     .padding(.leading, 48)
                             }
+                        }
+
+                        HanaInfiniteScrollTrigger(
+                            isActive: page.hasMore,
+                            isLoading: isLoadingMore
+                        ) {
+                            Task { await loadMoreComments() }
                         }
                     }
                 }
@@ -238,7 +246,7 @@ struct HanimeCommentsSection: View {
 
     private var commentCountText: String {
         guard let page = currentCommentsPage else { return "加载中" }
-        return "\(page.comments.count)"
+        return page.hasMore ? "\(page.comments.count)+" : "\(page.comments.count)"
     }
 
     private var taskKey: String {
@@ -263,6 +271,25 @@ struct HanimeCommentsSection: View {
                 state = .failed("需要 Cloudflare 验证")
             } else {
                 state = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private func loadMoreComments() async {
+        guard !isLoadingMore, let page = currentCommentsPage, let offset = page.nextOffset else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        do {
+            let next = try await services.repository.moreComments(type: commentType, code: targetCode, offset: offset)
+            // 加载期间列表可能已被刷新（例如发了新评论），只在仍是同一批时合并。
+            guard let current = currentCommentsPage, current.nextOffset == offset else { return }
+            state = .loaded(current.appending(next))
+        } catch is CancellationError {
+        } catch {
+            if services.siteSession.handle(error) {
+                alertMessage = .error("需要 Cloudflare 验证")
+            } else {
+                alertMessage = .error(error.localizedDescription)
             }
         }
     }
@@ -347,9 +374,9 @@ struct HanimeCommentsSection: View {
     }
 
     private func updateComment(_ updated: HanimeComment) {
-        guard case .loaded(let page) = state else { return }
-        let comments = page.comments.map { $0.id == updated.id ? updated : $0 }
-        state = .loaded(HanimeCommentsPage(comments: comments, currentUserID: page.currentUserID, csrfToken: page.csrfToken))
+        guard case .loaded(var page) = state else { return }
+        page.comments = page.comments.map { $0.id == updated.id ? updated : $0 }
+        state = .loaded(page)
     }
 }
 

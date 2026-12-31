@@ -30,7 +30,197 @@ struct HanimeSiteCompatTests {
       ])
   }
 
+  // MARK: - Comments (Han1meViewer 033f2f30)
+
+  @Test("each comment-item-block is one comment with its own id")
+  func commentBlocks() throws {
+    let blocks = (0..<5).map { commentBlock(id: String(644_270 + $0), index: $0) }.joined()
+    let page = try parser.parseComments(
+      commentsJSON(
+        """
+        <input name="_token" value="token">
+        <input name="comment-user-id" value="42">
+        <div id="comment-start">\(blocks)</div>
+        <div id="comment-scroll-sentinel" data-has-more="1" data-next-offset="100"></div>
+        """))
+
+    #expect(page.comments.count == 5)
+    #expect(page.comments.map(\.commentID) == ["644270", "644271", "644272", "644273", "644274"])
+    #expect(page.comments.map(\.content) == (0..<5).map { "评论内容\($0)" })
+    #expect(page.comments.map(\.post.foreignID) == ["644270", "644271", "644272", "644273", "644274"])
+    #expect(page.comments.map(\.thumbUp) == [0, 1, 2, 3, 4])
+    #expect(page.comments[1].replyCount == 3)
+    #expect(page.currentUserID == "42")
+    #expect(page.csrfToken == "token")
+    #expect(page.nextOffset == 100)
+  }
+
+  @Test("the last batch has no next offset")
+  func commentSentinelWithoutMore() throws {
+    let page = try parser.parseComments(
+      commentsJSON(
+        """
+        <div id="comment-start">\(commentBlock(id: "1", index: 0))</div>
+        <div id="comment-scroll-sentinel" data-has-more="0" data-next-offset="1"></div>
+        """))
+
+    #expect(page.comments.count == 1)
+    #expect(page.nextOffset == nil)
+  }
+
+  @Test("legacy comments still group four sibling nodes")
+  func legacyCommentGroups() throws {
+    let legacy = (0..<2).map { index in
+      """
+      <div><img src="https://media.example.invalid/a\(index).jpg"></div>
+      <div>
+        <div class="comment-index-text"><a href="/user/1">旧用户\(index)</a><span>1天前</span></div>
+        <div class="comment-index-text">旧评论\(index)</div>
+      </div>
+      <div id="comment-like-form-wrapper"><span style="x">thumb_up</span><span style="x">\(index)</span></div>
+      <div id="reply-section-wrapper-\(500 + index)"></div>
+      """
+    }.joined()
+    let page = try parser.parseComments(commentsJSON("<div id=\"comment-start\">\(legacy)</div>"))
+
+    #expect(page.comments.map(\.content) == ["旧评论0", "旧评论1"])
+    #expect(page.comments.map(\.commentID) == ["500", "501"])
+    #expect(page.nextOffset == nil)
+  }
+
+  @Test("later batches parse items_html and merge without duplicates")
+  func moreComments() throws {
+    let html = commentBlock(id: "2", index: 2) + commentBlock(id: "3", index: 3)
+    let json = try jsonString(["items_html": html, "has_more": true, "next_offset": 200])
+    let next = try parser.parseMoreComments(json)
+    #expect(next.comments.map(\.commentID) == ["2", "3"])
+    #expect(next.nextOffset == 200)
+
+    let first = try parser.parseComments(
+      commentsJSON(
+        """
+        <div id="comment-start">\(commentBlock(id: "1", index: 1))\(commentBlock(id: "2", index: 2))</div>
+        <div id="comment-scroll-sentinel" data-has-more="1" data-next-offset="100"></div>
+        """))
+    let merged = first.appending(next)
+    #expect(merged.comments.map(\.commentID) == ["1", "2", "3"])
+    #expect(merged.nextOffset == 200)
+
+    let lastJSON = try jsonString(["items_html": html, "has_more": true, "next_offset": 300])
+    let repeated = merged.appending(try parser.parseMoreComments(lastJSON))
+    #expect(repeated.comments.count == 3)
+    #expect(repeated.nextOffset == nil, "a batch with nothing new stops pagination")
+  }
+
+  // MARK: - Replies (Han1meViewer 86fc4f9c)
+
+  @Test("each data-reply-id node is one reply")
+  func singleNodeReplies() throws {
+    let replies = (0..<7).map { index in
+      let id = String(304_516 + index)
+      return """
+        <div data-reply-id="\(id)">
+          <div class="report-btn-wrapper">
+            <a href="/user/1"><img class="img-circle" src="https://media.example.invalid/avatar-\(index).jpg"></a>
+            <div class="comment-index-text"><a href="/user/1">用户\(index)</a><span style="color:gray">3小時前</span></div>
+            <div class="comment-index-text">回复内容\(index)</div>
+            <span class="report-btn report-reply-btn" data-reportable-id="\(id)" data-reportable-type="reply">more_vert</span>
+          </div>
+          <div style="padding-left:45px">
+            <span class="material-icons-outlined" style="font-size:1.12em">thumb_up</span>
+            <span style="font-size:0.90em">\(index)</span>
+            <span class="material-icons-outlined" style="font-size:1.12em">thumb_down</span>
+          </div>
+        </div>
+        """
+    }.joined()
+    let json = try jsonString(["comment_id": "644273", "replies": "<div id=\"reply-start-644273\">\(replies)</div>"])
+    let page = try parser.parseCommentReplies(json)
+
+    #expect(page.comments.count == 7)
+    #expect(page.comments.map(\.commentID) == (0..<7).map { String(304_516 + $0) })
+    #expect(page.comments.map(\.content) == (0..<7).map { "回复内容\($0)" })
+    #expect(page.comments.map(\.thumbUp) == Array(0..<7))
+    #expect(page.comments.allSatisfy { $0.isChildComment })
+  }
+
+  @Test("logged-in replies read the like form inside the same node")
+  func singleNodeReplyLikeForm() throws {
+    let html = """
+      <div id="reply-start-1"><div data-reply-id="304516">
+        <img class="img-circle" src="https://media.example.invalid/avatar.jpg">
+        <div class="comment-index-text"><a href="/user/1">示例用户</a><span>3小時前</span></div>
+        <div class="comment-index-text">回复正文</div>
+        <form class="comment-like-form">
+          <span>thumb_up</span><span>4</span>
+          <input id="foreign_id" name="foreign_id" value="304516">
+          <input id="is_positive" name="is_positive" value="1">
+          <input name="comment-likes-count" value="9">
+          <input name="comment-likes-sum" value="10">
+          <input name="like-comment-status" value="1">
+          <input name="unlike-comment-status" value="0">
+        </form>
+      </div></div>
+      """
+    let reply = try #require(try parser.parseCommentReplies(jsonString(["replies": html])).comments.first)
+
+    #expect(reply.commentID == "304516")
+    #expect(reply.post.foreignID == "304516")
+    #expect(reply.thumbUp == 9)
+    #expect(reply.isLiked)
+    #expect(!reply.isDisliked)
+  }
+
+  @Test("legacy paired replies remain supported")
+  func legacyReplyPairs() throws {
+    func pair(_ id: String) -> String {
+      """
+      <div class="reply-basic">
+        <a href="/user/1"><img class="img-circle" src="https://media.example.invalid/avatar.jpg"></a>
+        <div class="comment-index-text"><a href="/user/1">旧用户</a><span>1天前</span></div>
+        <div class="comment-index-text">旧格式回复\(id)</div>
+      </div>
+      <div class="reply-like-form">
+        <input id="foreign_id" name="foreign_id" value="\(id)">
+        <input name="comment-likes-count" value="2">
+      </div>
+      """
+    }
+    let html = "<div id=\"reply-start-1\">\(pair("11"))\(pair("12"))</div>"
+    let page = try parser.parseCommentReplies(jsonString(["replies": html]))
+
+    #expect(page.comments.map(\.content) == ["旧格式回复11", "旧格式回复12"])
+    #expect(page.comments.map(\.post.foreignID) == ["11", "12"])
+    #expect(page.comments.map(\.thumbUp) == [2, 2])
+  }
+
   // MARK: - Helpers
+
+  private func commentBlock(id: String, index: Int) -> String {
+    """
+    <div class="comment-item-block" data-comment-id="\(id)">
+      <a href="/user/1"><img class="img-circle" src="https://media.example.invalid/avatar-\(index).jpg"></a>
+      <div class="comment-index-text"><a href="/user/1">用户\(index)</a><span style="color:gray">\(index)小時前</span></div>
+      <div class="comment-index-text">评论内容\(index)</div>
+      <span class="report-btn" data-reportable-id="\(id)" data-reportable-type="comment">more_vert</span>
+      <div id="comment-like-form-wrapper">
+        <span style="x">thumb_up</span><span style="x">\(index)</span>
+        <input id="foreign_id" name="foreign_id" value="\(id)">
+        <input id="is_positive" name="is_positive" value="1">
+      </div>
+      \(index == 1 ? "<div class=\"load-replies-btn\">查看 3 則回覆</div>" : "")
+      <div id="reply-section-wrapper-\(id)"></div>
+    </div>
+    """
+  }
+
+  private func commentsJSON(_ html: String) throws -> String {
+    try jsonString(["comments": html])
+  }
+
+  private func jsonString(_ object: [String: Any]) throws -> String {
+    String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+  }
 
   private func parseVideo(sources: String, extraBody: String = "") throws -> HanimeVideo {
     let html = """

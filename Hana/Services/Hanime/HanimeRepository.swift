@@ -158,6 +158,14 @@ final class HanimeRepository {
         return try parser.parseComments(html)
     }
 
+    func moreComments(type: String = "video", code: String, offset: Int) async throws -> HanimeCommentsPage {
+        let json = try await httpClient.html(
+            for: .comments(type: type, code: code, offset: offset),
+            cachePolicy: .reloadIgnoringLocalCacheData
+        )
+        return try parser.parseMoreComments(json)
+    }
+
     func comments(videoCode: String) async throws -> HanimeCommentsPage {
         try await comments(type: "video", code: videoCode)
     }

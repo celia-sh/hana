@@ -220,13 +220,57 @@ struct HanimeHTMLParser {
         let csrfToken = try body.select("input[name=_token]").first()?.attr("value").trimmedNonEmpty()
         let currentUserID = try body.select("input[name=comment-user-id]").first()?.attr("value").trimmedNonEmpty()
         let root = try body.getElementById("comment-start")
-        let children = root?.children().array() ?? []
-        let comments = try stride(from: 0, to: children.count, by: 4).compactMap { index in
-            let end = min(index + 4, children.count)
-            let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
-            return try parseCommentGroup(groupHTML, isChildComment: false)
+        // 2025-11 起每条评论是一个 div.comment-item-block；旧结构是每 4 个兄弟节点一条。
+        let blocks = try root?.getElementsByClass("comment-item-block").array() ?? []
+        let comments: [HanimeComment]
+        if !blocks.isEmpty {
+            comments = try blocks.compactMap(parseCommentBlock)
+        } else {
+            let children = root?.children().array() ?? []
+            comments = try stride(from: 0, to: children.count, by: 4).compactMap { index in
+                let end = min(index + 4, children.count)
+                let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
+                return try parseCommentGroup(groupHTML, isChildComment: false)
+            }
         }
-        return HanimeCommentsPage(comments: comments, currentUserID: currentUserID, csrfToken: csrfToken)
+        let sentinel = try body.getElementById("comment-scroll-sentinel")
+        let hasMore = try sentinel?.attr("data-has-more") == "1"
+        let nextOffset = try sentinel?.attr("data-next-offset").trimmedNonEmpty().flatMap(Int.init)
+        return HanimeCommentsPage(
+            comments: comments,
+            currentUserID: currentUserID,
+            csrfToken: csrfToken,
+            nextOffset: hasMore ? nextOffset : nil
+        )
+    }
+
+    /// 首批之后的评论：`loadComment?offset=` 返回 `{items_html, has_more, next_offset}`。
+    func parseMoreComments(_ json: String) throws -> HanimeCommentsPage {
+        let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
+        guard let dictionary = object as? [String: Any],
+              let html = dictionary["items_html"] as? String else {
+            throw HanimeParseError.missingRequiredField("items_html")
+        }
+        let body = try documentBody(from: html)
+        let comments = try body.getElementsByClass("comment-item-block").array().compactMap(parseCommentBlock)
+        let hasMore = (dictionary["has_more"] as? Bool) == true
+        let nextOffset = (dictionary["next_offset"] as? NSNumber)?.intValue
+        return HanimeCommentsPage(
+            comments: comments,
+            currentUserID: nil,
+            csrfToken: nil,
+            nextOffset: hasMore ? nextOffset : nil
+        )
+    }
+
+    private func parseCommentBlock(_ block: Element) throws -> HanimeComment? {
+        guard var comment = try parseCommentGroup(block.outerHtml(), isChildComment: false) else {
+            return nil
+        }
+        if let blockID = try block.attr("data-comment-id").trimmedNonEmpty() {
+            comment.commentID = blockID
+        }
+        return comment
     }
 
     func parseCommentReplies(_ json: String) throws -> HanimeCommentsPage {
@@ -234,10 +278,26 @@ struct HanimeHTMLParser {
         let body = try documentBody(from: html)
         let root = try body.select("div[id^=reply-start]").first()
         let children = root?.children().array() ?? []
-        let comments = try stride(from: 0, to: children.count, by: 2).compactMap { index in
-            let end = min(index + 2, children.count)
-            let groupHTML = try children[index..<end].map { try $0.outerHtml() }.joined()
-            return try parseCommentGroup(groupHTML, isChildComment: true)
+        // 2026-12 起每条回复是一个 div[data-reply-id]；旧结构是「基本信息 + 点赞表单」两个兄弟节点。
+        var comments = [HanimeComment]()
+        var index = 0
+        while index < children.count {
+            let current = children[index]
+            if current.hasAttr("data-reply-id") {
+                if var reply = try parseCommentGroup(current.outerHtml(), isChildComment: true) {
+                    reply.commentID = try current.attr("data-reply-id").trimmedNonEmpty() ?? reply.commentID
+                    comments.append(reply)
+                }
+                index += 1
+            } else if index + 1 < children.count, !children[index + 1].hasAttr("data-reply-id") {
+                let groupHTML = try current.outerHtml() + children[index + 1].outerHtml()
+                if let reply = try parseCommentGroup(groupHTML, isChildComment: true) {
+                    comments.append(reply)
+                }
+                index += 2
+            } else {
+                index += 1
+            }
         }
         return HanimeCommentsPage(comments: comments, currentUserID: nil, csrfToken: nil)
     }
@@ -725,14 +785,7 @@ struct HanimeHTMLParser {
             username: username,
             date: date,
             content: content,
-            thumbUp: try body.getElementById("comment-like-form-wrapper")?
-                .select("span[style]")
-                .array()
-                .dropFirst()
-                .first?
-                .text()
-                .trimmedNonEmpty()
-                .flatMap(Int.init),
+            thumbUp: try parseCommentThumbUp(in: body, likesCount: post.commentLikesCount),
             isChildComment: isChildComment,
             hasMoreReplies: (try body.select("div[class^=load-replies-btn]").first()) != nil,
             replyCount: firstCapture(in: replyCountText, pattern: #"(\d+)"#).flatMap(Int.init),
@@ -741,6 +794,22 @@ struct HanimeHTMLParser {
             reportableID: try body.select("span.report-btn").first()?.attr("data-reportable-id").trimmedNonEmpty(),
             reportableType: try body.select("span.report-btn").first()?.attr("data-reportable-type").trimmedNonEmpty()
         )
+    }
+
+    private func parseCommentThumbUp(in body: Element, likesCount: Int?) throws -> Int? {
+        if let wrapper = try body.getElementById("comment-like-form-wrapper") {
+            return try wrapper.select("span[style]").array().dropFirst().first?.text().trimmedNonEmpty().flatMap(Int.init)
+        }
+        // 新版回复没有 comment-like-form-wrapper：登录时读表单里的计数，否则读 thumb_up 图标后的数字。
+        if let likesCount {
+            return likesCount
+        }
+        let spans = try body.select("span").array()
+        if let icon = try spans.first(where: { try $0.text().trimmingCharacters(in: .whitespaces) == "thumb_up" }),
+           let value = try icon.nextElementSibling()?.text().trimmedNonEmpty().flatMap(Int.init) {
+            return value
+        }
+        return nil
     }
 
     private func firstURL(from element: Element?, attribute: String) throws -> URL? {
