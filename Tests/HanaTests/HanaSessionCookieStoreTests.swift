@@ -21,6 +21,28 @@ struct HanaSessionCookieStoreTests {
     #expect(context.defaults.string(forKey: HanaSessionCookieStore.fallbackKey(for: url)) == nil)
   }
 
+  @Test("reading a Keychain session leaves UserDefaults untouched")
+  func readDoesNotWriteDefaults() throws {
+    let context = try TestContext()
+    defer { context.cleanup() }
+    let credentials = TestCredentialStore()
+    let store = HanaSessionCookieStore(credentialStore: credentials, defaults: context.defaults)
+    let url = try #require(URL(string: HanaSiteBaseURL.defaultValue))
+    store.saveCookieHeader("session=secret", for: url)
+
+    var changes = 0
+    let observer = NotificationCenter.default.addObserver(
+      forName: UserDefaults.didChangeNotification,
+      object: context.defaults,
+      queue: nil
+    ) { _ in changes += 1 }
+    defer { NotificationCenter.default.removeObserver(observer) }
+
+    #expect(store.cookieHeader(for: url) == "session=secret")
+    #expect(store.cookieHeader(for: url) == "session=secret")
+    #expect(changes == 0)
+  }
+
   @Test("falls back when Keychain cannot write")
   func keychainWriteFailureUsesFallback() throws {
     let context = try TestContext()

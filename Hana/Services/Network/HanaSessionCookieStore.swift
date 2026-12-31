@@ -196,14 +196,24 @@ final class HanaSessionCookieStore {
     }
   }
 
+  // Reads call this, so it must not write when there is nothing to remove: every
+  // UserDefaults write invalidates views holding @AppStorage, and a view that
+  // reads the cookie header in its body would then re-render forever (this froze
+  // 网络与站点 once a session was stored in the Keychain).
   private func removeFallbackValues(for baseURL: URL) {
-    defaults.removeObject(forKey: Self.fallbackKey(for: baseURL))
+    removeDefaultsValueIfPresent(forKey: Self.fallbackKey(for: baseURL))
     removeLegacyFallbackValue(for: baseURL)
   }
 
   private func removeLegacyFallbackValue(for baseURL: URL) {
     if Self.canReadLegacyValue(for: baseURL) {
-      defaults.removeObject(forKey: Self.legacyCookieHeaderKey)
+      removeDefaultsValueIfPresent(forKey: Self.legacyCookieHeaderKey)
+    }
+  }
+
+  private func removeDefaultsValueIfPresent(forKey key: String) {
+    if defaults.object(forKey: key) != nil {
+      defaults.removeObject(forKey: key)
     }
   }
 
