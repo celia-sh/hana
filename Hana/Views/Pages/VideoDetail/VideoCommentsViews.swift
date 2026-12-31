@@ -43,43 +43,55 @@ enum HanimeCommentSort: String, CaseIterable, Identifiable {
     }
 }
 
+/// The comments a section shows, kept by the page that owns the section so they
+/// survive the section being rebuilt (for example when the page changes layout).
+@Observable
+final class HanimeCommentsModel {
+    var state: LoadableState<HanimeCommentsPage> = .idle
+    var sort = HanimeCommentSort.latest
+    /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
+    var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
+    /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
+    var loadGeneration = 0
+}
+
 struct HanimeCommentsSection: View {
     @Environment(HanaServices.self) private var services
+    @Bindable var model: HanimeCommentsModel
     let commentType: String
     let targetCode: String
     let title: String
     /// Off when the surrounding page already labels the section.
     var showsTitle = true
-    @State private var state: LoadableState<HanimeCommentsPage> = .idle
-    @State private var sort = HanimeCommentSort.latest
-    /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
-    @State private var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)?
-    /// 每次整页重新加载都加一，翻页结果只并入发起时的那一份列表。
-    @State private var loadGeneration = 0
     @State private var draftTarget: HanimeCommentDraftTarget?
     @State private var selectedThread: HanimeComment?
     @State private var reportTarget: HanimeComment?
     @State private var toastMessage: HanaToastMessage?
     @State private var alertMessage: HanaAlertMessage?
 
-    init(videoCode: String, title: String, showsTitle: Bool = true) {
+    init(model: HanimeCommentsModel, videoCode: String, title: String, showsTitle: Bool = true) {
+        self.model = model
         self.commentType = "video"
         self.targetCode = videoCode
         self.title = title
         self.showsTitle = showsTitle
-        _state = State(initialValue: .idle)
     }
 
-    init(
-        commentType: String,
-        targetCode: String,
-        title: String,
-        initialCommentsPage: HanimeCommentsPage? = nil
-    ) {
-        self.commentType = commentType
-        self.targetCode = targetCode
-        self.title = title
-        _state = State(initialValue: initialCommentsPage.map { .loaded($0) } ?? .idle)
+    private var state: LoadableState<HanimeCommentsPage> {
+        get { model.state }
+        nonmutating set { model.state = newValue }
+    }
+
+    private var sort: HanimeCommentSort { model.sort }
+
+    private var pendingMoreComments: (generation: Int, task: Task<Bool, Never>)? {
+        get { model.pendingMoreComments }
+        nonmutating set { model.pendingMoreComments = newValue }
+    }
+
+    private var loadGeneration: Int {
+        get { model.loadGeneration }
+        nonmutating set { model.loadGeneration = newValue }
     }
 
     var body: some View {
@@ -211,7 +223,7 @@ struct HanimeCommentsSection: View {
 
     private var sortButton: some View {
         Menu {
-            Picker("排序", selection: $sort) {
+            Picker("排序", selection: $model.sort) {
                 ForEach(HanimeCommentSort.allCases) { value in
                     Text(value.title).tag(value)
                 }
@@ -276,10 +288,16 @@ struct HanimeCommentsSection: View {
 
     private func loadComments() async {
         loadGeneration += 1
+        let generation = loadGeneration
         state = .loading
         do {
-            state = .loaded(try await services.repository.comments(type: commentType, code: targetCode))
+            let page = try await services.repository.comments(type: commentType, code: targetCode)
+            guard generation == loadGeneration else { return }
+            state = .loaded(page)
         } catch {
+            // A newer load took over, e.g. the section was rebuilt mid-request and
+            // this one was cancelled with the old view.
+            guard generation == loadGeneration else { return }
             if services.siteSession.handle(error) {
                 state = .failed("需要 Cloudflare 验证")
             } else {
