@@ -9,7 +9,7 @@ are derived from Han1meViewer and are licensed under the Apache License
 2.0. These resources were adapted for Hana's SwiftUI implementation on
 iOS, iPadOS, and macOS.
 
-Some HTML test samples in Tests/HanaTests/HanimeSiteCompatTests.swift
+Some HTML test samples in Tests/HanaTests/SiteCompatTests.swift
 are adapted from Han1meViewer's unit tests under the same license.
 
 Original project:
