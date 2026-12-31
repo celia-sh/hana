@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-ios:
     name: Build unsigned IPA
-    runs-on: macos-26
+    runs-on: xcode-27
 
     env:
       SCHEME: Hana
@@ -66,9 +66,12 @@ jobs:
 
       - name: Select Xcode
         run: |
-          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          xcode_dir=/Applications/Xcode_27.3.app/Contents/Developer
+          if [ ! -d "$xcode_dir" ]; then
+            echo "::error::Xcode 27.3 not found on runner"
+            exit 1
           fi
+          echo "DEVELOPER_DIR=$xcode_dir" >> "$GITHUB_ENV"
 
       - name: Show build environment
         run: |
