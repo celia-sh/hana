@@ -31,10 +31,8 @@ let package = Package(
                 "Models/LocalFeatureModels.swift",
                 "Models/PersistenceModels.swift",
                 "Resources",
-                "Services/Core/DisciplineModeStore.swift",
-                "Services/Core/BackupCodec.swift",
-                "Services/Core/BackupService.swift",
-                "Services/Core/InterfaceOrientationController.swift",
+                "Services/Backup",
+                "Services/DisciplineMode/DisciplineModeStore.swift",
                 "Services/Core/ServiceReloadAction.swift",
                 "Services/Core/AppServices.swift",
                 "Services/Downloads",
@@ -47,7 +45,7 @@ let package = Package(
             ],
             sources: [
                 "Models/DisciplineModeConfiguration.swift",
-                "Services/Core/DisciplineModeEvaluator.swift"
+                "Services/DisciplineMode/DisciplineModeEvaluator.swift"
             ]
         ),
         .testTarget(
