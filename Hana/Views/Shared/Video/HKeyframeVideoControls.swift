@@ -51,9 +51,10 @@ struct VideoHKeyframeControls: View {
                         Text("当前视频暂无 HKeyframes")
                     }
                 } label: {
-                    Image(systemName: resolvedRecord?.isShared == true ? "person.2" : "bookmark")
+                    // A title, not just an icon: a toolbar that runs out of
+                    // room folds its items into a menu that shows the titles.
+                    Label("HKeyframes", systemImage: resolvedRecord?.isShared == true ? "person.2" : "bookmark")
                 }
-                .accessibilityLabel("HKeyframes")
                 .sheet(isPresented: $isKeyframeEditorPresented) {
                     HKeyframeEditSheet(
                         title: "记录 HKeyframe",
