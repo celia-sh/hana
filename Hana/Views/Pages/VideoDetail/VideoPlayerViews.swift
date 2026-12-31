@@ -27,6 +27,9 @@ struct VideoPlayerPanel: View {
     @State private var restoredProgress: TimeInterval = 0
     @State private var fullscreenLifecycleTask: Task<Void, Never>?
     @State private var isPlaybackActive = false
+    /// The cover stays up until playback starts: a paused first frame is often
+    /// black and reads as an empty box on the page.
+    @State private var hasStartedPlayback = false
     @State private var playbackLoopController = HanaPlaybackLoopController()
 
     private var selectedLink: ResolutionLink? {
@@ -67,8 +70,8 @@ struct VideoPlayerPanel: View {
                         onPotentialFullscreenIntent: prepareFullscreenOrientation
                     )
 
-                    if !isPlayerReady {
-                        VideoPlayerCoverOverlay(coverURL: video.coverURL)
+                    if !hasStartedPlayback {
+                        VideoPlayerCoverOverlay(coverURL: video.coverURL, action: startPlayback)
                             .transition(.opacity)
                             .zIndex(4)
                     }
@@ -76,7 +79,7 @@ struct VideoPlayerPanel: View {
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .background(.black, in: RoundedRectangle(cornerRadius: 8))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .animation(.smooth(duration: 0.24), value: isPlayerReady)
+                .animation(.smooth(duration: 0.24), value: hasStartedPlayback)
 
                 if restoredProgress > 1 || !isPlayerReady {
                     VStack(alignment: .leading, spacing: 4) {
@@ -97,6 +100,12 @@ struct VideoPlayerPanel: View {
         }
         .onChange(of: isActive) {
             updatePlaybackActivation(isActive)
+        }
+        .onChange(of: video.videoCode) {
+            hasStartedPlayback = false
+        }
+        .onChange(of: isPlaybackActive) {
+            if isPlaybackActive { hasStartedPlayback = true }
         }
         .onChange(of: selectedLinkID) {
             guard isActive else { return }
@@ -225,8 +234,14 @@ struct VideoPlayerPanel: View {
         item.status == .readyToPlay || item.presentationSize != .zero
     }
 
+    private func startPlayback() {
+        hasStartedPlayback = true
+        player?.play()
+    }
+
     private func handleFullscreenChange(_ isFullscreen: Bool) {
         isFullscreenPresented = isFullscreen
+        if isFullscreen { hasStartedPlayback = true }
         fullscreenLifecycleTask?.cancel()
         if isFullscreen {
             isFullscreenLifecycleActive = true
@@ -349,11 +364,24 @@ struct VideoPlayerPanel: View {
 
 struct VideoPlayerCoverOverlay: View {
     let coverURL: URL?
+    let action: () -> Void
 
     var body: some View {
-        CoverView(url: coverURL, fallbackSystemImage: "play.rectangle")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black)
-            .allowsHitTesting(false)
+        Button(action: action) {
+            CoverView(url: coverURL, fallbackSystemImage: "play.rectangle")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.title)
+                        .foregroundStyle(.white)
+                        .frame(width: 64, height: 64)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .environment(\.colorScheme, .dark)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("播放")
     }
 }
