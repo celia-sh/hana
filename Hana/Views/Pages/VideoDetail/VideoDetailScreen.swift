@@ -87,7 +87,9 @@ struct VideoDetailScreen: View {
         GeometryReader { proxy in
             let layout = HanaVideoDetailAdaptiveLayout(
                 containerWidth: proxy.size.width,
-                horizontalSizeClass: horizontalSizeClass
+                containerHeight: proxy.size.height,
+                horizontalSizeClass: horizontalSizeClass,
+                verticalFoldX: HanaVideoDetailAdaptiveLayout.verticalFoldX(in: proxy)
             )
             if layout.usesSideBySideLayout {
                 // Each column scrolls edge to edge so its indicator sits on the column edge;
@@ -191,18 +193,12 @@ struct VideoDetailScreen: View {
                 VideoHKeyframeControls(video: video, player: activePlayer)
 
                 Menu {
-                    Section("播放清晰度") {
+                    Picker("播放清晰度", selection: $selectedPlaybackLinkID) {
                         ForEach(video.resolutions) { link in
-                            Button {
-                                selectedPlaybackLinkID = link.id
-                            } label: {
-                                Label(
-                                    link.quality,
-                                    systemImage: selectedPlaybackLinkID == link.id ? "checkmark.circle.fill" : "circle"
-                                )
-                            }
+                            Text(link.quality).tag(link.id)
                         }
                     }
+                    .pickerStyle(.inline)
                 } label: {
                     Image(systemName: "play.rectangle")
                 }
@@ -473,17 +469,41 @@ private enum HanaVideoDetailTopSwitchMode {
 
 private struct HanaVideoDetailAdaptiveLayout {
     let containerWidth: CGFloat
+    let containerHeight: CGFloat
     let horizontalSizeClass: UserInterfaceSizeClass?
+    /// Where a vertical fold crosses the view (iPhone Duo's inner display held
+    /// sideways). The column gutter sits on it so neither column spans the fold.
+    let verticalFoldX: CGFloat?
 
     private let compactHorizontalPadding: CGFloat = 20
     private let sideHorizontalPadding: CGFloat = 24
     private let sideColumnSpacing: CGFloat = 28
     private let minimumPlayerWidth: CGFloat = 620
+    /// The player may get this narrow when the area is wider than tall: a
+    /// full-width player there fills the height and pushes the details off screen.
+    private let minimumLandscapePlayerWidth: CGFloat = 400
     private let minimumSideColumnWidth: CGFloat = 300
     private let maximumSideColumnWidth: CGFloat = 520
 
     var usesSideBySideLayout: Bool {
-        horizontalSizeClass != .compact && sideBySideDecisionWidth >= minimumPlayerWidth + minimumSideColumnWidth
+        guard horizontalSizeClass != .compact else { return false }
+        if sideBySideDecisionWidth >= minimumPlayerWidth + minimumSideColumnWidth {
+            return true
+        }
+        return containerWidth > containerHeight
+            && sideBySideDecisionWidth >= minimumLandscapePlayerWidth + minimumSideColumnWidth
+    }
+
+    static func verticalFoldX(in proxy: GeometryProxy) -> CGFloat? {
+#if os(iOS)
+        if #available(iOS 27.1, *) {
+            // Inactive folds count too, so the columns don't jump while folding.
+            let fold = proxy.reservedRegions(kind: .division, options: .includeInactive)
+                .first { $0.frame.height > $0.frame.width }
+            return fold?.frame.midX
+        }
+#endif
+        return nil
     }
 
     var horizontalPadding: CGFloat {
@@ -521,6 +541,13 @@ private struct HanaVideoDetailAdaptiveLayout {
     }
 
     private var sideBySideColumnWidths: (player: CGFloat, side: CGFloat) {
+        if let foldX = verticalFoldX {
+            let player = foldX - horizontalPadding - columnSpacing / 2
+            let side = containerWidth - foldX - columnSpacing / 2 - horizontalPadding
+            if player >= minimumLandscapePlayerWidth * 0.75, side >= minimumSideColumnWidth * 0.9 {
+                return (player, side)
+            }
+        }
         let sideWidth = min(
             max(sideBySideAvailableWidth * 0.34, minimumSideColumnWidth),
             maximumSideColumnWidth

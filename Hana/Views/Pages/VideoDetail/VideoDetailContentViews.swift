@@ -789,8 +789,11 @@ struct RelatedVideosSection: View {
     let videos: [HanimeInfo]
     @State private var availableWidth: CGFloat = 0
 
-    private let minimumCardWidth: CGFloat = 150
-    private let columnSpacing: CGFloat = 12
+    // Same card widths as the app's other grids, so posters come three across on a phone.
+    private var minimumCardWidth: CGFloat {
+        HanaVideoGridLinks.minimumCardWidth(for: videos)
+    }
+    private let columnSpacing = HanaVideoGridLinks.columnSpacing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -802,11 +805,7 @@ struct RelatedVideosSection: View {
                 Text("相关影片")
                     .font(.headline)
 
-                HanaVideoGridLinks(
-                    videos: visibleVideos,
-                    normalMinimumWidth: minimumCardWidth,
-                    portraitMinimumWidth: minimumCardWidth
-                )
+                HanaVideoGridLinks(videos: visibleVideos)
             }
         }
         .onGeometryChange(for: CGFloat.self) { geometry in
