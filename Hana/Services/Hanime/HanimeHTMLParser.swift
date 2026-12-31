@@ -439,11 +439,13 @@ struct HanimeHTMLParser {
 
     private func parseResolutionLinks(from body: Element) throws -> [ResolutionLink] {
         var links = [ResolutionLink]()
-        let sources = try body.select("video#player source[src]").array()
+        // 2026-12 起站点把地址放在 data-src，由页面脚本写回 src；旧页面只有 src。
+        let sources = try body.select("video#player source").array()
         for source in sources {
             let size = try source.attr("size").trimmedNonEmpty()
             let quality = size.map { "\($0)P" } ?? "Unknown"
-            guard let url = try firstURL(from: source, attribute: "src") else { continue }
+            guard let url = try firstURL(from: source, attribute: "data-src")
+                ?? firstURL(from: source, attribute: "src") else { continue }
             links.append(ResolutionLink(
                 quality: quality,
                 url: url,
@@ -742,7 +744,8 @@ struct HanimeHTMLParser {
     }
 
     private func firstURL(from element: Element?, attribute: String) throws -> URL? {
-        guard let element else { return nil }
+        // 空属性经 abs: 解析会变成 baseURL，不能当成有效地址。
+        guard let element, try element.attr(attribute).trimmedNonEmpty() != nil else { return nil }
         let absolute = try element.attr("abs:\(attribute)")
         if let url = resolvedURL(from: absolute) {
             return url
