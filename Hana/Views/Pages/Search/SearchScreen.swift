@@ -422,48 +422,43 @@ private struct MacOSHanimeSearchFilterPopover: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-
-            Divider()
-
             Picker("筛选类别", selection: $pane) {
                 ForEach(MacOSSearchFilterPane.allCases) { pane in
-                    Text(pane.rawValue).tag(pane)
+                    Text(paneTitle(pane)).tag(pane)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-
-            Divider()
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
 
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             Divider()
 
             footer
         }
-        .frame(width: 560, height: 540)
+        .frame(width: 400, height: pane == .basic ? 360 : 500)
         .onAppear {
             draft = criteria.applyingLockedQuery(lockedQuery)
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text("筛选")
-                .font(.headline)
-            Spacer()
-            if draft.hasNonQueryFilters {
-                Text("已选择 \(draft.activeFilters.count) 项")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+    /// Segment titles carry the number of picked options, so the counts stay visible
+    /// without a separate summary line.
+    private func paneTitle(_ pane: MacOSSearchFilterPane) -> String {
+        let count: Int
+        switch pane {
+        case .basic:
+            count = draft.activeFilters.count - draft.tags.count - draft.brands.count
+        case .tags:
+            count = draft.tags.count
+        case .brands:
+            count = draft.brands.count
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        return count > 0 ? "\(pane.rawValue) \(count)" : pane.rawValue
     }
 
     @ViewBuilder
@@ -494,9 +489,10 @@ private struct MacOSHanimeSearchFilterPopover: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Button("重置", role: .destructive) {
+            Button("重置") {
                 draft = HanimeSearchCriteria.empty.applyingLockedQuery(lockedQuery)
             }
+            .disabled(!draft.hasNonQueryFilters)
 
             Spacer()
 
@@ -510,11 +506,10 @@ private struct MacOSHanimeSearchFilterPopover: View {
                 isPresented = false
                 onSearch()
             }
-            .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private var datePresetSelection: Binding<String> {
@@ -569,58 +564,55 @@ private struct MacOSSearchBasicFilterPane: View {
 
     var body: some View {
         Form {
-            Picker("类型:", selection: optionalSelection(\.genre)) {
-                Text("全部").tag("")
-                ForEach(HanimeSearchOption.genres) { option in
-                    Text(option.title).tag(option.value ?? "")
+            Section {
+                Picker("类型", selection: optionalSelection(\.genre)) {
+                    Text("全部").tag("")
+                    ForEach(HanimeSearchOption.genres) { option in
+                        Text(option.title).tag(option.value ?? "")
+                    }
+                }
+
+                Picker("排序", selection: optionalSelection(\.sort)) {
+                    Text("默认").tag("")
+                    ForEach(HanimeSearchOption.sortOptions) { option in
+                        Text(option.title).tag(option.value ?? "")
+                    }
                 }
             }
-            .pickerStyle(.menu)
 
-            Picker("排序:", selection: optionalSelection(\.sort)) {
-                Text("默认").tag("")
-                ForEach(HanimeSearchOption.sortOptions) { option in
-                    Text(option.title).tag(option.value ?? "")
+            Section {
+                Picker("日期范围", selection: datePresetSelection) {
+                    Text("全部").tag("")
+                    ForEach(HanimeSearchOption.dateOptions) { option in
+                        Text(option.title).tag(option.value ?? "")
+                    }
+                }
+
+                Picker("年份", selection: releaseYearSelection) {
+                    Text("全部").tag(0)
+                    ForEach(releaseYearOptions, id: \.self) { year in
+                        Text("\(year) 年").tag(year)
+                    }
+                }
+
+                Picker("月份", selection: releaseMonthSelection) {
+                    Text("全年").tag(0)
+                    ForEach(1...12, id: \.self) { month in
+                        Text("\(month) 月").tag(month)
+                    }
+                }
+
+                Picker("时长", selection: optionalSelection(\.duration)) {
+                    Text("全部").tag("")
+                    ForEach(HanimeSearchOption.durationOptions) { option in
+                        Text(option.title).tag(option.value ?? "")
+                    }
                 }
             }
-            .pickerStyle(.menu)
-
-            Divider()
-
-            Picker("日期范围:", selection: datePresetSelection) {
-                Text("全部").tag("")
-                ForEach(HanimeSearchOption.dateOptions) { option in
-                    Text(option.title).tag(option.value ?? "")
-                }
-            }
-            .pickerStyle(.menu)
-
-            Picker("年份:", selection: releaseYearSelection) {
-                Text("全部").tag(0)
-                ForEach(releaseYearOptions, id: \.self) { year in
-                    Text("\(year) 年").tag(year)
-                }
-            }
-            .pickerStyle(.menu)
-
-            Picker("月份:", selection: releaseMonthSelection) {
-                Text("全年").tag(0)
-                ForEach(1...12, id: \.self) { month in
-                    Text("\(month) 月").tag(month)
-                }
-            }
-            .pickerStyle(.menu)
-
-            Picker("时长:", selection: optionalSelection(\.duration)) {
-                Text("全部").tag("")
-                ForEach(HanimeSearchOption.durationOptions) { option in
-                    Text(option.title).tag(option.value ?? "")
-                }
-            }
-            .pickerStyle(.menu)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .pickerStyle(.menu)
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     private func optionalSelection(_ keyPath: WritableKeyPath<HanimeSearchCriteria, String?>) -> Binding<String> {
@@ -659,71 +651,67 @@ private struct MacOSSearchOptionPane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
                 TextField("搜索\(title)", text: $query)
                     .textFieldStyle(.roundedBorder)
 
-                Button("清空", role: .destructive) {
-                    selectedValues = []
-                }
-                .disabled(selectedValues.isEmpty)
-            }
-
-            Text(selectedValues.isEmpty ? "未选择" : "已选择 \(selectedValues.count) 项")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            List {
                 if !selectedValues.isEmpty {
-                    Section("已选择") {
-                        ForEach(selectedValues, id: \.self) { value in
-                            Button {
-                                remove(value)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Text(displayTitle(for: value))
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                if sections.isEmpty {
-                    ContentUnavailableView("选项不可用", systemImage: "exclamationmark.triangle")
-                        .listRowBackground(Color.clear)
-                } else if displayedSections.isEmpty {
-                    ContentUnavailableView(emptyOptionsTitle, systemImage: "magnifyingglass")
-                        .listRowBackground(Color.clear)
-                } else {
-                    ForEach(displayedSections) { section in
-                        Section(section.title) {
-                            ForEach(section.options) { option in
-                                Button {
-                                    toggle(option)
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Text(option.title)
-                                            .foregroundStyle(.primary)
-                                        Spacer()
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                    Button("清空") {
+                        selectedValues = []
                     }
                 }
             }
-            .listStyle(.inset)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !selectedValues.isEmpty {
+                        optionGroup("已选择") {
+                            ForEach(selectedValues, id: \.self) { value in
+                                MacOSSearchOptionChip(title: displayTitle(for: value), isSelected: true) {
+                                    remove(value)
+                                }
+                            }
+                        }
+                    }
+
+                    if sections.isEmpty {
+                        ContentUnavailableView("选项不可用", systemImage: "exclamationmark.triangle")
+                    } else if displayedSections.isEmpty {
+                        ContentUnavailableView(emptyOptionsTitle, systemImage: "magnifyingglass")
+                    } else {
+                        ForEach(displayedSections) { section in
+                            optionGroup(sections.count > 1 ? section.title : nil) {
+                                ForEach(section.options) { option in
+                                    MacOSSearchOptionChip(title: option.title, isSelected: false) {
+                                        toggle(option)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            }
         }
-        .padding(20)
+    }
+
+    private func optionGroup<Chips: View>(_ title: String?, @ViewBuilder chips: () -> Chips) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            HanaFlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                chips()
+            }
+        }
     }
 
     private var emptyOptionsTitle: String {
@@ -754,6 +742,39 @@ private struct MacOSSearchOptionPane: View {
     private func normalized(_ values: [String]) -> [String] {
         var seen = Set<String>()
         return values.filter { seen.insert($0).inserted }
+    }
+}
+
+/// A toggleable option in the macOS filter popover. Selected chips are filled with
+/// the accent colour and show a remove mark.
+private struct MacOSSearchOptionChip: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .lineLimit(1)
+                if isSelected {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary),
+                in: Capsule()
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHint(isSelected ? "移除" : "选择")
     }
 }
 #endif
