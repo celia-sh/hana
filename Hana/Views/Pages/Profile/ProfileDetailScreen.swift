@@ -2,14 +2,10 @@ import SwiftUI
 
 struct ProfileDetailScreen: View {
     @Environment(HanaServices.self) private var services
-    @State private var isCredentialLoginPresented = false
 
     var body: some View {
         content
             .navigationTitle("个人资料")
-            .sheet(isPresented: $isCredentialLoginPresented) {
-                SiteCredentialLoginSheet()
-            }
     }
 
     @ViewBuilder
@@ -107,12 +103,6 @@ struct ProfileDetailScreen: View {
                     services.siteSession.requestLogin()
                 } label: {
                     Label("登录站点", systemImage: "person.crop.circle")
-                }
-
-                Button {
-                    isCredentialLoginPresented = true
-                } label: {
-                    Label("账号密码登录", systemImage: "key")
                 }
             }
         }

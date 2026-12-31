@@ -998,7 +998,6 @@ private struct NetworkSettingsScreen: View {
     @State private var latencyResults: [SiteLatencyResult] = []
     @State private var isTestingLatency = false
     @State private var isApplyingNetworkSettings = false
-    @State private var isCredentialLoginPresented = false
 
     var body: some View {
         Form {
@@ -1132,11 +1131,6 @@ private struct NetworkSettingsScreen: View {
                 } label: {
                     Label("登录站点", systemImage: "person.crop.circle")
                 }
-                Button {
-                    isCredentialLoginPresented = true
-                } label: {
-                    Label("账号密码登录", systemImage: "key")
-                }
                 Button(role: .destructive) {
                     Task { await services.logout() }
                 } label: {
@@ -1147,9 +1141,6 @@ private struct NetworkSettingsScreen: View {
         .navigationTitle("网络与站点")
         .hanaToast($toastMessage)
         .hanaFeedbackAlert($alertMessage)
-        .sheet(isPresented: $isCredentialLoginPresented) {
-            SiteCredentialLoginSheet()
-        }
         .onAppear {
             selectedBaseURL = services.httpClient.baseURL.absoluteString
         }

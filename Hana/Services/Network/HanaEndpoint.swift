@@ -8,10 +8,6 @@ struct HanaEndpoint: Hashable, Sendable {
         HanaEndpoint(path: "/")
     }
 
-    static func login() -> HanaEndpoint {
-        HanaEndpoint(path: "login")
-    }
-
     static func search(query: String?, page: Int = 1) -> HanaEndpoint {
         search(criteria: HanimeSearchCriteria(query: query ?? ""), page: page)
     }
