@@ -515,10 +515,10 @@ struct HanimeCommentThreadView: View {
                 }
             }
         }
-        .navigationTitle("回复")
+        .hanaSheetChrome(title: "回复")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                HanaToolbarIconButton(title: "关闭", systemImage: "xmark") {
+                HanaSheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
                     dismiss()
                 }
             }
@@ -733,6 +733,7 @@ struct HanimeCommentReportSheet: View {
                         }
                     }
                     .pickerStyle(.inline)
+                    .labelsHidden()
                 }
 
                 if let errorMessage {
@@ -742,26 +743,19 @@ struct HanimeCommentReportSheet: View {
                     }
                 }
             }
-            .navigationTitle("举报评论")
+            .hanaSheetChrome(title: "举报评论")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isSending)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    HanaSheetActionButton(title: "提交", systemImage: "paperplane.fill", isWorking: isSending) {
                         submit()
-                    } label: {
-                        if isSending {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "paperplane.fill")
-                        }
                     }
-                    .accessibilityLabel("提交")
                     .disabled(isSending)
                 }
             }
@@ -799,57 +793,39 @@ struct HanimeCommentComposerSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $text)
+            Form {
+                Section {
+                    TextField("评论", text: $text, prompt: Text("说点什么"), axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(6...12)
                         .focused($isFocused)
-                        .frame(minHeight: 160)
-                        .padding(8)
-                        .scrollContentBackground(.hidden)
-                        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                    if text.isEmpty {
-                        Text("说点什么")
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 16)
-                            .allowsHitTesting(false)
+                        .disabled(isSending)
+                } footer: {
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .foregroundStyle(.red)
                     }
                 }
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-
-                Spacer(minLength: 0)
             }
-            .padding()
-            .navigationTitle(title)
+            .formStyle(.grouped)
+            .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isSending)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    HanaSheetActionButton(title: "发送", systemImage: "paperplane.fill", isWorking: isSending) {
                         submit()
-                    } label: {
-                        if isSending {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "paperplane.fill")
-                        }
                     }
-                    .accessibilityLabel("发送")
                     .disabled(trimmedText.isEmpty || isSending)
                 }
             }
         }
+        .hanaMacOSSheetFrame(width: 460)
         .task {
             isFocused = true
         }

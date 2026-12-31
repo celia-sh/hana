@@ -24,21 +24,19 @@ struct DisciplineModeSetupSheet: View {
                     activeConfigurationSection
                 }
             }
-            .navigationTitle("自律模式")
+            .hanaSheetChrome(title: "自律模式")
             .disciplineModeNavigationTitleStyle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "关闭", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
 
                 if canConfigure {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(role: .destructive) {
+                        HanaSheetActionButton(title: "开启", systemImage: "lock", role: .destructive) {
                             showsConfirmation = true
-                        } label: {
-                            Label("开启", systemImage: "lock")
                         }
                         .disabled(!canActivate)
                     }
@@ -72,7 +70,7 @@ struct DisciplineModeSetupSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "calendar.badge.lock")
                     .font(.headline)
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(.tint)
                 Text("👋自律，从现在开始")
                     .font(.headline)
                 Text("自律模式是为了减少被欲望引导的情况。你可以配置周期或单次锁定。锁定后，在限制时间内无法进入 App 观看内容，且该操作无法撤销。")
@@ -84,7 +82,7 @@ struct DisciplineModeSetupSheet: View {
     }
 
     private var modeSection: some View {
-        Section("模式") {
+        Section {
             Picker("模式", selection: $draftMode) {
                 ForEach(DisciplineModeDraftMode.allCases) { mode in
                     Text(mode.title).tag(mode)

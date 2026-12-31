@@ -513,16 +513,16 @@ private struct RemotePlaylistEditorSheet: View {
                         .lineLimit(3...6)
                 }
             }
-            .navigationTitle(title)
+            .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                     .disabled(isWorking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: actionTitle, systemImage: "checkmark") {
+                    HanaSheetActionButton(title: actionTitle, systemImage: "checkmark") {
                         onSubmit(
                             playlistTitle.trimmingCharacters(in: .whitespacesAndNewlines),
                             playlistDescription.trimmingCharacters(in: .whitespacesAndNewlines)

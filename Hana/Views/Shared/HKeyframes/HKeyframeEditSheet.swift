@@ -48,15 +48,15 @@ struct HKeyframeEditSheet: View {
                     TextField("提示，可留空", text: $promptText)
                 }
             }
-            .navigationTitle(title)
+            .hanaSheetChrome(title: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    HanaToolbarIconButton(title: "取消", systemImage: "xmark") {
+                    HanaSheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    HanaToolbarIconButton(title: "保存", systemImage: "checkmark") {
+                    HanaSheetActionButton(title: "保存", systemImage: "checkmark") {
                         save()
                     }
                     .disabled(positionMilliseconds < 0)
