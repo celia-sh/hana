@@ -826,24 +826,3 @@ struct RelatedVideosSection: View {
         return Array(videos.prefix(visibleCount))
     }
 }
-
-struct HanaCompleteGridRows {
-    static func visibleItemCount(
-        totalCount: Int,
-        availableWidth: CGFloat,
-        minimumItemWidth: CGFloat,
-        spacing: CGFloat
-    ) -> Int {
-        guard totalCount > 0 else { return 0 }
-
-        let minimumItemWidth = max(minimumItemWidth, 1)
-        let spacing = max(spacing, 0)
-        let columnCount = max(
-            Int((max(availableWidth, 0) + spacing) / (minimumItemWidth + spacing)),
-            1
-        )
-        guard totalCount > columnCount else { return totalCount }
-
-        return totalCount - totalCount % columnCount
-    }
-}

@@ -532,29 +532,75 @@ private struct HomeSectionView: View {
     let section: HanimeHomeSection
     let sectionTitleSpacing: CGFloat
     let railSpacing: CGFloat
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
+    @State private var availableWidth: CGFloat = 0
+
+    /// Wide layouts show a grid of whole rows (at most two); narrow iPhone layouts
+    /// keep a horizontally scrolling rail, which never has a partial row.
+    private var usesGrid: Bool {
+#if os(iOS)
+        horizontalSizeClass == .regular
+#else
+        true
+#endif
+    }
+
+    private var visibleGridVideos: [HanimeInfo] {
+        let count = HanaCompleteGridRows.visibleItemCount(
+            totalCount: section.videos.count,
+            availableWidth: availableWidth,
+            minimumItemWidth: HanaVideoGridLinks.minimumCardWidth(for: section.videos),
+            spacing: HanaVideoGridLinks.columnSpacing,
+            maximumRows: 2
+        )
+        return Array(section.videos.prefix(count))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: sectionTitleSpacing) {
-            Text(section.title)
-                .font(.headline)
-                .padding(.horizontal)
+        let visibleVideos = usesGrid ? visibleGridVideos : section.videos
 
-            HomeSectionVideosView(videos: section.videos, railSpacing: railSpacing)
+        VStack(alignment: .leading, spacing: sectionTitleSpacing) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(section.title)
+                    .font(.headline)
+
+                Spacer(minLength: 12)
+
+                if usesGrid, visibleVideos.count < section.videos.count {
+                    NavigationLink(value: HanaRoute.homeSection(section)) {
+                        Text("查看全部")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.subheadline)
+                    .foregroundStyle(.tint)
+                }
+            }
+            .padding(.horizontal)
+
+            if usesGrid {
+                HanaVideoGridLinks(videos: visibleVideos)
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        geometry.size.width
+                    } action: { width in
+                        availableWidth = width
+                    }
+                    .padding(.horizontal)
+            } else {
+                HomeSectionRail(videos: section.videos, railSpacing: railSpacing)
+            }
         }
     }
 }
 
-private struct HomeSectionVideosView: View {
+private struct HomeSectionRail: View {
     let videos: [HanimeInfo]
     let railSpacing: CGFloat
 
     var body: some View {
-#if os(macOS)
-        HanaVideoGridLinks(videos: videos)
-            .padding(.horizontal)
-#else
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: railSpacing) {
+            LazyHStack(alignment: .top, spacing: railSpacing) {
                 ForEach(videos) { video in
                     NavigationLink(value: HanaRoute.video(video.videoCode)) {
                         HanaVideoGridCard(info: video)
@@ -565,7 +611,20 @@ private struct HomeSectionVideosView: View {
             }
             .padding(.horizontal)
         }
-#endif
+    }
+}
+
+/// Every video of one home section, opened from 「查看全部」.
+struct HomeSectionScreen: View {
+    let section: HanimeHomeSection
+
+    var body: some View {
+        ScrollView {
+            HanaVideoGridLinks(videos: section.videos)
+                .padding()
+        }
+        .navigationTitle(section.title)
+        .hanaInlineNavigationTitleDisplayMode()
     }
 }
 

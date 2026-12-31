@@ -223,6 +223,8 @@ struct ContentView: View {
 #else
             VideoDetailScreen(videoCode: code)
 #endif
+        case .homeSection(let section):
+            HomeSectionScreen(section: section)
         case .search(let criteria):
             SearchScreen(initialCriteria: criteria)
         case .lockedSearch(let criteria):
