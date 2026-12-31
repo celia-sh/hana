@@ -66,6 +66,25 @@ struct HanaHTTPClientCloudflareTests {
     #expect(ChallengeURLProtocol.capturedRequests.last?.headers["Cookie"]?.contains("cf_clearance") == true)
   }
 
+  @Test("a cancelled request throws CancellationError, not URLError.cancelled")
+  func cancelledRequest() async throws {
+    let harness = try Harness(mode: .delayedConcurrentChallenges)
+    defer { harness.cleanup() }
+    let request = Task { @MainActor in
+      try await harness.client.data(from: harness.baseURL.appending(path: "delayed"))
+    }
+    for _ in 0..<200 where !ChallengeURLProtocol.hasPendingDelayedChallenge {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(ChallengeURLProtocol.hasPendingDelayedChallenge)
+
+    request.cancel()
+
+    await #expect(throws: CancellationError.self) {
+      try await request.value
+    }
+  }
+
   @Test("form POST retries with the same body and non-cookie headers")
   func postRetry() async throws {
     let harness = try Harness(mode: .firstChallengeThenSuccess)
