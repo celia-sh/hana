@@ -31,21 +31,17 @@ struct VideoDetailScreen: View {
     }
 
     var body: some View {
-        Group {
-            if let video = displayVideo {
-                loadedView(video)
-            } else if case .failed(let message) = state {
-                ContentUnavailableView {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button("重试") {
-                        Task { await loadVideo(forceRefresh: true) }
-                    }
-                }
-            } else {
-                ProgressView("加载视频")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        GeometryReader { proxy in
+            let layout = HanaVideoDetailAdaptiveLayout(
+                containerWidth: proxy.size.width,
+                containerHeight: proxy.size.height,
+                horizontalSizeClass: horizontalSizeClass,
+                verticalFoldX: HanaVideoDetailAdaptiveLayout.verticalFoldX(in: proxy)
+            )
+            // Decided here rather than in the loaded view so the loading and
+            // failed states lose the title too.
+            content(layout: layout)
+                .sideBySideNavigationBar(layout.usesSideBySideLayout)
         }
         .navigationTitle("详情")
         .hanaInlineNavigationTitleDisplayMode()
@@ -83,14 +79,26 @@ struct VideoDetailScreen: View {
         }
     }
 
-    private func loadedView(_ video: HanimeVideo) -> some View {
-        GeometryReader { proxy in
-            let layout = HanaVideoDetailAdaptiveLayout(
-                containerWidth: proxy.size.width,
-                containerHeight: proxy.size.height,
-                horizontalSizeClass: horizontalSizeClass,
-                verticalFoldX: HanaVideoDetailAdaptiveLayout.verticalFoldX(in: proxy)
-            )
+    @ViewBuilder
+    private func content(layout: HanaVideoDetailAdaptiveLayout) -> some View {
+        if let video = displayVideo {
+            loadedView(video, layout: layout)
+        } else if case .failed(let message) = state {
+            ContentUnavailableView {
+                Label(message, systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button("重试") {
+                    Task { await loadVideo(forceRefresh: true) }
+                }
+            }
+        } else {
+            ProgressView("加载视频")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func loadedView(_ video: HanimeVideo, layout: HanaVideoDetailAdaptiveLayout) -> some View {
+        Group {
             if layout.usesSideBySideLayout {
                 // Each column scrolls edge to edge so its indicator sits on the column edge;
                 // the page padding lives in the scroll content margins instead.
@@ -108,7 +116,7 @@ struct VideoDetailScreen: View {
 
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 20) {
-                            topSwitchBar(mode: .secondary)
+                            topSwitchBar
                             secondaryColumn(video)
                         }
                     }
@@ -124,7 +132,7 @@ struct VideoDetailScreen: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         primaryColumn(video)
-                        topSwitchBar(mode: .detail)
+                        topSwitchBar
                         secondaryColumn(video)
                     }
                     .frame(width: layout.contentWidth, alignment: .topLeading)
@@ -251,24 +259,29 @@ struct VideoDetailScreen: View {
     private func secondaryColumn(_ video: HanimeVideo) -> some View {
         switch selectedTopTab {
         case .details:
-            RelatedVideosSection(videos: video.relatedVideos)
+            RelatedVideosSection(videos: video.relatedVideos, showsTitle: false)
         case .comments:
-            HanimeCommentsSection(videoCode: video.videoCode, title: video.title)
+            HanimeCommentsSection(videoCode: video.videoCode, title: video.title, showsTitle: false)
         }
     }
 
-    private func topSwitchBar(mode: HanaVideoDetailTopSwitchMode) -> some View {
-        HStack(spacing: 8) {
+    /// The switcher carries the section title beside it, so the sections below
+    /// start without a heading of their own.
+    private var topSwitchBar: some View {
+        HStack(spacing: 12) {
             Picker("内容", selection: $selectedTopTab) {
                 ForEach(HanaVideoDetailTopTab.allCases) { tab in
-                    Text(tab.title(for: mode)).tag(tab)
+                    Image(systemName: tab.systemImage)
+                        .accessibilityLabel(tab.title)
+                        .tag(tab)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize(horizontal: true, vertical: false)
-
-            Spacer(minLength: 8)
+            .fixedSize()
+            Text(selectedTopTab.title)
+                .font(.headline)
+            Spacer(minLength: 0)
         }
     }
 
@@ -447,24 +460,40 @@ private enum HanaVideoDetailTopTab: String, CaseIterable, Identifiable, Hashable
 
     var id: String { rawValue }
 
-    func title(for mode: HanaVideoDetailTopSwitchMode) -> String {
+    var title: String {
         switch self {
-        case .details:
-            switch mode {
-            case .detail:
-                "相关"
-            case .secondary:
-                "相关"
-            }
-        case .comments:
-            "评论"
+        case .details: "相关影片"
+        case .comments: "评论"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .details: "play.rectangle.on.rectangle"
+        case .comments: "text.bubble"
         }
     }
 }
 
-private enum HanaVideoDetailTopSwitchMode {
-    case detail
-    case secondary
+private extension View {
+    /// With two columns side by side the player already says what the page is,
+    /// so the title goes. The bar spans both columns but would only follow
+    /// whichever scroll view the system picked (the right one), so neither moves it.
+    @ViewBuilder
+    func sideBySideNavigationBar(_ isSideBySide: Bool) -> some View {
+#if os(iOS)
+        if !isSideBySide {
+            self
+        } else if #available(iOS 27.0, *) {
+            toolbar(removing: .title)
+                .toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            toolbar(removing: .title)
+        }
+#else
+        self
+#endif
+    }
 }
 
 private struct HanaVideoDetailAdaptiveLayout {

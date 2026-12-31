@@ -48,6 +48,8 @@ struct HanimeCommentsSection: View {
     let commentType: String
     let targetCode: String
     let title: String
+    /// Off when the surrounding page already labels the section.
+    var showsTitle = true
     @State private var state: LoadableState<HanimeCommentsPage> = .idle
     @State private var sort = HanimeCommentSort.latest
     /// 正在进行的翻页请求。滚动触发和「加载全部」共用它，后来者等它完成而不是直接放弃。
@@ -60,10 +62,11 @@ struct HanimeCommentsSection: View {
     @State private var toastMessage: HanaToastMessage?
     @State private var alertMessage: HanaAlertMessage?
 
-    init(videoCode: String, title: String) {
+    init(videoCode: String, title: String, showsTitle: Bool = true) {
         self.commentType = "video"
         self.targetCode = videoCode
         self.title = title
+        self.showsTitle = showsTitle
         _state = State(initialValue: .idle)
     }
 
@@ -193,9 +196,11 @@ struct HanimeCommentsSection: View {
 
     private var commentsCountBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("评论")
-                .font(.headline.weight(.semibold))
-            Text(commentCountText)
+            if showsTitle {
+                Text("评论")
+                    .font(.headline.weight(.semibold))
+            }
+            Text(showsTitle ? commentCountText : commentCountCaption)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -250,6 +255,10 @@ struct HanimeCommentsSection: View {
     private var commentCountText: String {
         guard let page = currentCommentsPage else { return "加载中" }
         return page.hasMore ? "\(page.comments.count)+" : "\(page.comments.count)"
+    }
+
+    private var commentCountCaption: String {
+        currentCommentsPage == nil ? commentCountText : "\(commentCountText) 条评论"
     }
 
     private var taskKey: String {
