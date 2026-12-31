@@ -1410,10 +1410,9 @@ private struct LocalDataSettingsScreen: View {
         ) { result in
             handleBackupImport(result)
         }
-        .confirmationDialog(
+        .hanaDestructiveAlert(
             pendingDeletion?.confirmationTitle ?? "删除数据",
-            isPresented: deletionDialogBinding,
-            titleVisibility: .visible
+            isPresented: deletionDialogBinding
         ) {
             if let pendingDeletion {
                 Button(pendingDeletion.actionTitle, role: .destructive) {

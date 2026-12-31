@@ -130,7 +130,7 @@ struct PlaylistsScreen: View {
         }
         .hanaToast($toastMessage)
         .hanaFeedbackAlert($alertMessage)
-        .confirmationDialog("删除所选播放清单？", isPresented: $isDeleteConfirmationPresented, titleVisibility: .visible) {
+        .hanaDestructiveAlert("删除所选播放清单？", isPresented: $isDeleteConfirmationPresented) {
             Button("删除 \(selectedListCodes.count) 个播放清单", role: .destructive) {
                 Task { await deleteSelectedPlaylists() }
             }
@@ -662,7 +662,7 @@ struct RemotePlaylistDetailScreen: View {
             }
                 .hanaToast($toastMessage)
             .hanaFeedbackAlert($alertMessage)
-            .confirmationDialog("从播放清单移除所选视频？", isPresented: $isDeleteConfirmationPresented, titleVisibility: .visible) {
+            .hanaDestructiveAlert("从播放清单移除所选视频？", isPresented: $isDeleteConfirmationPresented) {
                 Button("移除 \(selectedVideoCodes.count) 个视频", role: .destructive) {
                     Task { await deleteSelectedVideos() }
                 }

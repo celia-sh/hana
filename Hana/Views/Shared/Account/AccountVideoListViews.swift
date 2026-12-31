@@ -117,7 +117,7 @@ struct AccountVideoListScreen: View {
         }
         .hanaToast($toastMessage)
         .hanaFeedbackAlert($alertMessage)
-        .confirmationDialog("删除所选视频？", isPresented: $isDeleteConfirmationPresented, titleVisibility: .visible) {
+        .hanaDestructiveAlert("删除所选视频？", isPresented: $isDeleteConfirmationPresented) {
             Button("删除 \(selectedVideoCodes.count) 个视频", role: .destructive) {
                 Task { await deleteSelectedVideos() }
             }

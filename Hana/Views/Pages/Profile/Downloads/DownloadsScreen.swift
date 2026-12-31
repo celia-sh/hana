@@ -71,7 +71,7 @@ struct DownloadsScreen: View {
             } message: {
                 Text("设置里开启了蜂窝网络下载前提醒。")
             }
-            .confirmationDialog("删除所选下载记录？", isPresented: $isSelectedDeleteConfirmationPresented, titleVisibility: .visible) {
+            .hanaDestructiveAlert("删除所选下载记录？", isPresented: $isSelectedDeleteConfirmationPresented) {
                 Button("删除 \(selectedDownloadIDs.count) 个文件", role: .destructive) {
                     deleteSelected()
                 }
@@ -962,7 +962,7 @@ private struct DownloadGroupManagementSheet: View {
                     renamingGroupName = nil
                 }
             }
-            .confirmationDialog("把该分组内的视频移回默认分组？", isPresented: deleteConfirmationBinding, titleVisibility: .visible) {
+            .hanaDestructiveAlert("把该分组内的视频移回默认分组？", isPresented: deleteConfirmationBinding) {
                 Button("移回默认分组", role: .destructive) {
                     guard let deletingGroupName else { return }
                     onDelete(deletingGroupName)

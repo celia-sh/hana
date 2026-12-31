@@ -19,13 +19,13 @@ struct WatchHistoryScreen: View {
                     watchHistoryToolbar
                 }
             }
-            .confirmationDialog("清空全部观看记录？", isPresented: $isClearConfirmationPresented, titleVisibility: .visible) {
+            .hanaDestructiveAlert("清空全部观看记录？", isPresented: $isClearConfirmationPresented) {
                 Button("清空", role: .destructive) {
                     clearAll()
                 }
                 Button("取消", role: .cancel) {}
             }
-            .confirmationDialog("删除所选观看记录？", isPresented: $isSelectedDeleteConfirmationPresented, titleVisibility: .visible) {
+            .hanaDestructiveAlert("删除所选观看记录？", isPresented: $isSelectedDeleteConfirmationPresented) {
                 Button("删除 \(selectedVideoCodes.count) 条记录", role: .destructive) {
                     deleteSelected()
                 }

@@ -7,10 +7,11 @@ struct ProfileScreen: View {
     var body: some View {
         content
             .navigationTitle("我的")
-            .confirmationDialog("退出登录？", isPresented: $isLogoutConfirmationPresented, titleVisibility: .visible) {
+            .hanaDestructiveAlert("退出登录？", isPresented: $isLogoutConfirmationPresented) {
                 Button("退出登录", role: .destructive) {
                     Task { await services.logout() }
                 }
+                Button("取消", role: .cancel) {}
             } message: {
                 Text("订阅、收藏和账号列表需要重新登录后才能查看。")
             }
