@@ -29,13 +29,11 @@ struct ContentView: View {
     @State private var macOSNavigationPaths: [AppTab: [HanaRoute]] = [:]
 #endif
 
+#if !os(macOS)
     private var appThemeColor: Color {
-#if os(macOS)
-        .pink
-#else
         (HanaThemeColor(rawValue: themeColor) ?? .pink).color
-#endif
     }
+#endif
 
 
     var body: some View {
@@ -54,10 +52,10 @@ struct ContentView: View {
                 disciplineModeStore.refresh()
             }
         }
-        .tint(appThemeColor)
-        .accentColor(appThemeColor)
 
 #if os(macOS)
+        // macOS follows the system accent colour; with "Multicolor" selected the
+        // asset catalog's AccentColor (pink) applies.
         content
             .onAppear {
                 applyMacOSAppearance()
@@ -67,6 +65,8 @@ struct ContentView: View {
             }
 #else
         content
+            .tint(appThemeColor)
+            .accentColor(appThemeColor)
             .preferredColorScheme(HanaAppearanceMode(rawValue: appearanceMode)?.colorScheme)
 #endif
     }

@@ -28,11 +28,7 @@ struct SettingsScreen: View {
 #if os(macOS)
     @ViewBuilder
     private var macThemedContent: some View {
-        let baseContent = content
-            .tint(appThemeColor)
-            .accentColor(appThemeColor)
-
-        baseContent
+        content
             .onAppear {
                 applyMacOSAppearance(appAppearanceMode)
             }
@@ -72,13 +68,11 @@ struct SettingsScreen: View {
         HanaAppearanceMode(rawValue: appearanceMode) ?? .system
     }
 
+#if !os(macOS)
     private var appThemeColor: Color {
-#if os(macOS)
-        .pink
-#else
         (HanaThemeColor(rawValue: themeColor) ?? .pink).color
-#endif
     }
+#endif
 }
 
 private struct MobileSettingsScreen: View {
@@ -150,24 +144,14 @@ private struct MacSettingsScreen: View {
                 }
             }
             .frame(minWidth: 180)
-            .tint(appThemeColor)
-            .accentColor(appThemeColor)
         } detail: {
             NavigationStack {
                 settingsDetail(for: selection)
                     .formStyle(.grouped)
             }
-            .tint(appThemeColor)
-            .accentColor(appThemeColor)
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 680, minHeight: 600)
-        .tint(appThemeColor)
-        .accentColor(appThemeColor)
-    }
-
-    private var appThemeColor: Color {
-        .pink
     }
 
     private func settingsSidebarItem(_ category: MacSettingsCategory) -> some View {
@@ -270,7 +254,6 @@ private struct MacSettingsSidebarLabelStyle: LabelStyle {
 
 private struct MacGeneralSettingsScreen: View {
     @AppStorage(HanaSettingsKey.appearanceMode) private var appearanceMode = HanaAppearanceMode.system.rawValue
-    @AppStorage(HanaSettingsKey.themeColor) private var themeColor = HanaThemeColor.defaultValue
     @AppStorage(HanaSettingsKey.demoModeEnabled) private var demoModeEnabled = false
 
     var body: some View {
@@ -287,19 +270,11 @@ private struct MacGeneralSettingsScreen: View {
                     mode.title
                 }
 
-                MacSettingsOptionPicker(
-                    title: "色彩",
-                    options: HanaThemeColor.allCases.map(\.rawValue),
-                    selection: $themeColor
-                ) { rawValue, isSelected in
-                    MacThemeColorPreview(theme: themeColorOption(for: rawValue), isSelected: isSelected)
-                } label: { rawValue, isSelected in
-                    isSelected ? themeColorOption(for: rawValue).title : nil
+                LabeledContent("色彩") {
+                    Text("跟随系统强调色")
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(true)
-                .grayscale(1)
-                .opacity(0.45)
-                .accessibilityHint("macOS 版本固定使用粉色")
+                .help("在「系统设置 › 外观」中选择「多色」时使用粉色")
 
                 Toggle(isOn: $demoModeEnabled) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -313,12 +288,6 @@ private struct MacGeneralSettingsScreen: View {
         }
         .formStyle(.grouped)
         .navigationTitle("常规")
-        .onAppear {
-            resetMacOSThemeColorIfNeeded()
-        }
-        .onChange(of: themeColor) {
-            resetMacOSThemeColorIfNeeded()
-        }
     }
 
     private var appearanceModeBinding: Binding<HanaAppearanceMode> {
@@ -328,15 +297,6 @@ private struct MacGeneralSettingsScreen: View {
             appearanceMode = mode.rawValue
             mode.applyToApplication()
         }
-    }
-
-    private func themeColorOption(for rawValue: String) -> HanaThemeColor {
-        HanaThemeColor(rawValue: rawValue) ?? .pink
-    }
-
-    private func resetMacOSThemeColorIfNeeded() {
-        guard themeColor != HanaThemeColor.defaultValue else { return }
-        themeColor = HanaThemeColor.defaultValue
     }
 }
 
@@ -492,7 +452,7 @@ private struct MacAppearanceModePreview: View {
     }
 
     private var selectionTint: Color {
-        .pink
+        .accentColor
     }
 }
 
@@ -504,31 +464,6 @@ private struct MacDiagonalAppearancePreviewShape: Shape {
         path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()
         return path
-    }
-}
-
-private struct MacThemeColorPreview: View {
-    let theme: HanaThemeColor
-    let isSelected: Bool
-
-    var body: some View {
-        Circle()
-            .fill(theme.color)
-            .frame(width: 24, height: 24)
-            .overlay {
-                Circle()
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-            }
-            .overlay {
-                Circle()
-                    .strokeBorder(isSelected ? selectionTint : Color.clear, lineWidth: 3)
-                    .padding(-3)
-            }
-            .frame(width: 34, height: 34)
-    }
-
-    private var selectionTint: Color {
-        .pink
     }
 }
 
