@@ -5,12 +5,10 @@ enum HanaRoute: Hashable {
     case homeSection(HanimeHomeSection)
     case search(HanimeSearchCriteria)
     case lockedSearch(HanimeSearchCriteria)
-    case profileDetail
     case watchHistory
     case watchLater
     case playlists
     case remotePlaylist(HanimePlaylistSummary)
-    case hKeyframes
     case downloads
     case settings
 }
