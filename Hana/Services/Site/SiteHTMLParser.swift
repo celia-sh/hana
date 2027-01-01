@@ -1,7 +1,7 @@
 import Foundation
 import SwiftSoup
 
-enum ParseError: LocalizedError {
+nonisolated enum ParseError: LocalizedError {
     case missingRequiredField(String)
 
     var errorDescription: String? {
@@ -12,7 +12,7 @@ enum ParseError: LocalizedError {
     }
 }
 
-struct SiteHTMLParser {
+nonisolated struct SiteHTMLParser: Sendable {
     private struct HomeRecommendationDescriptor {
         let key: String
         let title: String
@@ -939,7 +939,7 @@ struct SiteHTMLParser {
 
 }
 
-private extension String {
+nonisolated private extension String {
     func trimmedNonEmpty() -> String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
