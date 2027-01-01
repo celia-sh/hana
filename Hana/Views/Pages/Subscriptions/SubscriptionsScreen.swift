@@ -88,6 +88,12 @@ struct SubscriptionsScreen: View {
                 VideoList { layout in
                     if !artists.isEmpty {
                         ListSection {
+                            // Every subscriptions page repeats the full author list
+                            // (checked 2027-01-01: pages 1-5 all had the same 16), so
+                            // the first page already shows every author. Only the
+                            // video list loads the next page; loading it from here
+                            // fetched videos nobody asked for and rebuilt the list
+                            // mid-swipe.
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 12) {
                                     ForEach(artists) { artist in
@@ -103,13 +109,6 @@ struct SubscriptionsScreen: View {
                                             }
                                             .buttonStyle(.plain)
                                             .disabled(isUnsubscribing)
-                                            .onAppear {
-                                                preloadNextSubscriptionsPageIfNeeded(
-                                                    after: artist,
-                                                    in: artists,
-                                                    maxPage: page.maxPage
-                                                )
-                                            }
                                         } else {
                                             NavigationLink(value: Route.lockedSearch(.artist(name: artist.name, genre: nil))) {
                                                 SubscriptionArtistPill(
@@ -119,13 +118,6 @@ struct SubscriptionsScreen: View {
                                                 )
                                             }
                                             .buttonStyle(.plain)
-                                            .onAppear {
-                                                preloadNextSubscriptionsPageIfNeeded(
-                                                    after: artist,
-                                                    in: artists,
-                                                    maxPage: page.maxPage
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -342,20 +334,6 @@ struct SubscriptionsScreen: View {
     private func loadNextSubscriptionsPageIfNeeded(maxPage: Int) {
         guard currentPage < maxPage, !isLoadingMore, loadMoreError == nil else { return }
         Task { await loadSubscriptions(page: currentPage + 1, append: true) }
-    }
-
-    private func preloadNextSubscriptionsPageIfNeeded(
-        after artist: SubscriptionArtist,
-        in artists: [SubscriptionArtist],
-        maxPage: Int
-    ) {
-        guard InfiniteScrollPreload.shouldLoadNextPage(
-            currentID: artist.id,
-            orderedIDs: artists.map(\.id)
-        ) else {
-            return
-        }
-        loadNextSubscriptionsPageIfNeeded(maxPage: maxPage)
     }
 
     private func preloadNextSubscriptionsPageIfNeeded(after video: VideoItem, in videos: [VideoItem], maxPage: Int) {
