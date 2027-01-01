@@ -324,7 +324,7 @@ enum BackupService {
                 defaults, SettingsKey.defaultVideoQuality,
                 VideoQualityPreference.defaultValue.rawValue),
             allowResumePlayback: bool(defaults, SettingsKey.allowResumePlayback, true),
-            showPlayedIndicator: bool(defaults, SettingsKey.showPlayedIndicator, true),
+            showPlayedIndicator: bool(defaults, SettingsKey.showPlayedIndicator, false),
             videoLanguage: VideoLanguagePreference.normalizedRawValue(
                 string(defaults, SettingsKey.videoLanguage, VideoLanguagePreference.zhHans.rawValue)
             ),

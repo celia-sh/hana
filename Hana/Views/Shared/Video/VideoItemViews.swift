@@ -50,8 +50,7 @@ struct VideoListRowStyle: Hashable {
 }
 
 struct VideoGridCard: View {
-    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
-    @Query private var watchHistory: [WatchHistoryRecord]
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = false
 
     let title: String
     let videoCode: String
@@ -90,19 +89,13 @@ struct VideoGridCard: View {
         self.coverURL = coverURL
         self.metadataItems = metadataItems
         self.style = style
-        let videoCode = videoCode
-        _watchHistory = Query(
-            filter: #Predicate<WatchHistoryRecord> { record in
-                record.videoCode == videoCode
-            }
-        )
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.spacing) {
             VideoCoverBox(
                 url: coverURL,
-                isWatched: isWatched,
+                watchedBadgeVideoCode: watchedBadgeVideoCode,
                 cornerRadius: style.coverCornerRadius,
                 aspectRatio: style.coverAspectRatio
             )
@@ -119,8 +112,9 @@ struct VideoGridCard: View {
         .modifier(VideoCardBackgroundModifier(background: style.background, cornerRadius: style.cardCornerRadius))
     }
 
-    private var isWatched: Bool {
-        style.showsPlayedIndicator && showPlayedIndicator && watchHistory.first?.isWatched == true
+    /// Nil when the badge is off, so no watch history is queried.
+    private var watchedBadgeVideoCode: String? {
+        style.showsPlayedIndicator && showPlayedIndicator ? videoCode : nil
     }
 
     private static func metadataItems(for info: VideoItem) -> [VideoMetadataItem] {
@@ -224,8 +218,7 @@ struct CompleteGridRows {
 }
 
 struct VideoListRow: View {
-    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
-    @Query private var watchHistory: [WatchHistoryRecord]
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = false
 
     let title: String
     let videoCode: String
@@ -255,19 +248,13 @@ struct VideoListRow: View {
         self.coverURL = coverURL
         self.metadataItems = metadataItems
         self.style = style
-        let videoCode = videoCode
-        _watchHistory = Query(
-            filter: #Predicate<WatchHistoryRecord> { record in
-                record.videoCode == videoCode
-            }
-        )
     }
 
     var body: some View {
         HStack(spacing: style.spacing) {
             VideoCoverWithStatus(
                 url: coverURL,
-                isWatched: isWatched,
+                watchedBadgeVideoCode: watchedBadgeVideoCode,
                 cornerRadius: style.coverCornerRadius
             )
             .frame(width: style.coverSize.width, height: style.coverSize.height)
@@ -284,8 +271,9 @@ struct VideoListRow: View {
         .padding(.vertical, style.verticalPadding)
     }
 
-    private var isWatched: Bool {
-        style.showsPlayedIndicator && showPlayedIndicator && watchHistory.first?.isWatched == true
+    /// Nil when the badge is off, so no watch history is queried.
+    private var watchedBadgeVideoCode: String? {
+        style.showsPlayedIndicator && showPlayedIndicator ? videoCode : nil
     }
 
     private static func metadataItems(for info: VideoItem) -> [VideoMetadataItem] {
@@ -350,29 +338,51 @@ struct CoverView: View {
 
 private struct VideoCoverWithStatus: View {
     let url: URL?
-    let isWatched: Bool
+    let watchedBadgeVideoCode: String?
     let cornerRadius: CGFloat
 
     var body: some View {
         CoverView(url: url)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(alignment: .topTrailing) {
-                if isWatched {
-                    Label("已看", systemImage: "checkmark")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .padding(6)
+                if let watchedBadgeVideoCode {
+                    WatchedBadge(videoCode: watchedBadgeVideoCode)
                 }
             }
     }
 }
 
+/// A check on covers of videos watched to the end (`WatchHistoryRecord.isWatched`).
+/// Owns its query so covers without the badge don't fetch anything.
+private struct WatchedBadge: View {
+    @Query private var records: [WatchHistoryRecord]
+
+    init(videoCode: String) {
+        var descriptor = FetchDescriptor<WatchHistoryRecord>(
+            predicate: #Predicate { record in
+                record.videoCode == videoCode
+            }
+        )
+        descriptor.fetchLimit = 1
+        _records = Query(descriptor)
+    }
+
+    var body: some View {
+        if records.first?.isWatched == true {
+            Image(systemName: "checkmark")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(.black.opacity(0.6), in: Circle())
+                .padding(6)
+                .accessibilityLabel("已看")
+        }
+    }
+}
+
 private struct VideoCoverBox: View {
     let url: URL?
-    let isWatched: Bool
+    let watchedBadgeVideoCode: String?
     let cornerRadius: CGFloat
     let aspectRatio: CGFloat
 
@@ -381,7 +391,7 @@ private struct VideoCoverBox: View {
             Color.secondary.opacity(0.16)
             VideoCoverWithStatus(
                 url: url,
-                isWatched: isWatched,
+                watchedBadgeVideoCode: watchedBadgeVideoCode,
                 cornerRadius: cornerRadius
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
