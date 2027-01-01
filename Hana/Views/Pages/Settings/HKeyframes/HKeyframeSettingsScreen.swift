@@ -48,7 +48,7 @@ struct HKeyframeSettingsScreen: View {
                     SharedHKeyframeLibraryScreen()
                         .macSettingsPageChrome("共享 HKeyframes", isSubpage: true)
                 } label: {
-                    Label("浏览共享库", systemImage: "person.2")
+                    Label("浏览共享库", systemImage: "books.vertical")
                 }
             }
 
