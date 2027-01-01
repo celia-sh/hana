@@ -116,7 +116,7 @@ struct HomeHeroContentTransition: View {
                     .zIndex(1)
                 }
             }
-            .hanaHomeTopScrollEdgeSoft()
+            .hanaHomeTopScrollEdgeSoft(hidden: scrollY < 1)
             .scrollIndicators(.hidden)
             .background(pageBackground)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in

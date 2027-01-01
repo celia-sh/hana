@@ -117,11 +117,14 @@ extension View {
 #endif
     }
 
+    /// `hidden` turns the effect off while nothing has scrolled under the bar:
+    /// otherwise it blurs the top of the page even at rest.
     @ViewBuilder
-    func hanaHomeTopScrollEdgeSoft() -> some View {
+    func hanaHomeTopScrollEdgeSoft(hidden: Bool = false) -> some View {
 #if os(iOS)
         if #available(iOS 26.0, *) {
             scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(hidden, for: .top)
         } else {
             self
         }
