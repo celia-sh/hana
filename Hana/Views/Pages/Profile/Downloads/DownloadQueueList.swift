@@ -399,13 +399,11 @@ struct DownloadInfoLabelStyle: LabelStyle {
 }
 
 extension DownloadQueueRecord {
+    /// Also finds the file after iOS moved the app's container; see
+    /// `DownloadFileLocation`.
     var existingLocalFileURL: URL? {
-        guard let localFileURLString,
-              let url = URL(string: localFileURLString),
-              FileManager.default.fileExists(atPath: url.path) else {
-            return nil
-        }
-        return url
+        guard let localFileURLString else { return nil }
+        return DownloadFileLocation.existingFileURL(for: localFileURLString)
     }
 
     var shouldAppearInDownloads: Bool {

@@ -42,6 +42,34 @@ struct DownloadResumeStateTests {
         #expect(snapshot.downloadedByteCount == 25)
     }
 
+    @Test("a completed file is found again after the app container moved")
+    func completedFileFollowsMovedContainer() throws {
+        let rootURL = temporaryRootURL()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        let store = DownloadTaskStateStore(stateDirectoryURL: rootURL)
+        let request = request(id: "moved")
+        let fileURL = rootURL.appending(path: "moved-video/720P.mp4")
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("video".utf8).write(to: fileURL)
+        let staleURL = URL(filePath: "/var/mobile/Containers/Data/Application/OLD-UUID/Library/Application Support/HanaDownloads/moved-video/720P.mp4")
+        _ = try store.markCompleted(
+            request: request,
+            taskIdentifier: 1,
+            sessionIdentifier: "test",
+            file: DownloadedFile(fileURL: staleURL, byteCount: 5)
+        )
+
+        let snapshot = try #require(try store.task(id: "moved"))
+        #expect(snapshot.localFileURLString.flatMap(URL.init(string:))?.path == fileURL.path)
+        #expect(DownloadFileLocation.existingFileURL(for: staleURL.absoluteString, in: rootURL)?.path == fileURL.path)
+
+        try FileManager.default.removeItem(at: fileURL)
+        #expect(DownloadFileLocation.existingFileURL(for: staleURL.absoluteString, in: rootURL) == nil)
+    }
+
     @Test("pause preserves resume data and cancel clears it")
     func stateTransitions() throws {
         let rootURL = temporaryRootURL()
