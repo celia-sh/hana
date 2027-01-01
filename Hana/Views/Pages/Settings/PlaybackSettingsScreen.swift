@@ -9,7 +9,7 @@ import AppKit
 struct PlaybackSettingsScreen: View {
     @AppStorage(SettingsKey.defaultVideoQuality) private var defaultVideoQuality = VideoQualityPreference.defaultValue.rawValue
     @AppStorage(SettingsKey.allowResumePlayback) private var allowResumePlayback = true
-    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = true
+    @AppStorage(SettingsKey.showPlayedIndicator) private var showPlayedIndicator = false
     @AppStorage(SettingsKey.videoLanguage) private var videoLanguage = VideoLanguagePreference.zhHans.rawValue
     @AppStorage(SettingsKey.pictureInPictureEnabled) private var pictureInPictureEnabled = true
     @AppStorage(SettingsKey.loopPlaybackEnabled) private var loopPlaybackEnabled = false
