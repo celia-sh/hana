@@ -73,7 +73,7 @@ struct NetworkSettingsScreen: View {
                         Text(mode.title).tag(mode.rawValue)
                     }
                 } label: {
-                    Label("模式", systemImage: "network")
+                    Label("模式", systemImage: "arrow.triangle.branch")
                 }
 
                 if selectedProxyMode.requiresEndpoint {
@@ -86,7 +86,7 @@ struct NetworkSettingsScreen: View {
                         Label("主机", systemImage: "server.rack")
                     }
                     LabeledContent {
-                        TextField("端口", value: $proxyPort, format: .number)
+                        TextField("端口", value: $proxyPort, format: .number.grouping(.never))
                             .hanaNumberKeyboard()
                             .multilineTextAlignment(.trailing)
                     } label: {
@@ -100,7 +100,7 @@ struct NetworkSettingsScreen: View {
                     if isApplyingNetworkSettings {
                         Label("应用中", systemImage: "hourglass")
                     } else {
-                        Label("应用网络设置", systemImage: "network")
+                        Label("应用网络设置", systemImage: "checkmark.circle")
                     }
                 }
                 .disabled(isApplyingNetworkSettings)
@@ -123,7 +123,13 @@ struct NetworkSettingsScreen: View {
                         Text(result.summary)
                             .foregroundStyle(result.isReachable ? Color.secondary : Color.red)
                     } label: {
-                        Label(result.url.host() ?? result.url.absoluteString, systemImage: "globe")
+                        Label {
+                            Text(result.url.host() ?? result.url.absoluteString)
+                        } icon: {
+                            Image(systemName: result.isReachable ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundStyle(result.isReachable ? Color.green : Color.red)
+                        }
+                        .accessibilityValue(result.isReachable ? "可访问" : "不可访问")
                     }
                 }
             }
