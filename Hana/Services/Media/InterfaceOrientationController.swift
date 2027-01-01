@@ -44,13 +44,12 @@ enum InterfaceOrientationController {
         })
     }
 
-    /// Call once AVKit's full-screen presentation has finished.
-    static func videoFullscreenDidBegin(presentationSize: CGSize) {
+    /// Call once AVKit's full-screen presentation has finished and the video's
+    /// size is known.
+    static func videoFullscreenDidBegin(videoSize: CGSize) {
+        guard FullscreenOrientationRule.turnsToLandscape(videoSize: videoSize) else { return }
         let scene = foregroundScene
         guard let scene, canTurn(scene) else { return }
-        // Unknown size: most of the site's videos are landscape.
-        let isPortraitVideo = presentationSize.height > presentationSize.width
-        guard !isPortraitVideo else { return }
         holdsLandscape = true
         turn(scene, to: .landscape)
     }
