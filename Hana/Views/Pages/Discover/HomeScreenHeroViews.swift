@@ -179,12 +179,16 @@ private struct HomeHeroBackgroundLayer: View {
         let stretchedHeight = totalHeight + pullDistance
         let blurRadius = progress * 10
         let horizontalPadding = HomeHeroMetrics.foregroundHorizontalPadding(width: width)
-        let foregroundAreaTop = safeAreaTop + 56
+        // The top inset already includes the toolbar row (the discipline mode
+        // button); adding another 56 pt reserved the row twice and pushed small
+        // iPhones to a smaller style. The gap below it clears the soft scroll edge
+        // effect, which blurs the page even at rest and fades out about 16–20 pt
+        // under the bar (measured on a 13 mini and an 18 Pro).
+        let foregroundAreaTop = safeAreaTop + 24
         let foregroundAreaHeight = max(
             heroHeight - overlap - foregroundBottomPadding - foregroundAreaTop,
             72
         )
-        let foregroundStyle = HomeHeroForegroundStyle.preferred(for: foregroundAreaHeight)
 
         ZStack(alignment: .topLeading) {
             HomeHeroBannerBackground(
@@ -199,8 +203,7 @@ private struct HomeHeroBackgroundLayer: View {
 
             HomeHeroForeground(
                 banner: banner,
-                width: HomeHeroMetrics.foregroundWidth(width: width),
-                style: foregroundStyle
+                width: HomeHeroMetrics.foregroundWidth(width: width)
             )
             .frame(
                 width: width - horizontalPadding * 2,
@@ -284,17 +287,19 @@ private struct HomeHeroBannerBackground: View {
     }
 }
 
+/// Uses the largest style whose content fits the space. Height thresholds
+/// (178 / 112 pt) were sized for the worst case, so on a 13 mini the large style
+/// needed 122 pt, had 148 pt, and still got the compact one.
 private struct HomeHeroForeground: View {
     let banner: HomeBanner
     let width: CGFloat
-    let style: HomeHeroForegroundStyle
 
     var body: some View {
-        HomeHeroForegroundLayout(
-            banner: banner,
-            width: width,
-            style: style
-        )
+        ViewThatFits(in: .vertical) {
+            ForEach(HomeHeroForegroundStyle.allCases, id: \.self) { style in
+                HomeHeroForegroundLayout(banner: banner, width: width, style: style)
+            }
+        }
         .frame(maxHeight: .infinity, alignment: .center)
     }
 }
@@ -340,20 +345,11 @@ private struct HomeHeroForegroundLayout: View {
     }
 }
 
-private enum HomeHeroForegroundStyle {
+/// Largest first: `HomeHeroForeground` takes the first that fits.
+private enum HomeHeroForegroundStyle: CaseIterable {
     case regular
     case compact
     case minimal
-
-    static func preferred(for availableHeight: CGFloat) -> HomeHeroForegroundStyle {
-        if availableHeight >= 178 {
-            return .regular
-        }
-        if availableHeight >= 112 {
-            return .compact
-        }
-        return .minimal
-    }
 
     var titleFont: Font {
         switch self {
