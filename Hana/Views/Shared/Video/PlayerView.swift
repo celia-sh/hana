@@ -73,6 +73,7 @@ struct PlayerView: UIViewControllerRepresentable {
         private var currentFullscreenStatusOverlay: AnyView?
         private var fullscreenStatusHost: UIHostingController<AnyView>?
         private var fullscreenStatusConstraints: [NSLayoutConstraint] = []
+        private var orientationTask: Task<Void, Never>?
 
         func playerViewController(
             _ playerViewController: AVPlayerViewController,
@@ -86,6 +87,7 @@ struct PlayerView: UIViewControllerRepresentable {
             transitionCoordinator.animate(alongsideTransition: nil) { [weak self] context in
                 guard let self else { return }
                 if context.isCancelled {
+                    self.orientationTask?.cancel()
                     PlayerFullscreenState.end()
                     self.isFullscreenActive = false
                     self.setFullscreenStatusOverlayVisible(false)
@@ -96,9 +98,7 @@ struct PlayerView: UIViewControllerRepresentable {
                     self.setFullscreenStatusOverlayVisible(true)
                     // Not earlier: UIKit refuses to turn the interface while
                     // the full-screen transition is running.
-                    InterfaceOrientationController.videoFullscreenDidBegin(
-                        presentationSize: playerViewController.player?.currentItem?.presentationSize ?? .zero
-                    )
+                    self.turnInterfaceOnceVideoSizeIsKnown(playerViewController.player?.currentItem)
                 }
             }
         }
@@ -126,9 +126,30 @@ struct PlayerView: UIViewControllerRepresentable {
                     player?.playImmediately(atRate: resumeRate)
                 }
                 PlayerFullscreenState.end()
+                self.orientationTask?.cancel()
                 InterfaceOrientationController.videoFullscreenDidEnd()
                 self.onFullscreenChange(false)
                 self.releaseAfterFullscreenIfNeeded()
+            }
+        }
+
+        /// The size stays zero until the item is ready. Full screen can start
+        /// before that, and guessing landscape then turned portrait videos
+        /// sideways, so wait for it (up to about ten seconds) instead.
+        private func turnInterfaceOnceVideoSizeIsKnown(_ item: AVPlayerItem?) {
+            orientationTask?.cancel()
+            guard let item else { return }
+            orientationTask = Task { @MainActor [weak self] in
+                for _ in 0..<100 {
+                    let size = item.presentationSize
+                    if size.width > 0, size.height > 0 {
+                        guard let self, self.isFullscreenActive else { return }
+                        InterfaceOrientationController.videoFullscreenDidBegin(videoSize: size)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(100))
+                    if Task.isCancelled { return }
+                }
             }
         }
 
