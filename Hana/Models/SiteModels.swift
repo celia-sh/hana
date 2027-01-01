@@ -266,7 +266,7 @@ struct VideoItem: Identifiable, Hashable, Sendable {
     ]
 }
 
-extension Sequence where Element == VideoItem {
+nonisolated extension Sequence where Element == VideoItem {
     func deduplicatedByVideoCode() -> [VideoItem] {
         var seen = Set<String>()
         return filter { seen.insert($0.videoCode).inserted }

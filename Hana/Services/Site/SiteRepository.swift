@@ -25,9 +25,28 @@ final class SiteRepository {
         self.parser = parser
     }
 
+    /// Parsing a whole page takes tens of milliseconds (the 235 KB home page:
+    /// 38–63 ms in the simulator), which froze scrolling when a list loaded its
+    /// next page, so it runs off the main actor.
+    private func parsed<Value: Sendable>(
+        _ html: String,
+        _ parse: @escaping @Sendable (SiteHTMLParser, String) throws -> Value
+    ) async throws -> Value {
+        try await Self.parsed(html, with: parser, parse)
+    }
+
+    @concurrent
+    private nonisolated static func parsed<Value: Sendable>(
+        _ html: String,
+        with parser: SiteHTMLParser,
+        _ parse: @Sendable (SiteHTMLParser, String) throws -> Value
+    ) async throws -> Value {
+        try parse(parser, html)
+    }
+
     func homePage() async throws -> HomePage {
         let html = try await httpClient.html(for: .home())
-        return try parser.parseHome(html)
+        return try await parsed(html) { try $0.parseHome($1) }
     }
 
     func currentUser(
@@ -38,7 +57,7 @@ final class SiteRepository {
             cachePolicy: .reloadIgnoringLocalCacheData,
             automaticallyResolvesCloudflareChallenges: automaticallyResolvesCloudflareChallenges
         )
-        return try parser.parseCurrentUser(html)
+        return try await parsed(html) { try $0.parseCurrentUser($1) }
     }
 
     func search(query: String, page: Int = 1) async throws -> [VideoItem] {
@@ -47,7 +66,7 @@ final class SiteRepository {
 
     func search(criteria: SearchCriteria, page: Int = 1) async throws -> [VideoItem] {
         let html = try await httpClient.html(for: .search(criteria: criteria, page: page))
-        return try parser.parseSearch(html)
+        return try await parsed(html) { try $0.parseSearch($1) }
     }
 
     func cachedVideo(code: String) -> Video? {
@@ -65,7 +84,7 @@ final class SiteRepository {
             return cached
         }
         let html = try await httpClient.html(for: .video(code: code))
-        let video = try parser.parseVideo(html, videoCode: code)
+        let video = try await parsed(html) { try $0.parseVideo($1, videoCode: code) }
         storeCachedVideo(video, code: code)
         return video
     }
@@ -96,7 +115,7 @@ final class SiteRepository {
             for: .accountList(userID: userID, kind: kind, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parseAccountVideoList(html)
+        return try await parsed(html) { try $0.parseAccountVideoList($1) }
     }
 
     func playlists(userID: String, page: Int = 1) async throws -> PlaylistsPage {
@@ -104,7 +123,7 @@ final class SiteRepository {
             for: .playlists(userID: userID, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parsePlaylists(html)
+        return try await parsed(html) { try $0.parsePlaylists($1) }
     }
 
     func playlistItems(listCode: String, page: Int = 1) async throws -> AccountVideoList {
@@ -112,7 +131,7 @@ final class SiteRepository {
             for: .playlistItems(listCode: listCode, page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parsePlaylistItems(html)
+        return try await parsed(html) { try $0.parsePlaylistItems($1) }
     }
 
     func subscriptions(page: Int = 1) async throws -> SubscriptionsPage {
@@ -120,7 +139,7 @@ final class SiteRepository {
             for: .subscriptions(page: page),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parseSubscriptions(html)
+        return try await parsed(html) { try $0.parseSubscriptions($1) }
     }
 
     func comments(type: String = "video", code: String) async throws -> CommentsPage {
@@ -128,7 +147,7 @@ final class SiteRepository {
             for: .comments(type: type, code: code),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parseComments(html)
+        return try await parsed(html) { try $0.parseComments($1) }
     }
 
     func moreComments(type: String = "video", code: String, offset: Int) async throws -> CommentsPage {
@@ -136,7 +155,7 @@ final class SiteRepository {
             for: .comments(type: type, code: code, offset: offset),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parseMoreComments(json)
+        return try await parsed(json) { try $0.parseMoreComments($1) }
     }
 
     func comments(videoCode: String) async throws -> CommentsPage {
@@ -148,7 +167,7 @@ final class SiteRepository {
             for: .commentReplies(commentID: commentID),
             cachePolicy: .reloadIgnoringLocalCacheData
         )
-        return try parser.parseCommentReplies(html)
+        return try await parsed(html) { try $0.parseCommentReplies($1) }
     }
 
     func setVideoFavorite(video: Video, shouldFavorite: Bool) async throws {
