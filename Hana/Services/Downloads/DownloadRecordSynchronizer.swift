@@ -304,12 +304,7 @@ enum DownloadRecordSynchronizer {
         records: inout [DownloadQueueRecord]
     ) -> Bool {
         let missingRecords = records.filter { record in
-            guard record.status == "已完成" else { return false }
-            guard let localFileURLString = record.localFileURLString,
-                  let url = URL(string: localFileURLString) else {
-                return true
-            }
-            return !FileManager.default.fileExists(atPath: url.path)
+            record.status == "已完成" && record.existingLocalFileURL == nil
         }
         guard !missingRecords.isEmpty else { return false }
 
@@ -334,9 +329,7 @@ enum DownloadRecordSynchronizer {
         if record.status == "已完成" {
             score += 100
         }
-        if let localFileURLString = record.localFileURLString,
-           let url = URL(string: localFileURLString),
-           FileManager.default.fileExists(atPath: url.path) {
+        if record.existingLocalFileURL != nil {
             score += 50
         }
         if !record.mediaURLString.hasPrefix("file://") {

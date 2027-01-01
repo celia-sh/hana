@@ -392,6 +392,9 @@ struct DownloadsScreen: View {
     }
 
     private func localFileURL(for item: DownloadQueueRecord) -> URL? {
+        if let url = item.existingLocalFileURL {
+            return url
+        }
         guard let localFileURLString = item.localFileURLString,
               let url = URL(string: localFileURLString) else {
             return nil

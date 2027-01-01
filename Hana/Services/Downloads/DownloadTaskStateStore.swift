@@ -365,7 +365,30 @@ nonisolated struct DownloadTaskStateStore {
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([PersistedDownloadTask].self, from: data)
+        let tasks = try decoder.decode([PersistedDownloadTask].self, from: data)
+        let directoryURL = url.deletingLastPathComponent()
+        return tasks.map { relocatingLocalFile(of: $0, in: directoryURL) }
+    }
+
+    /// The state file is in the default downloads folder. A completed file
+    /// saved there before iOS moved the app's container is pointed at its
+    /// current path; the next write keeps it.
+    private func relocatingLocalFile(
+        of task: PersistedDownloadTask,
+        in directoryURL: URL
+    ) -> PersistedDownloadTask {
+        guard let urlString = task.localFileURLString,
+              let url = DownloadFileLocation.existingFileURL(
+                for: urlString,
+                in: directoryURL,
+                fileManager: fileManager
+              ),
+              url.absoluteString != urlString else {
+            return task
+        }
+        var task = task
+        task.localFileURLString = url.absoluteString
+        return task
     }
 
     private func writeTasks(_ tasks: [PersistedDownloadTask]) throws {

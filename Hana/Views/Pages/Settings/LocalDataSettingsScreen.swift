@@ -273,8 +273,8 @@ struct LocalDataSettingsScreen: View {
         var firstError: Error?
         for item in downloadQueue {
             services.downloadClient.cancel(id: item.id)
-            if let localFileURLString = item.localFileURLString,
-               let url = URL(string: localFileURLString) {
+            if let url = item.existingLocalFileURL
+                ?? item.localFileURLString.flatMap(URL.init(string:)) {
                 do {
                     try services.downloadClient.deleteLocalDownload(fileURL: url)
                 } catch {
