@@ -30,6 +30,8 @@ struct VideoGridCardStyle: Hashable {
     var metadataSpacing: CGFloat = 8
     var background: Background = .none
     var showsPlayedIndicator: Bool = true
+    /// Rings the cover in the accent colour with a play badge (the video on screen).
+    var marksCurrentVideo: Bool = false
 
     static let portrait = VideoGridCardStyle(coverAspectRatio: 120.0 / 176.0)
     static let plain = VideoGridCardStyle(contentPadding: 0, background: .none)
@@ -97,12 +99,14 @@ struct VideoGridCard: View {
                 url: coverURL,
                 watchedBadgeVideoCode: watchedBadgeVideoCode,
                 cornerRadius: style.coverCornerRadius,
-                aspectRatio: style.coverAspectRatio
+                aspectRatio: style.coverAspectRatio,
+                marksCurrentVideo: style.marksCurrentVideo
             )
 
+            // Reserving the lines keeps covers and metadata level across a row.
             Text(title)
                 .font(style.titleFont)
-                .lineLimit(style.titleLineLimit)
+                .lineLimit(style.titleLineLimit, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             VideoMetadata(items: metadataItems, spacing: style.metadataSpacing)
@@ -385,6 +389,7 @@ private struct VideoCoverBox: View {
     let watchedBadgeVideoCode: String?
     let cornerRadius: CGFloat
     let aspectRatio: CGFloat
+    var marksCurrentVideo = false
 
     var body: some View {
         ZStack {
@@ -398,7 +403,28 @@ private struct VideoCoverBox: View {
         }
         .frame(maxWidth: .infinity)
         .aspectRatio(aspectRatio, contentMode: .fit)
+        // The height always follows the width. A lazy horizontal stack fixes
+        // its height from the first cards it builds and then proposes less to
+        // cards with longer titles, which squeezed their covers.
+        .fixedSize(horizontal: false, vertical: true)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            if marksCurrentVideo {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if marksCurrentVideo {
+                Image(systemName: "play.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(7)
+                    .background(Color.accentColor, in: Circle())
+                    .padding(6)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 

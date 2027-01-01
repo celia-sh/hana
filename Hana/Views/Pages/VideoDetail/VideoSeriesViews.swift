@@ -88,28 +88,9 @@ private struct VideoSeriesCard: View {
           .lineLimit(1)
       }
     }
-    .padding(8)
+    // No panel around the card: like the other video cards, the cover is the
+    // only rounded shape, and the current video is marked on the cover.
     .frame(width: width, alignment: .topLeading)
-    .background(
-      .secondary.opacity(video.isCurrent ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 8)
-    )
-    .overlay {
-      RoundedRectangle(cornerRadius: 8)
-        .strokeBorder(
-          video.isCurrent ? Color.accentColor : .secondary.opacity(0.14),
-          lineWidth: video.isCurrent ? 1.5 : 1)
-    }
-    .overlay(alignment: .topLeading) {
-      if video.isCurrent {
-        Image(systemName: "play.fill")
-          .font(.caption.weight(.bold))
-          .foregroundStyle(.white)
-          .padding(7)
-          .background(Color.accentColor, in: Circle())
-          .padding(12)
-          .accessibilityHidden(true)
-      }
-    }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(video.title)
     .accessibilityValue(accessibilityValue)
@@ -119,6 +100,7 @@ private struct VideoSeriesCard: View {
   private var cardStyle: VideoGridCardStyle {
     var style = VideoGridCardStyle.plain
     style.titleFont = .subheadline.weight(.semibold)
+    style.marksCurrentVideo = video.isCurrent
     return style
   }
 
