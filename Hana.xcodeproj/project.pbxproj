@@ -37,7 +37,6 @@
 		F4A100092FB8000000000009 /* home-recommendations-reference.html in Resources */ = {isa = PBXBuildFile; fileRef = F4A100042FB8000000000004 /* home-recommendations-reference.html */; };
 		F4A1000A2FB800000000000A /* home-recommendations-compact.html in Resources */ = {isa = PBXBuildFile; fileRef = F4A100052FB8000000000005 /* home-recommendations-compact.html */; };
 		F4A1000B2FB800000000000B /* home-recommendations-unknown.html in Resources */ = {isa = PBXBuildFile; fileRef = F4A100062FB8000000000006 /* home-recommendations-unknown.html */; };
-		F4FADE022FB900000C55FF9 /* HorizontalFadeMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FADE012FB900000C55FF9 /* HorizontalFadeMetricsTests.swift */; };
 		F4A11D022FB900000C55FF9 /* CompleteGridRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A11D012FB900000C55FF9 /* CompleteGridRowsTests.swift */; };
 		F4FAFE022FB900000C55FF9 /* FavoriteRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FAFE012FB900000C55FF9 /* FavoriteRepositoryTests.swift */; };
 		F4CFCF022FC0000000000002 /* HTTPClientCloudflareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CFCF012FC0000000000001 /* HTTPClientCloudflareTests.swift */; };
@@ -85,7 +84,6 @@
 		F4A100042FB8000000000004 /* home-recommendations-reference.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "home-recommendations-reference.html"; sourceTree = "<group>"; };
 		F4A100052FB8000000000005 /* home-recommendations-compact.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "home-recommendations-compact.html"; sourceTree = "<group>"; };
 		F4A100062FB8000000000006 /* home-recommendations-unknown.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "home-recommendations-unknown.html"; sourceTree = "<group>"; };
-		F4FADE012FB900000C55FF9 /* HorizontalFadeMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HorizontalFadeMetricsTests.swift; sourceTree = "<group>"; };
 		F4A11D012FB900000C55FF9 /* CompleteGridRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompleteGridRowsTests.swift; sourceTree = "<group>"; };
 		F4FAFE012FB900000C55FF9 /* FavoriteRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteRepositoryTests.swift; sourceTree = "<group>"; };
 		F4CFCF012FC0000000000001 /* HTTPClientCloudflareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPClientCloudflareTests.swift; sourceTree = "<group>"; };
@@ -161,7 +159,6 @@
 			children = (
 				F44DB4A12FB762000C55FF9 /* AppBuildInfoTests.swift */,
 				F4A11D012FB900000C55FF9 /* CompleteGridRowsTests.swift */,
-				F4FADE012FB900000C55FF9 /* HorizontalFadeMetricsTests.swift */,
 				F44DB4B02FB762000C55FF9 /* BackupServiceTests.swift */,
 				F44DB4B02FB763000C55FF9 /* DownloadResumeStateTests.swift */,
 				F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */,
@@ -350,7 +347,6 @@
 			files = (
 				F44DB4A92FB762000C55FF9 /* AppBuildInfoTests.swift in Sources */,
 				F4A11D022FB900000C55FF9 /* CompleteGridRowsTests.swift in Sources */,
-				F4FADE022FB900000C55FF9 /* HorizontalFadeMetricsTests.swift in Sources */,
 				F44DB4B12FB762000C55FF9 /* BackupServiceTests.swift in Sources */,
 				F44DB4B12FB763000C55FF9 /* DownloadResumeStateTests.swift in Sources */,
 				F44DB4B42FB7A0000C55FF9 /* DuplicateVideoParserTests.swift in Sources */,

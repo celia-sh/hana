@@ -92,8 +92,8 @@ struct SearchScreen: View {
     /// On iOS the filters are a row of glass chips at the top of the page instead
     /// of a toolbar button and a filter sheet. They sit in a
     /// `safeAreaBar` of the content column (beside a sidebar, if there is one), so
-    /// they stay on screen while the search tab hides the navigation bar, scroll
-    /// edge to edge, and stay the same views while the results reload. macOS keeps
+    /// they stay on screen while the search tab hides the navigation bar, run to
+    /// the safe area, and stay the same views while the results reload. macOS keeps
     /// the toolbar button and its popover.
     @ViewBuilder
     private var content: some View {
@@ -442,7 +442,8 @@ struct SearchFilterChips: View {
     @State private var pickedSections: PickedSections?
 
     var body: some View {
-        ScrollView(.horizontal) {
+        // The row runs to the safe area; its ends rest on the cards' edges.
+        EdgeFadingScrollView(margin: sideMargin) {
             HStack(spacing: 8) {
                 optionMenu(
                     category: String(localized: "类型"),
@@ -471,9 +472,6 @@ struct SearchFilterChips: View {
             // the title morph.
             .animation(.snappy, value: criteria)
         }
-        .scrollIndicators(.hidden)
-        // The row runs edge to edge; its ends rest on the cards' edges.
-        .contentMargins(.horizontal, sideMargin, for: .scrollContent)
         .sheet(item: $pickedSections) { picked in
             SearchOptionPickerSheet(
                 title: picked.title,
