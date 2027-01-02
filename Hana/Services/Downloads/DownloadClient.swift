@@ -49,6 +49,9 @@ final class DownloadClient {
     private var taskIntentsByTaskID: [Int: DownloadTaskIntent] = [:]
     private var taskCreationModesByTaskID: [Int: DownloadTaskCreationMode] = [:]
     private var finalizedTaskIDs = Set<Int>()
+    /// Downloads whose latest progress is only in `tasksByID` so far.
+    @ObservationIgnored private var unsavedProgressIDs = Set<String>()
+    @ObservationIgnored private var progressSave: Task<Void, Never>?
     @ObservationIgnored private var backgroundTaskRestoration: Task<Void, Never>?
     @ObservationIgnored private var didRestoreBackgroundTasks = false
     private static var backgroundCompletionHandlers: [String: () -> Void] = [:]
@@ -120,7 +123,7 @@ final class DownloadClient {
             throw DownloadError.alreadyScheduled
         }
 
-        keep(try stateStore.markQueued(
+        keep(try writableStore().markQueued(
             request: request,
             sessionIdentifier: Self.backgroundSessionIdentifier
         ))
@@ -177,7 +180,7 @@ final class DownloadClient {
 
         if pendingRequests[id] != nil {
             removePendingRequest(id: id)
-            keep(try? stateStore.markPaused(
+            keep(try? writableStore().markPaused(
                 requestID: id,
                 resumeData: persistedTask(id: id)?.resumeData
             ))
@@ -197,20 +200,20 @@ final class DownloadClient {
 
         if pendingRequests[id] != nil {
             removePendingRequest(id: id)
-            keep(try? stateStore.markCancelled(requestID: id))
+            keep(try? writableStore().markCancelled(requestID: id))
             resumeContinuation(requestID: id, throwing: CancellationError())
             schedulePendingDownloads()
             return
         }
 
-        keep(try? stateStore.markCancelled(requestID: id))
+        keep(try? writableStore().markCancelled(requestID: id))
     }
 
     func remove(id: String) throws {
         if isDownloading(id: id) {
             cancel(id: id)
         }
-        try stateStore.removeTask(requestID: id)
+        try writableStore().removeTask(requestID: id)
         tasksByID[id] = nil
     }
 
@@ -219,7 +222,7 @@ final class DownloadClient {
     func removeCompletedTask(id: String) {
         guard tasksByID[id]?.status == .completed, !isDownloading(id: id) else { return }
         do {
-            try stateStore.removeTask(requestID: id)
+            try writableStore().removeTask(requestID: id)
             tasksByID[id] = nil
         } catch {
             // Kept in memory and on disk; the next synchronization tries again.
@@ -292,8 +295,37 @@ final class DownloadClient {
     }
 
     private func reloadTasks() {
-        let tasks = (try? stateStore.allTasks()) ?? []
+        let tasks = (try? writableStore().allTasks()) ?? []
         tasksByID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The store, after writing any progress still only in memory. Every store
+    /// call reads the file, changes it and writes it back, so unsaved progress
+    /// has to be on disk first or that write would put the older value back.
+    private func writableStore() -> DownloadTaskStateStore {
+        saveUnsavedProgress()
+        return stateStore
+    }
+
+    private func saveUnsavedProgress() {
+        progressSave?.cancel()
+        progressSave = nil
+        guard !unsavedProgressIDs.isEmpty else { return }
+        let tasks = unsavedProgressIDs.compactMap { tasksByID[$0] }
+        unsavedProgressIDs.removeAll()
+        try? stateStore.saveProgress(of: tasks)
+    }
+
+    /// Progress callbacks arrive many times a second; each used to rewrite the
+    /// whole `tasks.json` on the main actor. Views read `tasksByID`, so only
+    /// the copy on disk waits, for at most about a second.
+    private func scheduleProgressSave() {
+        guard progressSave == nil else { return }
+        progressSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.saveUnsavedProgress()
+        }
     }
 
     /// Records a state change the store just wrote.
@@ -362,7 +394,7 @@ final class DownloadClient {
             let expected = downloadTask.countOfBytesExpectedToReceive > 0
                 ? downloadTask.countOfBytesExpectedToReceive
                 : nil
-            keep(try? stateStore.markRunning(
+            keep(try? writableStore().markRunning(
                 request: request,
                 taskIdentifier: downloadTask.taskIdentifier,
                 sessionIdentifier: Self.backgroundSessionIdentifier,
@@ -392,7 +424,7 @@ final class DownloadClient {
                 continue
             }
             if snapshot.status == .running {
-                keep(try? stateStore.markQueued(
+                keep(try? writableStore().markQueued(
                     request: snapshot.request,
                     sessionIdentifier: Self.backgroundSessionIdentifier,
                     errorDescription: String(localized: "重新排队时应用已退出，将重新开始下载。"),
@@ -407,7 +439,7 @@ final class DownloadClient {
                   activeTasks[snapshot.id] == nil else {
                 continue
             }
-            keep(try? stateStore.markFailed(
+            keep(try? writableStore().markFailed(
                 requestID: snapshot.id,
                 failureKind: .transient,
                 errorDescription: String(localized: "后台任务已结束，可重新开始下载。"),
@@ -485,12 +517,16 @@ final class DownloadClient {
               !finalizedTaskIDs.contains(taskIdentifier) else {
             return
         }
-        keep(try? stateStore.updateProgress(
-            requestID: requestID,
+        guard var task = tasksByID[requestID] else { return }
+        DownloadTaskStateStore.applyProgress(
+            to: &task,
             taskIdentifier: taskIdentifier,
             downloadedByteCount: downloadedByteCount,
             expectedByteCount: expectedByteCount
-        ))
+        )
+        tasksByID[requestID] = task
+        unsavedProgressIDs.insert(requestID)
+        scheduleProgressSave()
     }
 
     func updateResumedProgress(
@@ -503,7 +539,7 @@ final class DownloadClient {
               !finalizedTaskIDs.contains(taskIdentifier) else {
             return
         }
-        keep(try? stateStore.updateResumedProgress(
+        keep(try? writableStore().updateResumedProgress(
             requestID: requestID,
             taskIdentifier: taskIdentifier,
             fileOffset: fileOffset,
@@ -521,7 +557,7 @@ final class DownloadClient {
         }
         // If the state file can't be written, the finished file is still recorded
         // from memory; the task on disk is then settled at the next launch.
-        keep((try? stateStore.markCompleted(
+        keep((try? writableStore().markCompleted(
             request: request,
             taskIdentifier: taskIdentifier,
             sessionIdentifier: Self.backgroundSessionIdentifier,
@@ -540,7 +576,7 @@ final class DownloadClient {
         completionCount += 1
         Task {
             if let sentAt = await DownloadNotifications.notifyCompleted(request: request, file: file) {
-                self.keep(try? self.stateStore.markNotificationSent(requestID: request.id, sentAt: sentAt))
+                self.keep(try? self.writableStore().markNotificationSent(requestID: request.id, sentAt: sentAt))
             }
         }
         continuationsByRequestID.removeValue(forKey: request.id)?.resume(returning: file)
@@ -594,7 +630,7 @@ final class DownloadClient {
             guard finalizeTask(taskIdentifier: taskIdentifier, requestID: resolvedRequestID) else {
                 return
             }
-            keep(try? stateStore.markQueued(
+            keep(try? writableStore().markQueued(
                 request: request,
                 sessionIdentifier: Self.backgroundSessionIdentifier,
                 clearResumeData: true,
@@ -611,7 +647,7 @@ final class DownloadClient {
         }
         let resumeData = Self.resumeData(from: resolvedError)
         let failureKind = Self.failureKind(for: resolvedError)
-        keep(try? stateStore.markFailed(
+        keep(try? writableStore().markFailed(
             requestID: resolvedRequestID,
             failureKind: failureKind,
             errorDescription: resolvedError.localizedDescription,
@@ -649,7 +685,7 @@ final class DownloadClient {
                 pendingRequests[requestID] = request
                 pendingRequestIDs.append(requestID)
             }
-            keep(try? stateStore.markRequeuePending(requestID: requestID))
+            keep(try? writableStore().markRequeuePending(requestID: requestID))
             let taskIdentifier = task.taskIdentifier
             taskIntentsByTaskID[taskIdentifier] = .requeue
             task.cancel(byProducingResumeData: { [self] resumeData in
@@ -696,7 +732,7 @@ final class DownloadClient {
             do {
                 try startDownloadTask(for: request)
             } catch {
-                keep(try? stateStore.markFailed(
+                keep(try? writableStore().markFailed(
                     requestID: request.id,
                     failureKind: .permanent,
                     errorDescription: error.localizedDescription,
@@ -729,7 +765,7 @@ final class DownloadClient {
 
         task.taskDescription = taskDescription
         do {
-            keep(try stateStore.markRunning(
+            keep(try writableStore().markRunning(
                 request: request,
                 taskIdentifier: task.taskIdentifier,
                 sessionIdentifier: Self.backgroundSessionIdentifier,
@@ -771,7 +807,7 @@ final class DownloadClient {
         guard finalizeTask(taskIdentifier: taskIdentifier, requestID: requestID) else {
             return
         }
-        keep(try? stateStore.markPaused(requestID: requestID, resumeData: resumeData))
+        keep(try? writableStore().markPaused(requestID: requestID, resumeData: resumeData))
         resumeContinuation(requestID: requestID, throwing: DownloadError.paused)
         schedulePendingDownloads()
     }
@@ -780,7 +816,7 @@ final class DownloadClient {
         guard finalizeTask(taskIdentifier: taskIdentifier, requestID: requestID) else {
             return
         }
-        keep(try? stateStore.markCancelled(requestID: requestID))
+        keep(try? writableStore().markCancelled(requestID: requestID))
         resumeContinuation(requestID: requestID, throwing: CancellationError())
         schedulePendingDownloads()
     }
@@ -813,12 +849,12 @@ final class DownloadClient {
             schedulePendingDownloads()
             return
         }
-        keep(try? stateStore.markPaused(
+        keep(try? writableStore().markPaused(
             requestID: requestID,
             resumeData: resumeData,
             preserveQueuePosition: true
         ))
-        keep(try? stateStore.markQueued(
+        keep(try? writableStore().markQueued(
             request: request,
             sessionIdentifier: Self.backgroundSessionIdentifier,
             preserveQueuePosition: true
