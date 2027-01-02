@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@ 年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 年"
+          }
+        }
+      }
+    },
     "%@ 条评论" : {
       "localizations" : {
         "en" : {
@@ -376,22 +392,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 天循環；允許使用：%@。"
-          }
-        }
-      }
-    },
-    "%lld 年" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 年"
           }
         }
       }
@@ -4560,22 +4560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已稍後"
-          }
-        }
-      }
-    },
-    "已筛选" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtered"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已篩選"
           }
         }
       }
