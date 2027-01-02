@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -26,18 +27,18 @@ struct DownloadMoveGroupSheet: View {
             Form {
                 Section("视频") {
                     Text(item.title)
-                    LabeledContent("当前分组", value: normalizedDownloadGroupName(item.downloadGroupName))
+                    LabeledContent("当前分组", value: downloadGroupTitle(normalizedDownloadGroupName(item.downloadGroupName)))
                 }
 
                 Section("已有分组") {
                     Picker("移动到", selection: $selectedGroupName) {
                         ForEach(groupNames, id: \.self) { name in
-                            Text(name).tag(name)
+                            Text(downloadGroupTitle(name)).tag(name)
                         }
                     }
                 }
             }
-            .hanaSheetChrome(title: "移动分组")
+            .hanaSheetChrome(title: String(localized: "移动分组"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) { dismiss() }
@@ -68,12 +69,12 @@ struct DownloadGroupManagementSheet: View {
                 Section("分组") {
                     ForEach(groupNames, id: \.self) { name in
                         HStack {
-                            Label(name, systemImage: "folder")
+                            Label(downloadGroupTitle(name), systemImage: "folder")
                             Spacer()
                             Menu {
                                 Button {
                                     renamingGroupName = name
-                                    renameText = name
+                                    renameText = downloadGroupTitle(name)
                                 } label: {
                                     Label("重命名", systemImage: "pencil")
                                 }
@@ -91,7 +92,7 @@ struct DownloadGroupManagementSheet: View {
                     }
                 }
             }
-            .hanaSheetChrome(title: "分组管理")
+            .hanaSheetChrome(title: String(localized: "分组管理"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     SheetActionButton(title: "完成", systemImage: "checkmark") { dismiss() }
@@ -144,4 +145,12 @@ struct DownloadGroupManagementSheet: View {
 
 func normalizedDownloadGroupName(_ value: String?) -> String {
     value?.nilIfEmpty ?? defaultDownloadGroupName
+}
+
+/// The stored name for a group name the user typed. Typing the default group's shown
+/// title ("Default" in English) means the default group. Only for typed text: stored
+/// names must not depend on the UI language.
+func typedDownloadGroupName(_ value: String) -> String {
+    let name = normalizedDownloadGroupName(value)
+    return name == downloadGroupTitle(defaultDownloadGroupName) ? defaultDownloadGroupName : name
 }

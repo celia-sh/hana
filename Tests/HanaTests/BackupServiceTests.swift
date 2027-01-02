@@ -270,7 +270,7 @@ struct BackupServiceTests {
             quality: "1080P",
             mediaURLString: "https://local.invalid/video.mp4",
             createdAt: Date(timeIntervalSince1970: 100),
-            status: "已完成"
+            status: .completed
         )
         localDownload.localFileURLString = "file:///Users/test/local.mp4"
         localDownload.progress = 1
@@ -497,7 +497,7 @@ struct BackupServiceTests {
             quality: "1080P",
             mediaURLString: "https://example.invalid/video.mp4?token=not-exported",
             createdAt: baseDate,
-            status: "已完成"
+            status: .completed
         )
         download.downloadGroupName = "Group"
         download.localFileURLString = "file:///Users/test/not-exported.mp4"

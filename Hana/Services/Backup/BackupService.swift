@@ -9,15 +9,15 @@ nonisolated struct BackupImportSummary: Equatable, Sendable {
     var settingsRestored = false
 
     var message: String {
-        let records = "新增 \(added)，更新 \(updated)，跳过 \(skipped)，失败 \(failed)"
-        return settingsRestored ? "\(records)，设置已恢复" : records
+        let records = String(localized: "新增 \(added)，更新 \(updated)，跳过 \(skipped)，失败 \(failed)")
+        return settingsRestored ? String(localized: "\(records)，设置已恢复") : records
     }
 }
 
 @MainActor
 enum BackupService {
     static let restoredDownloadMediaURL = "file://hana-backup/refresh-required"
-    static let restoredDownloadMessage = "请打开视频详情重新加入下载队列，以获取当前下载地址。"
+    static let restoredDownloadMessage = String(localized: "请打开视频详情重新加入下载队列，以获取当前下载地址。")
 
     static func makeArchive(
         modelContext: ModelContext,
@@ -121,7 +121,7 @@ enum BackupService {
         for record in existingDownloads {
             let identity = downloadIdentity(videoCode: record.videoCode, quality: record.quality)
             guard downloadsByID.updateValue(record, forKey: identity) == nil else {
-                throw BackupError.duplicateRecord("本机下载数据 \(record.videoCode) \(record.quality)")
+                throw BackupError.duplicateRecord(String(localized: "本机下载数据 \(record.videoCode) \(record.quality)"))
             }
         }
 
@@ -270,7 +270,7 @@ enum BackupService {
                         let record = item.makeRecord(
                             groupName: availableGroupNames.contains(item.downloadGroupName)
                                 ? item.downloadGroupName
-                                : "默认分组"
+                                : defaultDownloadGroupName
                         )
                         modelContext.insert(record)
                         downloadsByID[item.identity] = record
@@ -395,7 +395,7 @@ enum BackupService {
         for model in models {
             let key = model[keyPath: identity]
             guard result.updateValue(model, forKey: key) == nil else {
-                throw BackupError.duplicateRecord("本机数据 \(key)")
+                throw BackupError.duplicateRecord(String(localized: "本机数据 \(key)"))
             }
         }
         return result
@@ -486,7 +486,7 @@ extension BackupAdvancedSearchHistory {
 
     fileprivate func makeRecord() throws -> AdvancedSearchHistoryRecord {
         guard let criteria = SearchCriteria.decoded(from: criteriaJSON) else {
-            throw BackupError.invalidField("高级搜索条件")
+            throw BackupError.invalidField(String(localized: "高级搜索条件"))
         }
         let record = AdvancedSearchHistoryRecord(criteria: criteria, createdAt: createdAt)
         apply(to: record)
@@ -636,7 +636,7 @@ extension BackupDownload {
             quality: quality,
             mediaURLString: BackupService.restoredDownloadMediaURL,
             createdAt: createdAt,
-            status: "等待下载"
+            status: .waiting
         )
         record.downloadGroupName = groupName
         record.errorMessage = BackupService.restoredDownloadMessage

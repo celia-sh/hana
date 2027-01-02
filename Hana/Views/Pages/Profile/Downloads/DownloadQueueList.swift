@@ -73,7 +73,7 @@ struct DownloadQueueList: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(group.title)
+                                Text(downloadGroupTitle(group.title))
                                     .lineLimit(1)
                                 Text("\(group.items.count) 个文件")
                                     .font(.caption)
@@ -178,48 +178,20 @@ struct DownloadQueueSelectionRow: View {
 
             HStack(spacing: 12) {
                 Label(item.quality, systemImage: "slider.horizontal.3")
-                Label(item.status, systemImage: statusIcon)
-                if let fileSizeText {
-                    Text(fileSizeText)
+                Label(item.downloadStatus.title, systemImage: item.downloadStatus.systemImage)
+                if let byteCountText = item.byteCountText {
+                    Text(byteCountText)
                 }
             }
             .labelStyle(DownloadInfoLabelStyle())
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if shouldShowProgress {
+            if item.shouldShowProgress {
                 ProgressView(value: progress ?? item.progress)
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private var statusIcon: String {
-        switch item.status {
-        case "已完成":
-            "checkmark.circle"
-        case "下载中":
-            "arrow.down.circle"
-        case "已暂停":
-            "pause.circle"
-        case "暂时失败":
-            "wifi.exclamationmark"
-        case "下载失败":
-            "exclamationmark.triangle"
-        case "已取消":
-            "xmark.circle"
-        default:
-            "clock"
-        }
-    }
-
-    private var shouldShowProgress: Bool {
-        item.status == "下载中" || (item.progress > 0 && item.status != "已完成" && item.status != "已取消")
-    }
-
-    private var fileSizeText: String? {
-        guard item.status == "已完成" else { return nil }
-        return item.errorMessage
     }
 }
 
@@ -241,16 +213,16 @@ struct DownloadQueueRow: View {
 
             HStack(spacing: 12) {
                 Label(item.quality, systemImage: "slider.horizontal.3")
-                Label(item.status, systemImage: statusIcon)
-                if let fileSizeText {
-                    Text(fileSizeText)
+                Label(item.downloadStatus.title, systemImage: item.downloadStatus.systemImage)
+                if let byteCountText = item.byteCountText {
+                    Text(byteCountText)
                 }
             }
             .labelStyle(DownloadInfoLabelStyle())
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if shouldShowProgress {
+            if item.shouldShowProgress {
                 if let progress {
                     ProgressView(value: progress)
                 } else {
@@ -258,7 +230,7 @@ struct DownloadQueueRow: View {
                 }
             }
 
-            if let message = statusMessage {
+            if let message = item.failureMessage {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.red)
@@ -324,44 +296,15 @@ struct DownloadQueueRow: View {
         .padding(.vertical, 4)
     }
 
-    private var statusIcon: String {
-        switch item.status {
-        case "已完成":
-            "checkmark.circle"
-        case "下载中":
-            "arrow.down.circle"
-        case "已暂停":
-            "pause.circle"
-        case "暂时失败":
-            "wifi.exclamationmark"
-        case "下载失败":
-            "exclamationmark.triangle"
-        case "已取消":
-            "xmark.circle"
-        default:
-            "clock"
-        }
-    }
-
-    private var statusMessage: String? {
-        guard item.status != "已完成" else { return nil }
-        return item.errorMessage
-    }
-
-    private var fileSizeText: String? {
-        guard item.status == "已完成" else { return nil }
-        return item.errorMessage
-    }
-
     private var shouldShowStartButton: Bool {
-        canStart && !isDownloading && item.status != "已完成"
+        canStart && !isDownloading && item.downloadStatus != .completed
     }
 
-    private var startTitle: String {
-        switch item.status {
-        case "已暂停", "暂时失败":
+    private var startTitle: LocalizedStringKey {
+        switch item.downloadStatus {
+        case .paused, .interrupted:
             "继续下载"
-        case "下载失败", "已取消":
+        case .failed, .cancelled:
             "重新下载"
         default:
             "开始下载"
@@ -369,18 +312,14 @@ struct DownloadQueueRow: View {
     }
 
     private var startIcon: String {
-        switch item.status {
-        case "已暂停", "暂时失败":
+        switch item.downloadStatus {
+        case .paused, .interrupted:
             "play"
-        case "下载失败", "已取消":
+        case .failed, .cancelled:
             "arrow.clockwise"
         default:
             "arrow.down"
         }
-    }
-
-    private var shouldShowProgress: Bool {
-        item.status == "下载中" || (item.progress > 0 && item.status != "已完成" && item.status != "已取消")
     }
 
     private var canStart: Bool {
@@ -407,6 +346,25 @@ extension DownloadQueueRecord {
     }
 
     var shouldAppearInDownloads: Bool {
-        status == "已完成" ? existingLocalFileURL != nil : true
+        downloadStatus == .completed ? existingLocalFileURL != nil : true
+    }
+
+    var shouldShowProgress: Bool {
+        downloadStatus == .downloading
+            || (progress > 0 && downloadStatus != .completed && downloadStatus != .cancelled)
+    }
+
+    /// The file size once finished; downloaded and expected sizes before that.
+    var byteCountText: String? {
+        let format = ByteCountFormatStyle()
+        if downloadStatus == .completed {
+            return downloadedByteCount.map { format.format($0) }
+        }
+        guard let downloadedByteCount, let expectedByteCount, expectedByteCount > 0 else { return nil }
+        return "\(format.format(downloadedByteCount)) / \(format.format(expectedByteCount))"
+    }
+
+    var failureMessage: String? {
+        downloadStatus == .completed ? nil : errorMessage
     }
 }

@@ -79,7 +79,7 @@ enum DownloadRecordSynchronizer {
                 quality: request.quality,
                 mediaURLString: request.mediaURL.absoluteString,
                 createdAt: snapshot.createdAt,
-                status: downloadStatusTitle(for: snapshot)
+                status: downloadStatus(for: snapshot)
             )
             apply(snapshot, to: record)
             modelContext.insert(record)
@@ -126,12 +126,13 @@ enum DownloadRecordSynchronizer {
                 coverURLString: file.coverURLString ?? knownCovers[file.videoCode],
                 quality: file.quality,
                 mediaURLString: file.sourceURLString ?? file.fileURL.absoluteString,
-                status: "已完成"
+                status: .completed
             )
             record.localFileURLString = file.fileURL.absoluteString
             record.completedAt = file.completedAt ?? .now
             record.progress = 1
-            record.errorMessage = file.byteCount.map { ByteCountFormatStyle().format($0) }
+            record.downloadedByteCount = file.byteCount
+            record.expectedByteCount = file.byteCount
             modelContext.insert(record)
             records.append(record)
             changed = true
@@ -147,9 +148,9 @@ enum DownloadRecordSynchronizer {
     ) -> Bool {
         var changed = false
         for record in records where !downloadClient.isDownloading(id: record.id) {
-            guard record.status == "下载中" || record.status == "重试中" else { continue }
-            record.status = "暂时失败"
-            record.errorMessage = "后台任务已结束，可重新开始下载。"
+            guard record.downloadStatus == .downloading else { continue }
+            record.downloadStatus = .interrupted
+            record.errorMessage = String(localized: "后台任务已结束，可重新开始下载。")
             changed = true
         }
         return changed
@@ -167,64 +168,51 @@ enum DownloadRecordSynchronizer {
 
         switch snapshot.status {
         case .queued:
-            guard record.status != "已完成" else { return }
-            record.status = "等待下载"
+            guard record.downloadStatus != .completed else { return }
+            record.downloadStatus = .waiting
             record.localFileURLString = nil
             record.errorMessage = snapshot.errorDescription
             record.completedAt = nil
         case .running:
-            guard record.status != "已完成" else { return }
-            record.status = "下载中"
+            guard record.downloadStatus != .completed else { return }
+            record.downloadStatus = .downloading
             record.localFileURLString = nil
-            record.errorMessage = snapshot.errorDescription ?? progressMessage(for: snapshot)
+            record.errorMessage = snapshot.errorDescription
             record.completedAt = nil
         case .paused:
-            guard record.status != "已完成" else { return }
-            record.status = "已暂停"
+            guard record.downloadStatus != .completed else { return }
+            record.downloadStatus = .paused
             record.localFileURLString = nil
             record.errorMessage = snapshot.errorDescription
             record.completedAt = nil
         case .completed:
-            record.status = "已完成"
+            record.downloadStatus = .completed
             record.localFileURLString = snapshot.localFileURLString
             record.completedAt = snapshot.completedAt ?? record.completedAt ?? .now
             record.progress = 1
-            record.errorMessage = snapshot.downloadedByteCount.map { ByteCountFormatStyle().format($0) }
+            record.errorMessage = nil
         case .failed:
-            guard record.status != "已完成" else { return }
-            record.status = snapshot.failureKind == .transient ? "暂时失败" : "下载失败"
+            guard record.downloadStatus != .completed else { return }
+            record.downloadStatus = snapshot.failureKind == .transient ? .interrupted : .failed
             record.errorMessage = snapshot.errorDescription
             record.completedAt = nil
         case .cancelled:
-            guard record.status != "已完成" else { return }
-            record.status = "已取消"
+            guard record.downloadStatus != .completed else { return }
+            record.downloadStatus = .cancelled
             record.errorMessage = nil
             record.completedAt = nil
         }
     }
 
-    static func downloadStatusTitle(for status: DownloadTaskStatus) -> String {
-        switch status {
-        case .queued:
-            "等待下载"
-        case .running:
-            "下载中"
-        case .paused:
-            "已暂停"
-        case .completed:
-            "已完成"
-        case .failed:
-            "下载失败"
-        case .cancelled:
-            "已取消"
+    static func downloadStatus(for snapshot: PersistedDownloadTask) -> DownloadRecordStatus {
+        switch snapshot.status {
+        case .queued: .waiting
+        case .running: .downloading
+        case .paused: .paused
+        case .completed: .completed
+        case .failed: snapshot.failureKind == .transient ? .interrupted : .failed
+        case .cancelled: .cancelled
         }
-    }
-
-    static func downloadStatusTitle(for snapshot: PersistedDownloadTask) -> String {
-        if snapshot.status == .failed, snapshot.failureKind == .transient {
-            return "暂时失败"
-        }
-        return downloadStatusTitle(for: snapshot.status)
     }
 
     private static func matchingRecords(
@@ -256,7 +244,7 @@ enum DownloadRecordSynchronizer {
         if record.mediaURLString == file.fileURL.absoluteString {
             return 2
         }
-        if record.status == "已完成" {
+        if record.downloadStatus == .completed {
             return 1
         }
         return 0
@@ -267,10 +255,10 @@ enum DownloadRecordSynchronizer {
         record.coverURLString = file.coverURLString ?? record.coverURLString
         record.mediaURLString = file.sourceURLString ?? record.mediaURLString
         record.localFileURLString = file.fileURL.absoluteString
-        record.status = "已完成"
+        record.downloadStatus = .completed
         record.completedAt = file.completedAt ?? record.completedAt ?? .now
         record.progress = 1
-        record.errorMessage = file.byteCount.map { ByteCountFormatStyle().format($0) }
+        record.errorMessage = nil
         record.downloadedByteCount = file.byteCount ?? record.downloadedByteCount
         record.expectedByteCount = file.byteCount ?? record.expectedByteCount
     }
@@ -304,7 +292,7 @@ enum DownloadRecordSynchronizer {
         records: inout [DownloadQueueRecord]
     ) -> Bool {
         let missingRecords = records.filter { record in
-            record.status == "已完成" && record.existingLocalFileURL == nil
+            record.downloadStatus == .completed && record.existingLocalFileURL == nil
         }
         guard !missingRecords.isEmpty else { return false }
 
@@ -326,7 +314,7 @@ enum DownloadRecordSynchronizer {
 
     private static func duplicateRecordScore(_ record: DownloadQueueRecord) -> Int {
         var score = 0
-        if record.status == "已完成" {
+        if record.downloadStatus == .completed {
             score += 100
         }
         if record.existingLocalFileURL != nil {
@@ -366,7 +354,7 @@ enum DownloadRecordSynchronizer {
             keptRecord.backgroundTaskStartedAt = keptRecord.backgroundTaskStartedAt ?? record.backgroundTaskStartedAt
             keptRecord.backgroundTaskUpdatedAt = keptRecord.backgroundTaskUpdatedAt ?? record.backgroundTaskUpdatedAt
             keptRecord.completionNotificationSentAt = keptRecord.completionNotificationSentAt ?? record.completionNotificationSentAt
-            if keptRecord.downloadGroupName == "默认分组", record.downloadGroupName != "默认分组" {
+            if keptRecord.downloadGroupName == defaultDownloadGroupName, record.downloadGroupName != defaultDownloadGroupName {
                 keptRecord.downloadGroupName = record.downloadGroupName
             }
             keptRecord.createdAt = min(keptRecord.createdAt, record.createdAt)
@@ -375,16 +363,5 @@ enum DownloadRecordSynchronizer {
 
     private static func downloadRecordKey(videoCode: String, quality: String) -> String {
         "\(videoCode.trimmingCharacters(in: .whitespacesAndNewlines))|\(quality.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
-    }
-
-    private static func progressMessage(for snapshot: PersistedDownloadTask) -> String? {
-        guard let downloaded = snapshot.downloadedByteCount,
-              let expected = snapshot.expectedByteCount,
-              expected > 0 else {
-            return nil
-        }
-        let downloadedText = ByteCountFormatStyle().format(downloaded)
-        let expectedText = ByteCountFormatStyle().format(expected)
-        return "\(downloadedText) / \(expectedText)"
     }
 }
