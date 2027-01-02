@@ -11,14 +11,14 @@ enum DownloadStarter {
     ) async {
         guard !downloadClient.isDownloading(id: item.id) else { return }
         guard let mediaURL = URL(string: item.mediaURLString) else {
-            item.status = "下载失败"
-            item.errorMessage = "下载地址无效"
+            item.downloadStatus = .failed
+            item.errorMessage = String(localized: "下载地址无效")
             try? modelContext.save()
             return
         }
 
         await DownloadNotifications.requestAuthorizationIfNeeded()
-        item.status = "等待下载"
+        item.downloadStatus = .waiting
         item.errorMessage = nil
         item.completedAt = nil
         item.retryCount += 1
@@ -38,25 +38,25 @@ enum DownloadStarter {
                 DownloadRecordSynchronizer.apply(snapshot, to: item)
                 try? modelContext.save()
             }
-            item.status = "已完成"
+            item.downloadStatus = .completed
             item.localFileURLString = file.fileURL.absoluteString
             item.completedAt = .now
             item.progress = 1
             item.downloadedByteCount = file.byteCount
             item.expectedByteCount = file.byteCount
             item.backgroundTaskUpdatedAt = .now
-            item.errorMessage = file.byteCount.map { ByteCountFormatStyle().format($0) }
+            item.errorMessage = nil
         } catch {
             if let snapshot = downloadClient.persistedTask(id: item.id) {
                 DownloadRecordSynchronizer.apply(snapshot, to: item)
             } else if siteSession.handle(error) {
-                item.status = "需要 Cloudflare 验证"
+                item.downloadStatus = .needsVerification
             } else if error is CancellationError
                         || (error as? URLError)?.code == .cancelled {
-                item.status = "已取消"
+                item.downloadStatus = .cancelled
                 item.errorMessage = nil
             } else {
-                item.status = "下载失败"
+                item.downloadStatus = .failed
                 item.errorMessage = error.localizedDescription
             }
         }

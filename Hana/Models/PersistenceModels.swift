@@ -204,16 +204,16 @@ final class DownloadQueueRecord {
         quality: String,
         mediaURLString: String,
         createdAt: Date = .now,
-        status: String = "等待下载"
+        status: DownloadRecordStatus = .waiting
     ) {
         self.videoCode = videoCode
         self.title = title
         self.coverURLString = coverURLString
         self.quality = quality
         self.mediaURLString = mediaURLString
-        self.downloadGroupName = "默认分组"
+        self.downloadGroupName = defaultDownloadGroupName
         self.createdAt = createdAt
-        self.status = status
+        self.status = status.rawValue
         self.localFileURLString = nil
         self.errorMessage = nil
         self.completedAt = nil
@@ -227,6 +227,66 @@ final class DownloadQueueRecord {
         self.expectedByteCount = nil
         self.completionNotificationSentAt = nil
         self.id = "\(videoCode)-\(quality)-\(mediaURLString)"
+    }
+}
+
+/// The group downloads land in. The name is what 1.2.1 and earlier stored in SwiftData
+/// and backups, so it stays as the identifier; show `downloadGroupTitle(_:)`.
+let defaultDownloadGroupName = "默认分组"
+
+/// The name to show for a stored download group name.
+func downloadGroupTitle(_ name: String) -> String {
+    name == defaultDownloadGroupName ? String(localized: "默认分组") : name
+}
+
+/// The status of a download record. The raw values are the strings 1.2.1 and earlier
+/// stored in SwiftData and backups, so they stay as identifiers; show `title`.
+nonisolated enum DownloadRecordStatus: String, CaseIterable, Sendable {
+    case waiting = "等待下载"
+    case downloading = "下载中"
+    case paused = "已暂停"
+    case completed = "已完成"
+    /// Failed in a way that can resume: the network dropped or the system ended the task.
+    case interrupted = "暂时失败"
+    case failed = "下载失败"
+    case cancelled = "已取消"
+    case needsVerification = "需要 Cloudflare 验证"
+
+    init(storedValue: String) {
+        // Builds before #14 stored "重试中" for a running retry.
+        self = Self(rawValue: storedValue) ?? (storedValue == "重试中" ? .downloading : .waiting)
+    }
+
+    var title: String {
+        switch self {
+        case .waiting: String(localized: "等待下载")
+        case .downloading: String(localized: "下载中")
+        case .paused: String(localized: "已暂停")
+        case .completed: String(localized: "已完成")
+        case .interrupted: String(localized: "暂时失败")
+        case .failed: String(localized: "下载失败")
+        case .cancelled: String(localized: "已取消")
+        case .needsVerification: String(localized: "需要 Cloudflare 验证")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .completed: "checkmark.circle"
+        case .downloading: "arrow.down.circle"
+        case .paused: "pause.circle"
+        case .interrupted: "wifi.exclamationmark"
+        case .failed: "exclamationmark.triangle"
+        case .cancelled: "xmark.circle"
+        case .waiting, .needsVerification: "clock"
+        }
+    }
+}
+
+extension DownloadQueueRecord {
+    var downloadStatus: DownloadRecordStatus {
+        get { DownloadRecordStatus(storedValue: status) }
+        set { status = newValue.rawValue }
     }
 }
 

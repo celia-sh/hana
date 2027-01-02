@@ -1,9 +1,8 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
-
-let defaultDownloadGroupName = "默认分组"
 
 struct DownloadsScreen: View {
     @Environment(AppServices.self) private var services
@@ -52,7 +51,7 @@ struct DownloadsScreen: View {
                     createDownloadGroup(named: newGroupName)
                     newGroupName = ""
                 }
-                .disabled(normalizedDownloadGroupName(newGroupName) == defaultDownloadGroupName)
+                .disabled(typedDownloadGroupName(newGroupName) == defaultDownloadGroupName)
                 Button("取消", role: .cancel) {
                     newGroupName = ""
                 }
@@ -218,7 +217,7 @@ struct DownloadsScreen: View {
 
     private func startDownloadAction(_ item: DownloadQueueRecord) {
         guard !item.mediaURLString.hasPrefix("file://") else {
-            alertMessage = .error("本地文件没有远程下载地址。")
+            alertMessage = .error(String(localized: "本地文件没有远程下载地址。"))
             return
         }
         if shouldConfirmMobileDataDownload {
@@ -256,7 +255,7 @@ struct DownloadsScreen: View {
                     && item.progress == snapshot.progress
                     && item.localFileURLString == snapshot.localFileURLString
                     && item.completionNotificationSentAt == snapshot.notificationSentAt
-                    && item.status == DownloadRecordSynchronizer.downloadStatusTitle(for: snapshot)
+                    && item.downloadStatus == DownloadRecordSynchronizer.downloadStatus(for: snapshot)
                 guard !isCurrent else {
                     continue
                 }
@@ -341,29 +340,29 @@ struct DownloadsScreen: View {
     }
 
     private func createDownloadGroup(named rawName: String) {
-        let name = normalizedDownloadGroupName(rawName)
+        let name = typedDownloadGroupName(rawName)
         guard name != defaultDownloadGroupName else {
-            alertMessage = .error("默认分组已存在")
+            alertMessage = .error(String(localized: "默认分组已存在"))
             return
         }
         guard !downloadGroupNames.contains(name) else {
-            alertMessage = .error("\(name) 已存在")
+            alertMessage = .error(String(localized: "\(name) 已存在"))
             return
         }
         modelContext.insert(DownloadGroupRecord(name: name))
         try? modelContext.save()
-        toastMessage = .success("已创建分组 \(name)")
+        toastMessage = .success(String(localized: "已创建分组 \(name)"))
     }
 
     private func moveDownloadItem(_ item: DownloadQueueRecord, to groupName: String) {
         item.downloadGroupName = normalizedDownloadGroupName(groupName)
         try? modelContext.save()
-        toastMessage = .success("已移动到 \(item.downloadGroupName)")
+        toastMessage = .success(String(localized: "已移动到 \(downloadGroupTitle(item.downloadGroupName))"))
     }
 
     private func renameDownloadGroup(from oldName: String, to newName: String) {
         let oldName = normalizedDownloadGroupName(oldName)
-        let newName = normalizedDownloadGroupName(newName)
+        let newName = typedDownloadGroupName(newName)
         guard oldName != newName else { return }
         for item in queue where normalizedDownloadGroupName(item.downloadGroupName) == oldName {
             item.downloadGroupName = newName
@@ -376,7 +375,7 @@ struct DownloadsScreen: View {
             modelContext.insert(DownloadGroupRecord(name: newName))
         }
         try? modelContext.save()
-        toastMessage = .success("已重命名为 \(newName)")
+        toastMessage = .success(String(localized: "已重命名为 \(downloadGroupTitle(newName))"))
     }
 
     private func deleteDownloadGroup(_ name: String) {
@@ -388,7 +387,7 @@ struct DownloadsScreen: View {
             modelContext.delete(record)
         }
         try? modelContext.save()
-        toastMessage = .success("已把 \(name) 中的视频移到默认分组")
+        toastMessage = .success(String(localized: "已把 \(name) 中的视频移到默认分组"))
     }
 
     private func localFileURL(for item: DownloadQueueRecord) -> URL? {
@@ -440,9 +439,9 @@ struct DownloadsScreen: View {
         guard showStatus else { return }
         switch localFileResult {
         case .success(let files) where files.isEmpty:
-            toastMessage = .info("没有发现本地下载文件。")
+            toastMessage = .info(String(localized: "没有发现本地下载文件。"))
         case .success(let files):
-            toastMessage = .success("已同步 \(files.count) 个本地文件。")
+            toastMessage = .success(String(localized: "已同步 \(files.count) 个本地文件。"))
         case .failure(let error):
             alertMessage = .error(error.localizedDescription)
         }
