@@ -173,7 +173,7 @@ struct VideoGridLinks: View {
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(videos) { video in
-                NavigationLink(value: Route.video(video.videoCode)) {
+                RouteLink(.video(video.videoCode)) {
                     VideoGridCard(info: video)
                 }
                 .buttonStyle(.plain)

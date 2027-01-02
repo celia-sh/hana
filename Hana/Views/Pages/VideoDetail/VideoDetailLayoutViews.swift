@@ -44,7 +44,7 @@ struct FlowTags: View {
     @ViewBuilder
     private func tagView(_ tag: String) -> some View {
         if let route = routeForTag?(tag) {
-            NavigationLink(value: route) {
+            RouteLink(route) {
                 tagLabel(tag)
             }
             .buttonStyle(.plain)

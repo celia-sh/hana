@@ -330,7 +330,7 @@ private struct HomeHeroForegroundLayout: View {
             }
 
             if let code = banner.videoCode {
-                NavigationLink(value: Route.video(code)) {
+                RouteLink(.video(code)) {
                     Label("播放", systemImage: "play.fill")
                         .font(style.buttonFont)
                         .padding(.horizontal, style.buttonHorizontalPadding)
@@ -591,7 +591,7 @@ private struct HomeSectionView: View {
                 Spacer(minLength: 12)
 
                 if usesGrid, visibleVideos.count < section.videos.count {
-                    NavigationLink(value: Route.homeSection(section)) {
+                    RouteLink(.homeSection(section)) {
                         Text("查看全部")
                     }
                     .buttonStyle(.borderless)
@@ -627,7 +627,7 @@ private struct HomeSectionRail: View {
             // with two-line titles got their covers squeezed.
             HStack(alignment: .top, spacing: railSpacing) {
                 ForEach(videos) { video in
-                    NavigationLink(value: Route.video(video.videoCode)) {
+                    RouteLink(.video(video.videoCode)) {
                         VideoGridCard(info: video)
                             .frame(width: VideoGridCard.preferredWidth(for: video))
                     }

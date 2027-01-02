@@ -96,7 +96,7 @@ struct WatchHistoryScreen: View {
                 }
             } else {
                 ForEach(visibleWatchHistory) { item in
-                    NavigationLink(value: Route.video(item.videoCode)) {
+                    RouteLink(.video(item.videoCode)) {
                         WatchHistoryRow(item: item)
                     }
                     .contextMenu {
