@@ -60,9 +60,15 @@ struct HomeScreen: View {
     }
 
     private func loadHome() async {
+        let previousState = state
         state = .loading
         do {
             state = .loaded(try await services.repository.homePage())
+        } catch is CancellationError {
+            // Switching tabs while the page loads cancels `.task`. Going back to
+            // `.idle` lets it load again when the tab reappears; failing here left
+            // "Swift.CancellationError" on the page until Retry was tapped.
+            state = previousState
         } catch {
             if services.siteSession.handle(error) {
                 state = .failed(String(localized: "需要 Cloudflare 验证"))
