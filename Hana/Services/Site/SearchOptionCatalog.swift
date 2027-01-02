@@ -232,12 +232,13 @@ private struct SearchOptionResource: Decodable {
         case searchKey = "search_key"
     }
 
+    /// Nil for a list's own "All" entry (no site value, or the value 全部): the filter
+    /// UI shows its own "All", and falling back to the title would send a translated
+    /// "All" to the site.
     var option: SearchOption? {
-        let title = lang?.title(for: .current)
-            ?? name
-            ?? searchKey
-        guard let title, !title.isEmpty else { return nil }
-        return SearchOption(title: title, value: searchKey ?? name ?? title)
+        guard let value = (searchKey ?? name)?.nilIfEmpty, value != "全部" else { return nil }
+        let title = lang?.title(for: .current) ?? value
+        return SearchOption(title: title, value: value)
     }
 
     /// Every name the site or the lists use for this option.

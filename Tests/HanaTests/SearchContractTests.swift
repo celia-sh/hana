@@ -34,6 +34,18 @@ struct SearchContractTests {
         #expect(SearchOptionCatalog.sortOptions.suffix(2).compactMap(\.value) == ["時長最長", "他們在看"])
     }
 
+    @Test("option lists drop their own All entry, which has no site value")
+    func noBuiltInAllOption() {
+        for options in [SearchOptionCatalog.genres, SearchOptionCatalog.sortOptions,
+                        SearchOptionCatalog.dateOptions, SearchOptionCatalog.durationOptions] {
+            #expect(!options.isEmpty)
+            #expect(!options.contains { $0.value == nil || $0.value == "全部" || $0.value == "All" })
+        }
+        #expect(SearchOptionCatalog.genres.first?.value == "裏番")
+        #expect(SearchOptionCatalog.dateOptions.first?.value == "過去 24 小時")
+        #expect(SearchOptionCatalog.durationOptions.first?.value == "1 分鐘 +")
+    }
+
     @Test("detail tags and endpoints send catalog search keys")
     func tagRequestValues() {
         #expect(SearchOptionCatalog.tagSearchKey(matching: "丸子头") == "丸子頭")
