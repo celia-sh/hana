@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct DownloadQueueList: View {
     let items: [DownloadQueueRecord]
     let groupNames: [String]
-    let progressProvider: (String) -> Double?
+    let stateProvider: (DownloadQueueRecord) -> DownloadItemState
     let isDownloadingProvider: (String) -> Bool
     let onStart: (DownloadQueueRecord) -> Void
     let onPause: (DownloadQueueRecord) -> Void
@@ -39,8 +39,7 @@ struct DownloadQueueList: View {
                                     } content: {
                                         DownloadQueueSelectionRow(
                                             item: item,
-                                            progress: progressProvider(item.id),
-                                            isDownloading: isDownloadingProvider(item.id)
+                                            state: stateProvider(item)
                                         )
                                     }
                                 }
@@ -48,7 +47,7 @@ struct DownloadQueueList: View {
                                 ForEach(group.items) { item in
                                     DownloadQueueRow(
                                         item: item,
-                                        progress: progressProvider(item.id),
+                                        state: stateProvider(item),
                                         isDownloading: isDownloadingProvider(item.id),
                                         onStart: {
                                             onStart(item)
@@ -167,8 +166,7 @@ struct DownloadQueueGroup: Identifiable {
 
 struct DownloadQueueSelectionRow: View {
     let item: DownloadQueueRecord
-    let progress: Double?
-    let isDownloading: Bool
+    let state: DownloadItemState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -178,8 +176,8 @@ struct DownloadQueueSelectionRow: View {
 
             HStack(spacing: 12) {
                 Label(item.quality, systemImage: "slider.horizontal.3")
-                Label(item.downloadStatus.title, systemImage: item.downloadStatus.systemImage)
-                if let byteCountText = item.byteCountText {
+                Label(state.status.title, systemImage: state.status.systemImage)
+                if let byteCountText = state.byteCountText {
                     Text(byteCountText)
                 }
             }
@@ -187,8 +185,8 @@ struct DownloadQueueSelectionRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if item.shouldShowProgress {
-                ProgressView(value: progress ?? item.progress)
+            if state.shouldShowProgress {
+                ProgressView(value: state.progress)
             }
         }
         .padding(.vertical, 4)
@@ -197,7 +195,7 @@ struct DownloadQueueSelectionRow: View {
 
 struct DownloadQueueRow: View {
     let item: DownloadQueueRecord
-    let progress: Double?
+    let state: DownloadItemState
     let isDownloading: Bool
     let onStart: () -> Void
     let onPause: () -> Void
@@ -213,8 +211,8 @@ struct DownloadQueueRow: View {
 
             HStack(spacing: 12) {
                 Label(item.quality, systemImage: "slider.horizontal.3")
-                Label(item.downloadStatus.title, systemImage: item.downloadStatus.systemImage)
-                if let byteCountText = item.byteCountText {
+                Label(state.status.title, systemImage: state.status.systemImage)
+                if let byteCountText = state.byteCountText {
                     Text(byteCountText)
                 }
             }
@@ -222,15 +220,11 @@ struct DownloadQueueRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if item.shouldShowProgress {
-                if let progress {
-                    ProgressView(value: progress)
-                } else {
-                    ProgressView(value: item.progress)
-                }
+            if state.shouldShowProgress {
+                ProgressView(value: state.progress)
             }
 
-            if let message = item.failureMessage {
+            if let message = state.message {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.red)
@@ -255,7 +249,7 @@ struct DownloadQueueRow: View {
                     .disabled(isDownloading || !canStart)
                 }
 
-                if let localURL = item.existingLocalFileURL {
+                if let localURL = state.existingLocalFileURL {
                     Button {
                         onPlay(localURL)
                     } label: {
@@ -270,7 +264,7 @@ struct DownloadQueueRow: View {
                         Label("移动分组", systemImage: "folder")
                     }
 
-                    if let localURL = item.existingLocalFileURL {
+                    if let localURL = state.existingLocalFileURL {
                         ShareLink(item: localURL) {
                             Label("分享文件", systemImage: "square.and.arrow.up")
                         }
@@ -297,11 +291,11 @@ struct DownloadQueueRow: View {
     }
 
     private var shouldShowStartButton: Bool {
-        canStart && !isDownloading && item.downloadStatus != .completed
+        canStart && !isDownloading && state.status != .completed
     }
 
     private var startTitle: LocalizedStringKey {
-        switch item.downloadStatus {
+        switch state.status {
         case .paused, .interrupted:
             "继续下载"
         case .failed, .cancelled:
@@ -312,7 +306,7 @@ struct DownloadQueueRow: View {
     }
 
     private var startIcon: String {
-        switch item.downloadStatus {
+        switch state.status {
         case .paused, .interrupted:
             "play"
         case .failed, .cancelled:
@@ -349,22 +343,4 @@ extension DownloadQueueRecord {
         downloadStatus == .completed ? existingLocalFileURL != nil : true
     }
 
-    var shouldShowProgress: Bool {
-        downloadStatus == .downloading
-            || (progress > 0 && downloadStatus != .completed && downloadStatus != .cancelled)
-    }
-
-    /// The file size once finished; downloaded and expected sizes before that.
-    var byteCountText: String? {
-        let format = ByteCountFormatStyle()
-        if downloadStatus == .completed {
-            return downloadedByteCount.map { format.format($0) }
-        }
-        guard let downloadedByteCount, let expectedByteCount, expectedByteCount > 0 else { return nil }
-        return "\(format.format(downloadedByteCount)) / \(format.format(expectedByteCount))"
-    }
-
-    var failureMessage: String? {
-        downloadStatus == .completed ? nil : errorMessage
-    }
 }

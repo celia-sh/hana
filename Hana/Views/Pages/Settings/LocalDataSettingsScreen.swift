@@ -273,7 +273,6 @@ struct LocalDataSettingsScreen: View {
     private func deleteDownloads() -> Error? {
         var firstError: Error?
         for item in downloadQueue {
-            services.downloadClient.cancel(id: item.id)
             if let url = item.existingLocalFileURL
                 ?? item.localFileURLString.flatMap(URL.init(string:)) {
                 do {
@@ -283,6 +282,8 @@ struct LocalDataSettingsScreen: View {
                     continue
                 }
             }
+            // Removing, not just cancelling, so no task is left to bring the record back.
+            try? services.downloadClient.remove(id: item.id)
             modelContext.delete(item)
         }
         return firstError

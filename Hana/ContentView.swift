@@ -52,6 +52,12 @@ struct ContentView: View {
                 disciplineModeStore.refresh()
             }
         }
+        .onChange(of: services.downloadClient.completionCount) {
+            DownloadRecordSynchronizer.recordCompletedDownloads(
+                downloadClient: services.downloadClient,
+                modelContext: modelContext
+            )
+        }
 
 #if os(macOS)
         // macOS follows the system accent colour; with "Multicolor" selected the

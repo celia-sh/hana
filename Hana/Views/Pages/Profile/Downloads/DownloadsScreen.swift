@@ -58,7 +58,6 @@ struct DownloadsScreen: View {
             }
             .task {
                 await synchronizeDownloadRecords(showStatus: false)
-                await monitorDownloadSnapshots()
             }
             .alert("当前网络可能按流量计费", isPresented: mobileDataAlertBinding) {
                 Button("继续下载") {
@@ -103,7 +102,7 @@ struct DownloadsScreen: View {
             DownloadQueueList(
                 items: queue,
                 groupNames: downloadGroupNames,
-                progressProvider: progress(for:),
+                stateProvider: state(for:),
                 isDownloadingProvider: isDownloading(id:),
                 onStart: startDownloadAction,
                 onPause: pauseDownload,
@@ -166,8 +165,8 @@ struct DownloadsScreen: View {
         }
     }
 
-    private func progress(for id: String) -> Double? {
-        services.downloadClient.progress(for: id)
+    private func state(for item: DownloadQueueRecord) -> DownloadItemState {
+        DownloadItemState(record: item, task: services.downloadClient.persistedTask(id: item.id))
     }
 
     private func isDownloading(id: String) -> Bool {
@@ -240,49 +239,12 @@ struct DownloadsScreen: View {
         )
     }
 
-    private func monitorDownloadSnapshots() async {
-        while !Task.isCancelled {
-            let snapshotsByID = Dictionary(
-                uniqueKeysWithValues: services.downloadClient.persistedTasks().map { ($0.id, $0) }
-            )
-            var changed = false
-            for item in queue {
-                guard let snapshot = snapshotsByID[item.id] else {
-                    continue
-                }
-                let isCurrent = item.backgroundTaskUpdatedAt == snapshot.updatedAt
-                    && item.backgroundTaskIdentifier == snapshot.taskIdentifier
-                    && item.progress == snapshot.progress
-                    && item.localFileURLString == snapshot.localFileURLString
-                    && item.completionNotificationSentAt == snapshot.notificationSentAt
-                    && item.downloadStatus == DownloadRecordSynchronizer.downloadStatus(for: snapshot)
-                guard !isCurrent else {
-                    continue
-                }
-                DownloadRecordSynchronizer.apply(snapshot, to: item)
-                changed = true
-            }
-            if changed {
-                try? modelContext.save()
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
-    }
-
     private func pauseDownload(_ item: DownloadQueueRecord) {
         services.downloadClient.pause(id: item.id)
-        if let snapshot = services.downloadClient.persistedTask(id: item.id) {
-            DownloadRecordSynchronizer.apply(snapshot, to: item)
-        }
-        try? modelContext.save()
     }
 
     private func cancelDownload(_ item: DownloadQueueRecord) {
         services.downloadClient.cancel(id: item.id)
-        if let snapshot = services.downloadClient.persistedTask(id: item.id) {
-            DownloadRecordSynchronizer.apply(snapshot, to: item)
-        }
-        try? modelContext.save()
     }
 
     private func delete(_ offsets: IndexSet) {
@@ -301,13 +263,15 @@ struct DownloadsScreen: View {
     private func delete(items: [DownloadQueueRecord]) {
         var firstError: Error?
         for item in items {
+            // A download that just finished may not be in its record yet.
+            let localURL = localFileURL(for: item)
+                ?? state(for: item).localFileURLString.flatMap(URL.init(string:))
             do {
                 try services.downloadClient.remove(id: item.id)
             } catch {
                 firstError = firstError ?? error
             }
 
-            let localURL = localFileURL(for: item)
             modelContext.delete(item)
 
             if let localURL {

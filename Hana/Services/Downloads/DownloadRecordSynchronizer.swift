@@ -11,12 +11,12 @@ enum DownloadRecordSynchronizer {
         await downloadClient.restoreBackgroundTasks()
 
         var records = records
-        var changed = false
-        changed = syncPersistedTasks(
+        let engineTasks = syncEngineTasks(
             downloadClient: downloadClient,
             modelContext: modelContext,
             records: &records
-        ) || changed
+        )
+        var changed = engineTasks.changed
         let localDownloads: [LocalDownload]? = if downloadClient.externalDirectoryAccessError == nil {
             try? downloadClient.localDownloads()
         } else {
@@ -28,13 +28,8 @@ enum DownloadRecordSynchronizer {
                 modelContext: modelContext,
                 records: &records
             ) || changed
-        }
-        changed = recoverInterruptedDownloads(
-            downloadClient: downloadClient,
-            records: records
-        ) || changed
-        if localDownloads != nil {
             changed = deleteDuplicateRecords(
+                downloadClient: downloadClient,
                 modelContext: modelContext,
                 records: &records
             ) || changed
@@ -44,49 +39,113 @@ enum DownloadRecordSynchronizer {
             ) || changed
         }
 
+        commit(
+            changed: changed,
+            completedTaskIDs: engineTasks.completedTaskIDs,
+            downloadClient: downloadClient,
+            modelContext: modelContext
+        )
+    }
+
+    /// Writes downloads the engine finished into their records, then lets the engine
+    /// drop those tasks. Called when a download finishes while the app runs.
+    static func recordCompletedDownloads(
+        downloadClient: DownloadClient,
+        modelContext: ModelContext
+    ) {
+        guard downloadClient.persistedTasks().contains(where: { $0.status == .completed }),
+              var records = try? modelContext.fetch(FetchDescriptor<DownloadQueueRecord>()) else {
+            return
+        }
+        // Only finished tasks: relinking other tasks to records stays with the full
+        // synchronization at launch and scan, as before.
+        let engineTasks = syncEngineTasks(
+            downloadClient: downloadClient,
+            modelContext: modelContext,
+            records: &records,
+            completedOnly: true
+        )
+        commit(
+            changed: engineTasks.changed,
+            completedTaskIDs: engineTasks.completedTaskIDs,
+            downloadClient: downloadClient,
+            modelContext: modelContext
+        )
+    }
+
+    /// Saves, and only once the records hold the finished files removes those tasks
+    /// from the engine; if the save fails the tasks stay and the next run retries.
+    private static func commit(
+        changed: Bool,
+        completedTaskIDs: [String],
+        downloadClient: DownloadClient,
+        modelContext: ModelContext
+    ) {
         if changed {
-            try? modelContext.save()
+            do {
+                try modelContext.save()
+            } catch {
+                return
+            }
+        }
+        for id in completedTaskIDs {
+            downloadClient.removeCompletedTask(id: id)
         }
     }
 
-    @discardableResult
-    static func syncPersistedTasks(
+    /// Gives every engine task a record (matching by ID, then by video and quality) and
+    /// writes finished ones into it. The transfer state itself stays in the engine.
+    static func syncEngineTasks(
         downloadClient: DownloadClient,
         modelContext: ModelContext,
-        records: inout [DownloadQueueRecord]
-    ) -> Bool {
-        let snapshots = downloadClient.persistedTasks()
-        guard !snapshots.isEmpty else { return false }
-
+        records: inout [DownloadQueueRecord],
+        completedOnly: Bool = false
+    ) -> (changed: Bool, completedTaskIDs: [String]) {
         var changed = false
-        for snapshot in snapshots {
-            let request = snapshot.request
-            if let existing = records.first(where: { $0.id == snapshot.id })
+        var completedTaskIDs: [String] = []
+        for task in downloadClient.persistedTasks() where !completedOnly || task.status == .completed {
+            let request = task.request
+            let record: DownloadQueueRecord
+            if let existing = records.first(where: { $0.id == task.id })
                 ?? records.first(where: { downloadRecordKey(videoCode: $0.videoCode, quality: $0.quality) == downloadRecordKey(videoCode: request.videoCode, quality: request.quality) }) {
-                existing.id = snapshot.id
-                existing.title = request.title
-                existing.coverURLString = request.coverURLString ?? existing.coverURLString
-                existing.mediaURLString = request.mediaURL.absoluteString
-                apply(snapshot, to: existing)
+                record = existing
+                changed = update(&existing.id, to: task.id) || changed
+                changed = update(&existing.title, to: request.title) || changed
+                changed = update(&existing.coverURLString, to: request.coverURLString ?? existing.coverURLString) || changed
+                changed = update(&existing.mediaURLString, to: request.mediaURL.absoluteString) || changed
+            } else {
+                record = DownloadQueueRecord(
+                    videoCode: request.videoCode,
+                    title: request.title,
+                    coverURLString: request.coverURLString,
+                    quality: request.quality,
+                    mediaURLString: request.mediaURL.absoluteString,
+                    createdAt: task.createdAt
+                )
+                record.id = task.id
+                modelContext.insert(record)
+                records.append(record)
                 changed = true
-                continue
             }
 
-            let record = DownloadQueueRecord(
-                videoCode: request.videoCode,
-                title: request.title,
-                coverURLString: request.coverURLString,
-                quality: request.quality,
-                mediaURLString: request.mediaURL.absoluteString,
-                createdAt: snapshot.createdAt,
-                status: downloadStatus(for: snapshot)
-            )
-            apply(snapshot, to: record)
-            modelContext.insert(record)
-            records.append(record)
+            guard task.status == .completed else { continue }
+            record.downloadStatus = .completed
+            record.localFileURLString = task.localFileURLString
+            record.completedAt = task.completedAt ?? record.completedAt ?? .now
+            record.progress = 1
+            record.errorMessage = nil
+            record.downloadedByteCount = task.downloadedByteCount
+            record.expectedByteCount = task.expectedByteCount
+            completedTaskIDs.append(task.id)
             changed = true
         }
-        return changed
+        return (changed, completedTaskIDs)
+    }
+
+    private static func update<Value: Equatable>(_ value: inout Value, to newValue: Value) -> Bool {
+        guard value != newValue else { return false }
+        value = newValue
+        return true
     }
 
     @discardableResult
@@ -141,80 +200,6 @@ enum DownloadRecordSynchronizer {
         return changed
     }
 
-    @discardableResult
-    static func recoverInterruptedDownloads(
-        downloadClient: DownloadClient,
-        records: [DownloadQueueRecord]
-    ) -> Bool {
-        var changed = false
-        for record in records where !downloadClient.isDownloading(id: record.id) {
-            guard record.downloadStatus == .downloading else { continue }
-            record.downloadStatus = .interrupted
-            record.errorMessage = String(localized: "后台任务已结束，可重新开始下载。")
-            changed = true
-        }
-        return changed
-    }
-
-    static func apply(_ snapshot: PersistedDownloadTask, to record: DownloadQueueRecord) {
-        record.backgroundSessionIdentifier = snapshot.sessionIdentifier
-        record.backgroundTaskIdentifier = snapshot.taskIdentifier
-        record.backgroundTaskStartedAt = snapshot.createdAt
-        record.backgroundTaskUpdatedAt = snapshot.updatedAt
-        record.downloadedByteCount = snapshot.downloadedByteCount
-        record.expectedByteCount = snapshot.expectedByteCount
-        record.completionNotificationSentAt = snapshot.notificationSentAt
-        record.progress = snapshot.progress
-
-        switch snapshot.status {
-        case .queued:
-            guard record.downloadStatus != .completed else { return }
-            record.downloadStatus = .waiting
-            record.localFileURLString = nil
-            record.errorMessage = snapshot.errorDescription
-            record.completedAt = nil
-        case .running:
-            guard record.downloadStatus != .completed else { return }
-            record.downloadStatus = .downloading
-            record.localFileURLString = nil
-            record.errorMessage = snapshot.errorDescription
-            record.completedAt = nil
-        case .paused:
-            guard record.downloadStatus != .completed else { return }
-            record.downloadStatus = .paused
-            record.localFileURLString = nil
-            record.errorMessage = snapshot.errorDescription
-            record.completedAt = nil
-        case .completed:
-            record.downloadStatus = .completed
-            record.localFileURLString = snapshot.localFileURLString
-            record.completedAt = snapshot.completedAt ?? record.completedAt ?? .now
-            record.progress = 1
-            record.errorMessage = nil
-        case .failed:
-            guard record.downloadStatus != .completed else { return }
-            record.downloadStatus = snapshot.failureKind == .transient ? .interrupted : .failed
-            record.errorMessage = snapshot.errorDescription
-            record.completedAt = nil
-        case .cancelled:
-            guard record.downloadStatus != .completed else { return }
-            record.downloadStatus = .cancelled
-            record.errorMessage = nil
-            record.completedAt = nil
-        }
-    }
-
-    static func downloadStatus(for snapshot: PersistedDownloadTask) -> DownloadRecordStatus {
-        switch snapshot.status {
-        case .queued: .waiting
-        case .running: .downloading
-        case .paused: .paused
-        case .completed: .completed
-        case .failed: snapshot.failureKind == .transient ? .interrupted : .failed
-        case .cancelled: .cancelled
-        }
-    }
-
     private static func matchingRecords(
         for file: LocalDownload,
         records: [DownloadQueueRecord]
@@ -264,6 +249,7 @@ enum DownloadRecordSynchronizer {
     }
 
     private static func deleteDuplicateRecords(
+        downloadClient: DownloadClient,
         modelContext: ModelContext,
         records: inout [DownloadQueueRecord]
     ) -> Bool {
@@ -273,7 +259,10 @@ enum DownloadRecordSynchronizer {
         }
 
         for group in groupedRecords.values where group.count > 1 {
-            guard let keptRecord = preferredRecordForDuplicateGroup(group) else { continue }
+            guard let keptRecord = group.max(by: { lhs, rhs in
+                duplicateRecordScore(lhs, task: downloadClient.persistedTask(id: lhs.id))
+                    < duplicateRecordScore(rhs, task: downloadClient.persistedTask(id: rhs.id))
+            }) else { continue }
             let duplicates = group.filter { $0.id != keptRecord.id }
             merge(duplicates, into: keptRecord)
             for duplicate in duplicates {
@@ -304,15 +293,10 @@ enum DownloadRecordSynchronizer {
         return true
     }
 
-    private static func preferredRecordForDuplicateGroup(
-        _ records: [DownloadQueueRecord]
-    ) -> DownloadQueueRecord? {
-        records.max { lhs, rhs in
-            duplicateRecordScore(lhs) < duplicateRecordScore(rhs)
-        }
-    }
-
-    private static func duplicateRecordScore(_ record: DownloadQueueRecord) -> Int {
+    private static func duplicateRecordScore(
+        _ record: DownloadQueueRecord,
+        task: PersistedDownloadTask?
+    ) -> Int {
         var score = 0
         if record.downloadStatus == .completed {
             score += 100
@@ -323,10 +307,10 @@ enum DownloadRecordSynchronizer {
         if !record.mediaURLString.hasPrefix("file://") {
             score += 20
         }
-        if record.backgroundTaskIdentifier != nil {
+        if task?.taskIdentifier != nil {
             score += 10
         }
-        score += Int(min(record.progress * 9, 9))
+        score += Int(min((task?.progress ?? record.progress) * 9, 9))
         return score
     }
 
@@ -349,11 +333,6 @@ enum DownloadRecordSynchronizer {
             }
             keptRecord.downloadedByteCount = keptRecord.downloadedByteCount ?? record.downloadedByteCount
             keptRecord.expectedByteCount = keptRecord.expectedByteCount ?? record.expectedByteCount
-            keptRecord.backgroundSessionIdentifier = keptRecord.backgroundSessionIdentifier ?? record.backgroundSessionIdentifier
-            keptRecord.backgroundTaskIdentifier = keptRecord.backgroundTaskIdentifier ?? record.backgroundTaskIdentifier
-            keptRecord.backgroundTaskStartedAt = keptRecord.backgroundTaskStartedAt ?? record.backgroundTaskStartedAt
-            keptRecord.backgroundTaskUpdatedAt = keptRecord.backgroundTaskUpdatedAt ?? record.backgroundTaskUpdatedAt
-            keptRecord.completionNotificationSentAt = keptRecord.completionNotificationSentAt ?? record.completionNotificationSentAt
             if keptRecord.downloadGroupName == defaultDownloadGroupName, record.downloadGroupName != defaultDownloadGroupName {
                 keptRecord.downloadGroupName = record.downloadGroupName
             }

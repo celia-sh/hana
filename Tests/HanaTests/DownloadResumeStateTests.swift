@@ -570,35 +570,31 @@ struct DownloadResumeStateTests {
             quality: "720P",
             mediaURLString: "https://downloads.test/mapping.mp4"
         )
+        func status(_ snapshot: PersistedDownloadTask) -> String {
+            DownloadItemState(record: record, task: snapshot).status.rawValue
+        }
 
         var snapshot = makeSnapshot(status: .queued)
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "等待下载")
+        #expect(status(snapshot) == "等待下载")
 
         snapshot.status = .running
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "下载中")
+        #expect(status(snapshot) == "下载中")
 
         snapshot.status = .paused
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "已暂停")
+        #expect(status(snapshot) == "已暂停")
 
         snapshot.status = .failed
         snapshot.failureKind = .transient
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "暂时失败")
+        #expect(status(snapshot) == "暂时失败")
 
         snapshot.failureKind = .permanent
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "下载失败")
+        #expect(status(snapshot) == "下载失败")
 
         snapshot.status = .cancelled
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "已取消")
+        #expect(status(snapshot) == "已取消")
 
         snapshot.status = .completed
-        DownloadRecordSynchronizer.apply(snapshot, to: record)
-        #expect(record.status == "已完成")
+        #expect(status(snapshot) == "已完成")
     }
 
     @Test("group expansion JSON survives special characters and pruning")
