@@ -127,7 +127,7 @@ struct VideoGridCard: View {
             items.append(VideoMetadataItem(duration, systemImage: "clock"))
         }
         if let views = info.views {
-            items.append(VideoMetadataItem(views, systemImage: "eye"))
+            items.append(VideoMetadataItem(SiteDisplayText.views(views), systemImage: "eye"))
         }
         return items
     }
@@ -286,7 +286,7 @@ struct VideoListRow: View {
             items.append(VideoMetadataItem(duration, systemImage: "clock"))
         }
         if let views = info.views {
-            items.append(VideoMetadataItem(views, systemImage: "eye"))
+            items.append(VideoMetadataItem(SiteDisplayText.views(views), systemImage: "eye"))
         }
         return items
     }
@@ -480,11 +480,11 @@ private struct CompactMetadataLabelStyle: LabelStyle {
 }
 
 extension Date {
-    var hanaChineseDateText: String {
-        formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day())
+    var hanaDateText: String {
+        formatted(.dateTime.year().month().day())
     }
 
-    var hanaChineseDateTimeText: String {
-        formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day().hour().minute())
+    var hanaDateTimeText: String {
+        formatted(.dateTime.year().month().day().hour().minute())
     }
 }

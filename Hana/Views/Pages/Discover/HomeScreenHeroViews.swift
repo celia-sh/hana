@@ -320,7 +320,7 @@ private struct HomeHeroForegroundLayout: View {
                 .shadow(color: .black.opacity(0.62), radius: 12, y: 2)
 
             if style.showsDescription, let description = banner.description {
-                Text(description)
+                Text(SiteDisplayText.metadataLine(description))
                     .font(style.descriptionFont)
                     .foregroundStyle(.white.opacity(0.88))
                     .lineLimit(style.descriptionLineLimit)

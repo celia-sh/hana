@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -64,7 +65,7 @@ struct HomeScreen: View {
             state = .loaded(try await services.repository.homePage())
         } catch {
             if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+                state = .failed(String(localized: "需要 Cloudflare 验证"))
             } else {
                 state = .failed(error.localizedDescription)
             }

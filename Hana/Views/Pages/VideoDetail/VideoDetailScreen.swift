@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -228,7 +229,7 @@ struct VideoDetailScreen: View {
                         }
                     }
                 } label: {
-                    Label("下载", systemImage: "arrow.down.circle")
+                    Label(String(localized: "action.download", defaultValue: "下载"), systemImage: "arrow.down.circle")
                 } primaryAction: {
                     if let link = preferredLink(in: video, preferenceRawValue: defaultDownloadQuality) {
                         download(video: video, link: link)
@@ -344,7 +345,7 @@ struct VideoDetailScreen: View {
             }
 
             if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+                state = .failed(String(localized: "需要 Cloudflare 验证"))
             } else {
                 state = .failed(error.localizedDescription)
             }
@@ -399,13 +400,13 @@ struct VideoDetailScreen: View {
     }
 
     private func playbackQualityTitle(for video: Video) -> String {
-        video.resolutions.first { $0.id == selectedPlaybackLinkID }?.quality ?? "播放"
+        video.resolutions.first { $0.id == selectedPlaybackLinkID }?.quality ?? String(localized: "播放")
     }
 
     private func download(video: Video, link: ResolutionLink) {
         enqueueDownload(video: video, link: link)
         addedDownloadLinkID = link.id
-        toastMessage = .success("已加入下载 · \(link.quality)")
+        toastMessage = .success(String(localized: "已加入下载 · \(link.quality)"))
     }
 
     private func enqueueDownload(video: Video, link: ResolutionLink) {
@@ -473,8 +474,8 @@ private enum VideoDetailTopTab: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .details: "相关影片"
-        case .comments: "评论"
+        case .details: String(localized: "相关影片")
+        case .comments: String(localized: "评论")
         }
     }
 

@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -7,9 +8,9 @@ struct WatchLaterScreen: View {
     var body: some View {
         AccountVideoListScreen(
             kind: .watchLater,
-            title: "稍后观看",
-            emptyTitle: "稍后观看暂无内容",
-            loginMessage: "登录后可查看稍后观看列表。"
+            title: String(localized: "稍后观看"),
+            emptyTitle: String(localized: "稍后观看暂无内容"),
+            loginMessage: String(localized: "登录后可查看稍后观看列表。")
         )
     }
 }
@@ -24,11 +25,11 @@ private enum PlaylistListSort: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .siteOrder:
-            "站点顺序"
+            String(localized: "站点顺序")
         case .title:
-            "名称"
+            String(localized: "名称")
         case .total:
-            "视频数量"
+            String(localized: "视频数量")
         }
     }
 
@@ -70,9 +71,9 @@ struct PlaylistsScreen: View {
                 }
             } else {
                 LoginRequiredView(
-                    title: "需要登录",
-                    message: "登录后可查看和管理播放清单。",
-                    actionTitle: "登录站点",
+                    title: String(localized: "需要登录"),
+                    message: String(localized: "登录后可查看和管理播放清单。"),
+                    actionTitle: String(localized: "登录站点"),
                     action: openLogin
                 )
             }
@@ -303,7 +304,7 @@ struct PlaylistsScreen: View {
                 await loadCurrent(page: 1, append: false)
             } catch {
                 if services.siteSession.handle(error) {
-                    state = .failed("需要 Cloudflare 验证")
+                    state = .failed(String(localized: "需要 Cloudflare 验证"))
                 } else {
                     state = .failed(error.localizedDescription)
                 }
@@ -361,7 +362,7 @@ struct PlaylistsScreen: View {
 
     private func createPlaylist(title: String, description: String) async {
         guard case .loaded(let page) = state, let csrfToken = page.csrfToken else {
-            alertMessage = .error("当前页面没有创建表单，请刷新后重试。")
+            alertMessage = .error(String(localized: "当前页面没有创建表单，请刷新后重试。"))
             return
         }
 
@@ -376,10 +377,10 @@ struct PlaylistsScreen: View {
             )
             isCreatePlaylistPresented = false
             await loadCurrent(page: 1, append: false)
-            toastMessage = .success("已创建播放清单")
+            toastMessage = .success(String(localized: "已创建播放清单"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }
@@ -388,7 +389,7 @@ struct PlaylistsScreen: View {
 
     private func deletePlaylists(_ playlists: [PlaylistSummary], from page: PlaylistsPage) async {
         guard let csrfToken = page.csrfToken else {
-            alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
+            alertMessage = .error(String(localized: "当前页面没有删除表单，请刷新后重试。"))
             return
         }
         guard !playlists.isEmpty else { return }
@@ -413,10 +414,10 @@ struct PlaylistsScreen: View {
                 maxPage: page.maxPage
             ))
             selectedListCodes.subtract(removedCodes)
-            toastMessage = .success("已删除 \(removedCodes.count) 个播放清单")
+            toastMessage = .success(String(localized: "已删除 \(removedCodes.count) 个播放清单"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }
@@ -480,16 +481,16 @@ private struct RemotePlaylistRow: View {
 
 private struct RemotePlaylistEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let title: String
-    let actionTitle: String
+    let title: LocalizedStringKey
+    let actionTitle: LocalizedStringKey
     let isWorking: Bool
     let onSubmit: (String, String) -> Void
     @State private var playlistTitle = ""
     @State private var playlistDescription = ""
 
     init(
-        title: String,
-        actionTitle: String,
+        title: LocalizedStringKey,
+        actionTitle: LocalizedStringKey,
         initialTitle: String = "",
         initialDescription: String = "",
         isWorking: Bool,
@@ -566,7 +567,7 @@ struct PlaylistDetailScreen: View {
                             title: item.title,
                             videoCode: item.videoCode,
                             coverURLString: item.coverURLString,
-                            detail: item.createdAt.hanaChineseDateTimeText
+                            detail: item.createdAt.hanaDateTimeText
                         )
                     }
                 }
@@ -852,7 +853,7 @@ struct RemotePlaylistDetailScreen: View {
 
     private func updatePlaylist(title: String, description: String) async {
         guard let csrfToken = currentPageCSRFToken else {
-            alertMessage = .error("当前页面没有编辑表单，请刷新后重试。")
+            alertMessage = .error(String(localized: "当前页面没有编辑表单，请刷新后重试。"))
             return
         }
 
@@ -870,10 +871,10 @@ struct RemotePlaylistDetailScreen: View {
             currentTitle = title
             currentDescription = description
             isEditorPresented = false
-            toastMessage = .success("已保存播放清单")
+            toastMessage = .success(String(localized: "已保存播放清单"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }
@@ -889,7 +890,7 @@ struct RemotePlaylistDetailScreen: View {
 
     private func deleteVideos(_ videos: [VideoItem], from page: AccountVideoList) async {
         guard let csrfToken = page.csrfToken else {
-            alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
+            alertMessage = .error(String(localized: "当前页面没有删除表单，请刷新后重试。"))
             return
         }
         guard !videos.isEmpty else { return }
@@ -913,10 +914,10 @@ struct RemotePlaylistDetailScreen: View {
                 maxPage: page.maxPage
             ))
             selectedVideoCodes.subtract(removedCodes)
-            toastMessage = .success("已移除 \(removedCodes.count) 个视频")
+            toastMessage = .success(String(localized: "已移除 \(removedCodes.count) 个视频"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }

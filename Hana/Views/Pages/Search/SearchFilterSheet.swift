@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -60,7 +61,7 @@ struct SearchFilterSheet: View {
                     Picker("月份", selection: releaseMonthSelection) {
                         Text("全年").tag(0)
                         ForEach(1...12, id: \.self) { month in
-                            Text("\(month) 月").tag(month)
+                            Text(Calendar.current.shortStandaloneMonthSymbols[month - 1]).tag(month)
                         }
                     }
 
@@ -75,7 +76,7 @@ struct SearchFilterSheet: View {
                 Section("标签") {
                     NavigationLink {
                         SearchOptionSelectionView(
-                            title: "标签",
+                            title: String(localized: "标签"),
                             sections: SearchOptionCatalog.tagSections,
                             selectedValues: $draft.tags
                         )
@@ -87,7 +88,7 @@ struct SearchFilterSheet: View {
                 Section("厂商") {
                     NavigationLink {
                         SearchOptionSelectionView(
-                            title: "厂商",
+                            title: String(localized: "厂商"),
                             sections: SearchOptionCatalog.brandSections,
                             selectedValues: $draft.brands
                         )
@@ -96,7 +97,7 @@ struct SearchFilterSheet: View {
                     }
                 }
             }
-            .hanaSheetChrome(title: "筛选")
+            .hanaSheetChrome(title: String(localized: "筛选"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
@@ -191,7 +192,7 @@ extension View {
 }
 
 struct SearchSelectionSummaryRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let count: Int
 
     var body: some View {
@@ -291,7 +292,7 @@ struct SearchOptionSelectionView: View {
     }
 
     private var emptyOptionsTitle: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "所有选项都已选择" : "没有匹配选项"
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "所有选项都已选择") : String(localized: "没有匹配选项")
     }
 
     private func toggle(_ option: SearchOption) {
@@ -309,10 +310,7 @@ struct SearchOptionSelectionView: View {
     }
 
     private func displayTitle(for value: String) -> String {
-        sections.lazy
-            .flatMap(\.options)
-            .first { $0.value == value }?
-            .title ?? value
+        SearchOptionCatalog.title(for: value, in: sections)
     }
 
     private func normalized(_ values: [String]) -> [String] {

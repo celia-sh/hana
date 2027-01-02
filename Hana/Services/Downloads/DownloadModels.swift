@@ -55,9 +55,9 @@ nonisolated enum DownloadError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .paused:
-            "下载已暂停"
+            String(localized: "下载已暂停")
         case .alreadyScheduled:
-            "下载任务已在队列中"
+            String(localized: "下载任务已在队列中")
         }
     }
 }

@@ -119,7 +119,7 @@ enum HKeyframeImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidShareText:
-            "剪贴板里没有可导入的 HKeyframes"
+            String(localized: "剪贴板里没有可导入的 HKeyframes")
         }
     }
 }

@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -128,11 +129,11 @@ struct SearchScreen: View {
     }
 
     private var navigationTitleText: String {
-        lockedQuery ?? "搜索"
+        lockedQuery ?? String(localized: "搜索")
     }
 
     private var navigationSubtitleText: String? {
-        criteria.hasNonQueryFilters ? "已筛选" : nil
+        criteria.hasNonQueryFilters ? String(localized: "已筛选") : nil
     }
 
     private var hasSearchHistories: Bool {
@@ -267,9 +268,9 @@ struct SearchScreen: View {
         advancedSearchHistory.forEach(modelContext.delete)
         do {
             try modelContext.save()
-            toastMessage = .success("搜索历史已清理")
+            toastMessage = .success(String(localized: "搜索历史已清理"))
         } catch {
-            toastMessage = .info("清理搜索历史失败")
+            toastMessage = .info(String(localized: "清理搜索历史失败"))
         }
     }
 }
@@ -339,7 +340,7 @@ struct AdvancedSearchHistoryRow: View {
                 .font(.subheadline.weight(.medium))
                 .lineLimit(2)
 
-            Text(history.createdAt.hanaChineseDateTimeText)
+            Text(history.createdAt.hanaDateTimeText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// The bottom of a paginated list. Rows ask for the next page a little before the
@@ -67,6 +68,6 @@ enum InfiniteScrollPreload {
     /// session react (a Cloudflare challenge opens its own sheet).
     @MainActor
     static func failureMessage(for error: Error, session: SiteWebSession) -> String {
-        session.handle(error) ? "需要 Cloudflare 验证" : error.localizedDescription
+        session.handle(error) ? String(localized: "需要 Cloudflare 验证") : error.localizedDescription
     }
 }

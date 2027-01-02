@@ -22,7 +22,7 @@ extension View {
     /// edge like Finder and Mail; the automatic placement puts a full-width bar under
     /// the top tabs.
     @ViewBuilder
-    func hanaFilterSearchable(text: Binding<String>, prompt: String) -> some View {
+    func hanaFilterSearchable(text: Binding<String>, prompt: LocalizedStringKey) -> some View {
 #if os(macOS)
         searchable(text: text, placement: .toolbar, prompt: Text(prompt))
 #else
@@ -54,7 +54,26 @@ extension View {
     /// came out nearly the same colour as the red destructive one, so both read as
     /// the emphasised choice. The page keeps its tint.
     func hanaDestructiveAlert<Actions: View, Message: View>(
+        _ title: LocalizedStringKey,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions,
+        @ViewBuilder message: () -> Message
+    ) -> some View {
+        hanaDestructiveAlert(title: Text(title), isPresented: isPresented, actions: actions, message: message)
+    }
+
+    @_disfavoredOverload
+    func hanaDestructiveAlert<Actions: View, Message: View>(
         _ title: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions,
+        @ViewBuilder message: () -> Message
+    ) -> some View {
+        hanaDestructiveAlert(title: Text(verbatim: title), isPresented: isPresented, actions: actions, message: message)
+    }
+
+    private func hanaDestructiveAlert<Actions: View, Message: View>(
+        title: Text,
         isPresented: Binding<Bool>,
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder message: () -> Message
@@ -73,7 +92,7 @@ extension View {
     }
 
     func hanaDestructiveAlert<Actions: View>(
-        _ title: String,
+        _ title: LocalizedStringKey,
         isPresented: Binding<Bool>,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
@@ -137,15 +156,24 @@ extension View {
     /// navigation bar title. macOS sheets have no title bar, so the title sits at the
     /// top of the content, and forms use the grouped style (as in System Settings)
     /// instead of the default right-aligned label column.
-    @ViewBuilder
+    func hanaSheetChrome(title: LocalizedStringKey) -> some View {
+        hanaSheetChrome(title: Text(title))
+    }
+
+    @_disfavoredOverload
     func hanaSheetChrome(title: String) -> some View {
+        hanaSheetChrome(title: Text(verbatim: title))
+    }
+
+    @ViewBuilder
+    private func hanaSheetChrome(title: Text) -> some View {
 #if os(macOS)
         formStyle(.grouped)
             .navigationTitle(title)
             .toolbar(removing: .title)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text(title)
+                title
                     .font(.title3.weight(.semibold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)

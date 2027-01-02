@@ -14,8 +14,38 @@ enum SearchOptionCatalog {
     static let durationOptions: [SearchOption] = nonEmpty(loadOptions(named: "duration"), fallback: fallbackDurationOptions)
     static let tagSections: [SearchOptionSection] = loadTagSections()
     static let brandSections: [SearchOptionSection] = [
-        SearchOptionSection(title: "厂商", options: loadOptions(named: "brands"))
+        SearchOptionSection(title: String(localized: "厂商"), options: loadOptions(named: "brands"))
     ]
+
+    /// The option's title in the UI language for a site value, or the value itself.
+    static func title(for value: String, in options: [SearchOption]) -> String {
+        options.first { $0.value == value }?.title ?? value
+    }
+
+    static func title(for value: String, in sections: [SearchOptionSection]) -> String {
+        title(for: value, in: sections.flatMap(\.options))
+    }
+
+    /// A tag or genre as the site shows it on a video (in either Chinese), in the UI
+    /// language. Labels the bundled lists don't know stay as they are.
+    static func displayLabel(forSiteLabel label: String) -> String {
+        siteLabelTitles[normalizedLookupText(label)] ?? label
+    }
+
+    private static let siteLabelTitles: [String: String] = {
+        var titles: [String: String] = [:]
+        let resources = loadTagResources() + loadResources(named: "genre") + loadResources(named: "genre_av")
+        for resource in resources {
+            guard let title = resource.option?.title else { continue }
+            for name in resource.lookupNames {
+                let key = normalizedLookupText(name)
+                if titles[key] == nil {
+                    titles[key] = title
+                }
+            }
+        }
+        return titles
+    }()
 
     static func searchCriteria(forDetailTag label: String) -> SearchCriteria {
         let tag = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -120,14 +150,17 @@ enum SearchOptionCatalog {
     }
 
     private static let tagSectionOrder: [(key: String, title: String)] = [
-        ("video_attributes", "视频属性"),
-        ("character_relationships", "角色关系"),
-        ("characteristics", "角色特征"),
-        ("appearance_and_figure", "外观身形"),
-        ("story_plot", "故事剧情"),
-        ("story_location", "故事场景"),
-        ("sex_positions", "姿势")
+        ("video_attributes", String(localized: "视频属性")),
+        ("character_relationships", String(localized: "角色关系")),
+        ("characteristics", String(localized: "角色特征")),
+        ("appearance_and_figure", String(localized: "外观身形")),
+        ("story_plot", String(localized: "故事剧情")),
+        ("story_location", String(localized: "故事场景")),
+        ("sex_positions", String(localized: "姿势"))
     ]
+
+    // The fallbacks below stand in only when the bundled JSON is missing, and also
+    // match site labels, so their titles stay in Chinese.
 
     private static let fallbackGenres: [SearchOption] = [
         SearchOption(title: "里番", value: "裏番"),
@@ -200,26 +233,22 @@ private struct SearchOptionResource: Decodable {
     }
 
     var option: SearchOption? {
-        let title = lang?.simplifiedChinese
-            ?? lang?.traditionalChinese
-            ?? lang?.english
+        let title = lang?.title(for: .current)
             ?? name
             ?? searchKey
         guard let title, !title.isEmpty else { return nil }
         return SearchOption(title: title, value: searchKey ?? name ?? title)
     }
 
+    /// Every name the site or the lists use for this option.
+    var lookupNames: [String] {
+        [lang?.simplifiedChinese, lang?.traditionalChinese, lang?.english, name, searchKey].compactMap { $0 }
+    }
+
     func matches(_ value: String) -> Bool {
         let normalizedValue = SearchOptionCatalog.normalizedLookupText(value)
-        return [
-            lang?.simplifiedChinese,
-            lang?.traditionalChinese,
-            lang?.english,
-            name,
-            searchKey
-        ].contains { candidate in
-            guard let candidate else { return false }
-            return SearchOptionCatalog.normalizedLookupText(candidate) == normalizedValue
+        return lookupNames.contains { candidate in
+            SearchOptionCatalog.normalizedLookupText(candidate) == normalizedValue
         }
     }
 
@@ -232,6 +261,15 @@ private struct SearchOptionResource: Decodable {
             case simplifiedChinese = "zh-rCN"
             case traditionalChinese = "zh-rTW"
             case english = "en"
+        }
+
+        func title(for language: InterfaceLanguage) -> String? {
+            let ordered = switch language {
+            case .simplifiedChinese: [simplifiedChinese, traditionalChinese, english]
+            case .traditionalChinese: [traditionalChinese, simplifiedChinese, english]
+            case .english: [english, simplifiedChinese, traditionalChinese]
+            }
+            return ordered.compactMap { $0?.nilIfEmpty }.first
         }
     }
 }

@@ -7,7 +7,7 @@ nonisolated enum ParseError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingRequiredField(let field):
-            "页面缺少必要字段：\(field)"
+            String(localized: "页面缺少必要字段：\(field)")
         }
     }
 }
@@ -20,16 +20,16 @@ nonisolated struct SiteHTMLParser: Sendable {
     }
 
     private static let homeRecommendationDescriptors = [
-        HomeRecommendationDescriptor(key: "latest_hanime", title: "最新里番", sourceIndex: 2),
-        HomeRecommendationDescriptor(key: "latest_release", title: "最新上市", sourceIndex: 0),
-        HomeRecommendationDescriptor(key: "latest_upload", title: "最新上传", sourceIndex: 1),
-        HomeRecommendationDescriptor(key: "watching_now", title: "他们在看", sourceIndex: 13),
-        HomeRecommendationDescriptor(key: "short_episode", title: "泡面番", sourceIndex: 3),
-        HomeRecommendationDescriptor(key: "motion_anime", title: "动态动画", sourceIndex: 5),
-        HomeRecommendationDescriptor(key: "3d_cg", title: "3D作品", sourceIndex: 6),
+        HomeRecommendationDescriptor(key: "latest_hanime", title: String(localized: "最新里番"), sourceIndex: 2),
+        HomeRecommendationDescriptor(key: "latest_release", title: String(localized: "最新上市"), sourceIndex: 0),
+        HomeRecommendationDescriptor(key: "latest_upload", title: String(localized: "最新上传"), sourceIndex: 1),
+        HomeRecommendationDescriptor(key: "watching_now", title: String(localized: "他们在看"), sourceIndex: 13),
+        HomeRecommendationDescriptor(key: "short_episode", title: String(localized: "泡面番"), sourceIndex: 3),
+        HomeRecommendationDescriptor(key: "motion_anime", title: String(localized: "动态动画"), sourceIndex: 5),
+        HomeRecommendationDescriptor(key: "3d_cg", title: String(localized: "3D作品"), sourceIndex: 6),
         HomeRecommendationDescriptor(key: "2_5d", title: "2.5D", sourceIndex: 7),
-        HomeRecommendationDescriptor(key: "2d_anime", title: "2D动画", sourceIndex: 8),
-        HomeRecommendationDescriptor(key: "ai_generated", title: "AI生成", sourceIndex: 10),
+        HomeRecommendationDescriptor(key: "2d_anime", title: String(localized: "2D动画"), sourceIndex: 8),
+        HomeRecommendationDescriptor(key: "ai_generated", title: String(localized: "AI生成"), sourceIndex: 10),
         HomeRecommendationDescriptor(key: "mmd", title: "MMD", sourceIndex: 11),
         HomeRecommendationDescriptor(key: "cosplay", title: "Cosplay", sourceIndex: 12)
     ]

@@ -11,11 +11,11 @@ struct AvailableUpdate: Identifiable, Equatable, Sendable {
     let releaseURL: URL
 
     var title: String {
-        "发现新版本 \(latestVersion.displayText)"
+        String(localized: "发现新版本 \(latestVersion.displayText)")
     }
 
     var message: String {
-        "当前版本 \(currentVersion.prefixedDisplayText)，点击以查看更新"
+        String(localized: "当前版本 \(currentVersion.prefixedDisplayText)，点击以查看更新")
     }
 }
 
@@ -51,13 +51,14 @@ enum UpdateLinkDestination: String, CaseIterable, Identifiable {
     var buttonTitle: String {
         switch self {
         case .github:
-            "下载"
+            // The verb; "下载" alone is the Downloads settings page.
+            String(localized: "action.download", defaultValue: "下载")
         case .altStore:
-            "打开 AltStore"
+            String(localized: "打开 AltStore")
         case .sideStore:
-            "打开 SideStore"
+            String(localized: "打开 SideStore")
         case .feather:
-            "打开 Feather"
+            String(localized: "打开 Feather")
         }
     }
 
@@ -88,13 +89,13 @@ enum UpdateCheckError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            "GitHub 返回了无效响应"
+            String(localized: "GitHub 返回了无效响应")
         case .httpStatus(let statusCode):
-            "GitHub 返回 HTTP \(statusCode)"
+            String(localized: "GitHub 返回 HTTP \(statusCode)")
         case .invalidCurrentVersion:
-            "当前版本号无效"
+            String(localized: "当前版本号无效")
         case .invalidReleaseVersion(let version):
-            "Release 版本号无效：\(version)"
+            String(localized: "Release 版本号无效：\(version)")
         }
     }
 }

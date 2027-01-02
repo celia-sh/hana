@@ -59,7 +59,7 @@ struct PlaybackSettingsScreen: View {
                 }
             }
         }
-        .navigationTitle("播放")
+        .navigationTitle(String(localized: "settings.playback", defaultValue: "播放"))
         .onAppear {
             videoLanguage = VideoLanguagePreference.normalizedRawValue(videoLanguage)
         }

@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 import SwiftData
 import SwiftUI
 
@@ -138,7 +139,7 @@ struct VideoHKeyframeCountdownOverlay: View {
     private func toastText(
         for next: (record: HKeyframeResolvedRecord, keyframe: HKeyframeEntry, remaining: TimeInterval)
     ) -> String {
-        let countdown = "\(Int(ceil(next.remaining))) 秒后到达 HKeyframe"
+        let countdown = String(localized: "\(Int(ceil(next.remaining))) 秒后到达 HKeyframe")
         guard showPrompt else {
             return countdown
         }

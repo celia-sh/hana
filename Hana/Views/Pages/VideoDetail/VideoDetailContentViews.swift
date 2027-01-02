@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -28,10 +29,10 @@ struct VideoDetailHeader: View {
             HStack(spacing: 12) {
                 Label(video.videoCode, systemImage: "number")
                 if let views = video.views {
-                    Label(views, systemImage: "eye")
+                    Label(SiteDisplayText.views(views), systemImage: "eye")
                 }
                 if let uploadTime = video.uploadTime {
-                    Label(uploadTime.hanaChineseDateText, systemImage: "calendar")
+                    Label(uploadTime.hanaDateText, systemImage: "calendar")
                 }
             }
             .font(.caption)
@@ -119,7 +120,7 @@ struct VideoArtistSection: View {
                                     Text(artist.name)
                                         .font(.headline)
                                         .lineLimit(1)
-                                    Text(artist.genre)
+                                    Text(SearchOptionCatalog.displayLabel(forSiteLabel: artist.genre))
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
@@ -160,7 +161,7 @@ struct VideoArtistSection: View {
                     .imageScale(.small)
                     .symbolEffect(.bounce, value: artist.isSubscribed)
 
-                Text(artist.isSubscribed ? "已订阅" : "订阅")
+                Text(artist.isSubscribed ? String(localized: "已订阅") : String(localized: "action.subscribe", defaultValue: "订阅"))
                     .contentTransition(.opacity)
             }
             .font(.headline.weight(.semibold))
@@ -173,7 +174,7 @@ struct VideoArtistSection: View {
         .foregroundStyle(artist.isSubscribed ? Color.primary : unsubscribedButtonForeground)
         .animation(.snappy(duration: 0.22), value: artist.isSubscribed)
         .sensoryFeedback(.selection, trigger: artist.isSubscribed)
-        .accessibilityLabel(artist.isSubscribed ? "已订阅，点按可取消订阅" : "订阅")
+        .accessibilityLabel(artist.isSubscribed ? String(localized: "已订阅，点按可取消订阅") : String(localized: "action.subscribe", defaultValue: "订阅"))
         .disabled(isWorking)
     }
 
@@ -188,7 +189,7 @@ struct VideoArtistSection: View {
         }
         guard let currentArtist else { return }
         guard currentArtist.subscription != nil, video.csrfToken != nil else {
-            alertMessage = .error("当前页面没有订阅表单，请刷新详情页。")
+            alertMessage = .error(String(localized: "当前页面没有订阅表单，请刷新详情页。"))
             return
         }
         if currentArtist.isSubscribed {
@@ -222,7 +223,7 @@ struct VideoArtistSection: View {
                     artist = previous ?? video.artist
                 }
                 if services.siteSession.handle(error) {
-                    alertMessage = .error("需要 Cloudflare 验证")
+                    alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
                 } else {
                     alertMessage = .error(error.localizedDescription)
                 }
@@ -251,21 +252,21 @@ struct VideoLibraryActionsView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 0) {
                 interactionButton(
-                    title: favoriteCount.map(String.init) ?? "喜欢",
+                    title: favoriteCount.map(String.init) ?? String(localized: "喜欢"),
                     systemImage: isFavorite ? "heart.fill" : "heart",
                     isActive: isFavorite,
                     action: toggleFavorite
                 )
 
                 interactionButton(
-                    title: isWatchLater ? "已稍后" : "稍后",
+                    title: isWatchLater ? String(localized: "已稍后") : String(localized: "稍后"),
                     systemImage: "text.badge.plus",
                     isActive: isWatchLater,
                     action: toggleWatchLater
                 )
 
                 interactionButton(
-                    title: "清单",
+                    title: String(localized: "清单"),
                     systemImage: "list.bullet.rectangle",
                     isActive: hasSelectedPlaylist,
                     action: presentPlaylistSheet
@@ -367,7 +368,7 @@ struct VideoLibraryActionsView: View {
             return
         }
         guard video.csrfToken != nil, video.currentUserID != nil else {
-            actionErrorMessage = "当前页面没有点赞表单，请刷新详情页。"
+            actionErrorMessage = String(localized: "当前页面没有点赞表单，请刷新详情页。")
             return
         }
         isWorking = true
@@ -382,7 +383,7 @@ struct VideoLibraryActionsView: View {
                 isFavorite = previousFavorite
                 favoriteCount = previousCount
                 if services.siteSession.handle(error) {
-                    actionErrorMessage = "需要 Cloudflare 验证"
+                    actionErrorMessage = String(localized: "需要 Cloudflare 验证")
                 } else {
                     actionErrorMessage = error.localizedDescription
                 }
@@ -397,7 +398,7 @@ struct VideoLibraryActionsView: View {
             return
         }
         guard video.csrfToken != nil else {
-            actionErrorMessage = "当前页面没有稍后观看表单，请刷新详情页。"
+            actionErrorMessage = String(localized: "当前页面没有稍后观看表单，请刷新详情页。")
             return
         }
 
@@ -421,7 +422,7 @@ struct VideoLibraryActionsView: View {
             return
         }
         guard video.csrfToken != nil else {
-            actionErrorMessage = "当前页面没有播放清单表单，请刷新详情页。"
+            actionErrorMessage = String(localized: "当前页面没有播放清单表单，请刷新详情页。")
             return
         }
         isPlaylistSheetPresented = true
@@ -465,7 +466,7 @@ struct VideoLibraryActionsView: View {
 
     private func createPlaylist(title: String, description: String) {
         guard video.csrfToken != nil else {
-            actionErrorMessage = "当前页面没有创建清单表单，请刷新详情页。"
+            actionErrorMessage = String(localized: "当前页面没有创建清单表单，请刷新详情页。")
             return
         }
         isWorking = true
@@ -486,7 +487,7 @@ struct VideoLibraryActionsView: View {
 
     private func handleActionError(_ error: Error) {
         if services.siteSession.handle(error) {
-            actionErrorMessage = "需要 Cloudflare 验证"
+            actionErrorMessage = String(localized: "需要 Cloudflare 验证")
         } else {
             actionErrorMessage = error.localizedDescription
         }
@@ -537,7 +538,7 @@ struct VideoPlaylistPickerSheet: View {
                     }
                 }
             }
-            .hanaSheetChrome(title: "播放清单")
+            .hanaSheetChrome(title: String(localized: "播放清单"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {
@@ -695,7 +696,7 @@ private struct VideoPlaylistCreationPage: View {
                     .lineLimit(3...6)
             }
         }
-        .hanaSheetChrome(title: "新建播放清单")
+        .hanaSheetChrome(title: String(localized: "新建播放清单"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetActionButton(
@@ -770,7 +771,7 @@ private struct VideoPlaylistCreationPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func macOSFieldLabel(_ text: String) -> some View {
+    private func macOSFieldLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .foregroundStyle(.secondary)
             .frame(width: 44, alignment: .trailing)

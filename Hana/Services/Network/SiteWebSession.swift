@@ -21,9 +21,9 @@ struct SiteWebFlow: Identifiable, Hashable {
     var title: String {
         switch kind {
         case .login:
-            "登录"
+            String(localized: "登录")
         case .cloudflare:
-            "站点验证"
+            String(localized: "站点验证")
         }
     }
 }
@@ -157,7 +157,7 @@ final class SiteWebSession: CloudflareChallengeResolving {
     }
 
     var displayName: String {
-        username ?? "已登录"
+        username ?? String(localized: "已登录")
     }
 
     var isCloudflareVerificationInProgress: Bool {
@@ -173,18 +173,18 @@ final class SiteWebSession: CloudflareChallengeResolving {
 
     var cloudflareStatusText: String {
         if isCloudflareVerificationInProgress {
-            return "验证中"
+            return String(localized: "验证中")
         }
         if isCloudflareVerificationRequired {
-            return "需要验证"
+            return String(localized: "需要验证")
         }
         guard hasCloudflareClearance else {
-            return "无需验证"
+            return String(localized: "无需验证")
         }
         if cloudflareClearanceExpiryDate.map({ $0 <= now() }) == true {
-            return "已过期"
+            return String(localized: "已过期")
         }
-        return "已验证"
+        return String(localized: "已验证")
     }
 
     private var storedCookieHeader: String? {

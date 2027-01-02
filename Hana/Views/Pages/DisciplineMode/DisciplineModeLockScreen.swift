@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct DisciplineModeLockScreen: View {
@@ -32,7 +33,7 @@ struct DisciplineModeLockScreen: View {
                 }
 
                 if let nextAvailableAt = state.nextAvailableAt {
-                    Text("可用时间：\(DisciplineModeFormatting.chineseDateTimeText(for: nextAvailableAt))")
+                    Text("可用时间：\(DisciplineModeFormatting.dateTimeText(for: nextAvailableAt))")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -48,12 +49,12 @@ struct DisciplineModeLockScreen: View {
             if state.scheduleKind == .weekly {
                 let allowed = DisciplineModeFormatting.weekdayListText(for: state.allowedDayNumbers)
                 let currentWeekday = DisciplineModeFormatting.weekdayText(for: currentCycleDay)
-                return "每周循环，今天\(currentWeekday)。允许使用：\(allowed)。"
+                return String(localized: "每周循环，今天\(currentWeekday)。允许使用：\(allowed)。")
             }
-            let allowed = state.allowedDayNumbers.sorted().map { "第 \($0) 天" }.joined(separator: "、")
-            return "\(cycleLengthDays) 天循环，当前第 \(currentCycleDay) 天。允许使用：\(allowed)。"
+            let allowed = state.allowedDayNumbers.sorted().map { String(localized: "第 \($0) 天") }.joined(separator: DisciplineModeFormatting.listSeparator)
+            return String(localized: "\(cycleLengthDays) 天循环，当前第 \(currentCycleDay) 天。允许使用：\(allowed)。")
         }
-        return "限制结束前无法进入 App 观看内容。"
+        return String(localized: "限制结束前无法进入 App 观看内容。")
     }
 
     private func remainingText(_ interval: TimeInterval) -> String {
@@ -63,11 +64,11 @@ struct DisciplineModeLockScreen: View {
         let minutes = totalMinutes % 60
 
         if days > 0 {
-            return "\(days)天 \(hours)小时 \(minutes)分钟"
+            return String(localized: "\(days)天 \(hours)小时 \(minutes)分钟")
         }
         if hours > 0 {
-            return "\(hours)小时 \(minutes)分钟"
+            return String(localized: "\(hours)小时 \(minutes)分钟")
         }
-        return "\(minutes)分钟"
+        return String(localized: "\(minutes)分钟")
     }
 }

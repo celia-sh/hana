@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -24,7 +25,7 @@ struct AboutSettingsScreen: View {
                         let displayVersion = SettingsAppFooter.displayVersionText
                         guard !displayVersion.isEmpty else { return }
                         Pasteboard.string = displayVersion
-                        toastMessage = .info("已复制版本号")
+                        toastMessage = .info(String(localized: "已复制版本号"))
                     }
             }
 
@@ -82,9 +83,9 @@ struct AboutSettingsScreen: View {
 
     private var updateFooterText: String {
 #if os(iOS)
-        "开启后，应用会每天检查更新。选择侧载工具时，发现新版可跳转对应 App。"
+        String(localized: "开启后，应用会每天检查更新。选择侧载工具时，发现新版可跳转对应 App。")
 #else
-        "开启后，应用会每天检查更新。"
+        String(localized: "开启后，应用会每天检查更新。")
 #endif
     }
 
@@ -95,9 +96,9 @@ struct AboutSettingsScreen: View {
             case .updateAvailable(let update):
                 availableUpdate = update
             case .upToDate:
-                toastMessage = .success("已是最新版本")
+                toastMessage = .success(String(localized: "已是最新版本"))
             case .noRelease:
-                alertMessage = AlertMessage(title: "暂无 Release", message: "GitHub 上还没有可用于检查的正式 Release。")
+                alertMessage = AlertMessage(title: String(localized: "暂无 Release"), message: String(localized: "GitHub 上还没有可用于检查的正式 Release。"))
             }
         } catch {
             alertMessage = .error(error.localizedDescription)
