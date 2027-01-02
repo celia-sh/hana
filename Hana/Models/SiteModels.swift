@@ -45,6 +45,39 @@ struct SearchCriteria: Hashable, Codable, Sendable {
         SearchCriteria(genre: genre)
     }
 
+    /// A date range preset replaces a chosen year and month.
+    mutating func setDatePreset(_ value: String?) {
+        date = value
+        if value != nil {
+            releaseYear = nil
+            releaseMonth = nil
+        }
+    }
+
+    /// A year replaces a date range preset; clearing it clears the month too.
+    mutating func setReleaseYear(_ year: Int?) {
+        releaseYear = year
+        if year == nil {
+            releaseMonth = nil
+        } else {
+            date = nil
+        }
+    }
+
+    /// A month needs a year: without one it takes the current year.
+    mutating func setReleaseMonth(_ month: Int?) {
+        releaseMonth = month
+        if month != nil {
+            releaseYear = releaseYear ?? Calendar.current.component(.year, from: .now)
+            date = nil
+        }
+    }
+
+    static var releaseYearOptions: [Int] {
+        let currentYear = Calendar.current.component(.year, from: .now)
+        return Array((1990...(currentYear + 1)).reversed())
+    }
+
     var isEmpty: Bool {
         normalized().query.isEmpty
             && normalized().genre == nil
@@ -156,7 +189,7 @@ struct SearchCriteria: Hashable, Codable, Sendable {
            let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: releaseYear, month: releaseMonth)) {
             return date.formatted(.dateTime.year().month())
         }
-        return String(localized: "\(releaseYear) 年")
+        return String(localized: "\(String(releaseYear)) 年") // String: no digit grouping ("2,025")
     }
 
     private func normalizedOptional(_ value: String?) -> String? {

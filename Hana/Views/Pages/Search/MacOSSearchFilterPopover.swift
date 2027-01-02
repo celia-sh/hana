@@ -139,11 +139,7 @@ struct MacOSSearchFilterPopover: View {
         Binding {
             draft.date ?? ""
         } set: { value in
-            draft.date = value.isEmpty ? nil : value
-            if !value.isEmpty {
-                draft.releaseYear = nil
-                draft.releaseMonth = nil
-            }
+            draft.setDatePreset(value.isEmpty ? nil : value)
         }
     }
 
@@ -151,12 +147,7 @@ struct MacOSSearchFilterPopover: View {
         Binding {
             draft.releaseYear ?? 0
         } set: { value in
-            draft.releaseYear = value == 0 ? nil : value
-            if value == 0 {
-                draft.releaseMonth = nil
-            } else {
-                draft.date = nil
-            }
+            draft.setReleaseYear(value == 0 ? nil : value)
         }
     }
 
@@ -164,17 +155,12 @@ struct MacOSSearchFilterPopover: View {
         Binding {
             draft.releaseMonth ?? 0
         } set: { value in
-            draft.releaseMonth = value == 0 ? nil : value
-            if value != 0 {
-                draft.releaseYear = draft.releaseYear ?? Calendar.current.component(.year, from: .now)
-                draft.date = nil
-            }
+            draft.setReleaseMonth(value == 0 ? nil : value)
         }
     }
 
     private var releaseYearOptions: [Int] {
-        let currentYear = Calendar.current.component(.year, from: .now)
-        return Array((1990...(currentYear + 1)).reversed())
+        SearchCriteria.releaseYearOptions
     }
 }
 
@@ -214,7 +200,7 @@ struct MacOSSearchBasicFilterPane: View {
                 Picker("年份", selection: releaseYearSelection) {
                     Text("全部").tag(0)
                     ForEach(releaseYearOptions, id: \.self) { year in
-                        Text("\(year) 年").tag(year)
+                        Text("\(String(year)) 年").tag(year)
                     }
                 }
 

@@ -23,6 +23,10 @@ struct SearchScreen: View {
     @State private var isFilterPresented = false
     @State private var hasLoadedInitialCriteria = false
     @State private var toastMessage: ToastMessage?
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var listWidth: CGFloat = 0
+#endif
 
     init(initialCriteria: SearchCriteria = .empty, locksQueryEditing: Bool = false) {
         let normalizedCriteria = initialCriteria.normalized()
@@ -33,64 +37,15 @@ struct SearchScreen: View {
     }
 
     var body: some View {
-        Group {
-            switch state {
-            case .idle:
-                SearchIdleView(histories: Array(advancedSearchHistory.prefix(12))) { history in
-                    apply(history)
-                } onDelete: { offsets in
-                    deleteHistories(at: offsets, from: Array(advancedSearchHistory.prefix(12)))
-                }
-            case .loading:
-                ProgressView("搜索中")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .loaded(let videos):
-                if videos.isEmpty {
-                    ContentUnavailableView("没有结果", systemImage: "magnifyingglass")
-                } else {
-                    VideoList { layout in
-                        VideoSections(
-                            videos: videos,
-                            layout: layout,
-                            showsHeader: !visibleFilterTags.isEmpty
-                        ) { video in
-                            preloadNextSearchPageIfNeeded(after: video, in: videos)
-                        } header: {
-                            SearchFilterSummary(tags: visibleFilterTags)
-                        }
-
-                        Section {
-                            PagingFooter(
-                                hasMore: canLoadMore,
-                                isLoading: isLoadingMore,
-                                errorMessage: loadMoreError,
-                                pageID: currentPage,
-                                loadMore: loadNextSearchPageIfNeeded
-                            ) {
-                                loadMoreError = nil
-                                loadNextSearchPageIfNeeded()
-                            }
-                        }
-                    }
-                }
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                } actions: {
-                    Button("重试") {
-                        Task { await search(reset: true) }
-                    }
-                }
-            }
-        }
+        content
         .navigationTitle(navigationTitleText)
-        .hanaNavigationSubtitle(navigationSubtitleText)
         .hanaSearchInput(text: $criteria.query, isEnabled: !locksQueryEditing)
         .onSubmit(of: .search) {
             Task { await search(reset: true) }
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+#if os(macOS)
                 SearchFilterToolbarButton(
                     isPresented: $isFilterPresented,
                     criteria: $criteria,
@@ -98,6 +53,7 @@ struct SearchScreen: View {
                 ) {
                     Task { await search(reset: true) }
                 }
+#endif
 
                 if isShowingSearchHistory {
                     ToolbarIconButton(title: "清理搜索历史", systemImage: "trash", role: .destructive) {
@@ -107,13 +63,6 @@ struct SearchScreen: View {
             }
         }
         .hanaToast($toastMessage)
-        .searchFilterSheet(
-            isPresented: $isFilterPresented,
-            criteria: $criteria,
-            lockedQuery: lockedQuery
-        ) {
-            Task { await search(reset: true) }
-        }
         .task {
             guard !hasLoadedInitialCriteria else { return }
             hasLoadedInitialCriteria = true
@@ -132,20 +81,136 @@ struct SearchScreen: View {
         lockedQuery ?? String(localized: "搜索")
     }
 
-    private var navigationSubtitleText: String? {
-        criteria.hasNonQueryFilters ? String(localized: "已筛选") : nil
-    }
-
     private var hasSearchHistories: Bool {
         !searchHistory.isEmpty || !advancedSearchHistory.isEmpty
     }
 
-    private var visibleFilterTags: [String] {
-        var visibleCriteria = criteria
-        if lockedQuery != nil {
-            visibleCriteria.query = ""
+    private var recentHistories: [AdvancedSearchHistoryRecord] {
+        Array(advancedSearchHistory.prefix(12))
+    }
+
+    /// On iOS the filters are a row of glass chips at the top of the page instead
+    /// of a toolbar button and a filter sheet. They sit in a
+    /// `safeAreaBar` of the content column (beside a sidebar, if there is one), so
+    /// they stay on screen while the search tab hides the navigation bar, scroll
+    /// edge to edge, and stay the same views while the results reload. macOS keeps
+    /// the toolbar button and its popover.
+    @ViewBuilder
+    private var content: some View {
+#if os(iOS)
+        VideoList { layout in
+            switch state {
+            case .idle:
+                SearchHistorySection(histories: recentHistories, onSelect: apply) { offsets in
+                    deleteHistories(at: offsets, from: recentHistories)
+                }
+            case .loaded(let videos) where !videos.isEmpty:
+                resultSections(videos, layout: layout)
+            default:
+                EmptyView()
+            }
         }
-        return visibleCriteria.activeFilters
+        .overlay {
+            switch state {
+            case .idle:
+                if recentHistories.isEmpty {
+                    SearchPromptView()
+                }
+            case .loading:
+                SearchLoadingView()
+            case .loaded(let videos):
+                if videos.isEmpty {
+                    SearchNoResultsView()
+                }
+            case .failed(let message):
+                failureView(message)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            // UIKit picks the margin from the whole width, safe area included
+            // (the Duo's outer display is 466 pt, about 400 beside its status column).
+            proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
+        } action: { width in
+            listWidth = width
+        }
+        .safeAreaBar(edge: .top) {
+            SearchFilterChips(criteria: $criteria, sideMargin: sideMargin) {
+                Task { await search(reset: true) }
+            }
+        }
+#else
+        switch state {
+        case .idle:
+            if recentHistories.isEmpty {
+                SearchPromptView()
+            } else {
+                List {
+                    SearchHistorySection(histories: recentHistories, onSelect: apply) { offsets in
+                        deleteHistories(at: offsets, from: recentHistories)
+                    }
+                }
+            }
+        case .loading:
+            SearchLoadingView()
+        case .loaded(let videos):
+            if videos.isEmpty {
+                SearchNoResultsView()
+            } else {
+                VideoList { layout in
+                    resultSections(videos, layout: layout)
+                }
+            }
+        case .failed(let message):
+            failureView(message)
+        }
+#endif
+    }
+
+#if os(iOS)
+    /// The list's own inset-grouped side margin, which the chip row repeats. Both
+    /// add it to the safe area, so the chips line up with the cards next to the
+    /// iPhone Duo's status column and vertical bar. Setting the list's margin
+    /// with `contentMargins` instead would pin it from the screen edge: section
+    /// backgrounds and list rows would run under the vertical bar.
+    ///
+    /// The system margin is 16 on narrow iPhones and 20 from Plus/Max widths up
+    /// and in regular width. Measured 2027-01-02: iPhone 18 Pro (402 pt) 16,
+    /// 18 Pro Max (440 pt) 20, iPhone Duo outer display (466 pt) 20, inner
+    /// display and iPad mini 20. The 414 boundary is UIKit's Plus width, not
+    /// measured (iPhone Air, 420 pt, wasn't available).
+    private var sideMargin: CGFloat {
+        horizontalSizeClass == .regular || listWidth >= 414 ? 20 : 16
+    }
+#endif
+
+    @ViewBuilder
+    private func resultSections(_ videos: [VideoItem], layout: VideoListLayout) -> some View {
+        VideoSections(videos: videos, layout: layout) { video in
+            preloadNextSearchPageIfNeeded(after: video, in: videos)
+        }
+
+        Section {
+            PagingFooter(
+                hasMore: canLoadMore,
+                isLoading: isLoadingMore,
+                errorMessage: loadMoreError,
+                pageID: currentPage,
+                loadMore: loadNextSearchPageIfNeeded
+            ) {
+                loadMoreError = nil
+                loadNextSearchPageIfNeeded()
+            }
+        }
+    }
+
+    private func failureView(_ message: String) -> some View {
+        ContentUnavailableView {
+            Label(message, systemImage: "exclamationmark.triangle")
+        } actions: {
+            Button("重试") {
+                Task { await search(reset: true) }
+            }
+        }
     }
 
     private var isShowingSearchHistory: Bool {
@@ -287,6 +352,7 @@ struct SearchFilterToolbarButton: View {
         } label: {
             Image(systemName: "slider.horizontal.3")
         }
+        .tint(criteria.hasNonQueryFilters ? .accentColor : nil)
         .accessibilityLabel("筛选")
 
 #if os(macOS)
@@ -305,29 +371,44 @@ struct SearchFilterToolbarButton: View {
     }
 }
 
-struct SearchIdleView: View {
+struct SearchHistorySection: View {
     let histories: [AdvancedSearchHistoryRecord]
     let onSelect: (AdvancedSearchHistoryRecord) -> Void
     let onDelete: (IndexSet) -> Void
 
     var body: some View {
-        if histories.isEmpty {
-            ContentUnavailableView("输入关键词或筛选条件", systemImage: "magnifyingglass")
-        } else {
-            List {
-                Section("最近搜索") {
-                    ForEach(histories) { history in
-                        Button {
-                            onSelect(history)
-                        } label: {
-                            AdvancedSearchHistoryRow(history: history)
-                        }
-                        .buttonStyle(.plain)
+        if !histories.isEmpty {
+            Section("最近搜索") {
+                ForEach(histories) { history in
+                    Button {
+                        onSelect(history)
+                    } label: {
+                        AdvancedSearchHistoryRow(history: history)
                     }
-                    .onDelete(perform: onDelete)
+                    .buttonStyle(.plain)
                 }
+                .onDelete(perform: onDelete)
             }
         }
+    }
+}
+
+private struct SearchPromptView: View {
+    var body: some View {
+        ContentUnavailableView("输入关键词或筛选条件", systemImage: "magnifyingglass")
+    }
+}
+
+private struct SearchLoadingView: View {
+    var body: some View {
+        ProgressView("搜索中")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct SearchNoResultsView: View {
+    var body: some View {
+        ContentUnavailableView("没有结果", systemImage: "magnifyingglass")
     }
 }
 
@@ -348,10 +429,253 @@ struct AdvancedSearchHistoryRow: View {
     }
 }
 
-struct SearchFilterSummary: View {
-    let tags: [String]
+#if os(iOS)
+/// One glass chip per filter, in a list row lined up with the cards below. A chip
+/// shows the chosen value (or a count for tags and brands) and is tinted while set.
+/// Single choices open a menu and apply at once; tags and brands open a picker.
+struct SearchFilterChips: View {
+    @Binding var criteria: SearchCriteria
+    /// The list's side margin; the first and last chip rest on the cards' edges.
+    let sideMargin: CGFloat
+    let onChange: () -> Void
+
+    @State private var pickedSections: PickedSections?
 
     var body: some View {
-        FlowTags(tags: tags)
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                optionMenu(
+                    category: String(localized: "类型"),
+                    allTitle: String(localized: "全部"),
+                    options: SearchOption.genres,
+                    keyPath: \.genre
+                )
+                optionMenu(
+                    category: String(localized: "排序"),
+                    allTitle: String(localized: "默认"),
+                    options: SearchOption.sortOptions,
+                    keyPath: \.sort
+                )
+                dateMenu
+                optionMenu(
+                    category: String(localized: "时长"),
+                    allTitle: String(localized: "全部"),
+                    options: SearchOption.durationOptions,
+                    keyPath: \.duration
+                )
+                pickerChip(.tags)
+                pickerChip(.brands)
+            }
+            .padding(.vertical, 6)
+            // A chip that changes width slides its neighbours along; the tint and
+            // the title morph.
+            .animation(.snappy, value: criteria)
+        }
+        .scrollIndicators(.hidden)
+        // The row runs edge to edge; its ends rest on the cards' edges.
+        .contentMargins(.horizontal, sideMargin, for: .scrollContent)
+        .sheet(item: $pickedSections) { picked in
+            SearchOptionPickerSheet(
+                title: picked.title,
+                sections: picked.sections,
+                selectedValues: criteria[keyPath: picked.keyPath]
+            ) { values in
+                update { $0[keyPath: picked.keyPath] = values }
+            }
+        }
+    }
+
+    private func optionMenu(
+        category: String,
+        allTitle: String,
+        options: [SearchOption],
+        keyPath: WritableKeyPath<SearchCriteria, String?>
+    ) -> some View {
+        let value = criteria.normalized()[keyPath: keyPath]
+        return Menu {
+            Picker(category, selection: Binding {
+                criteria.normalized()[keyPath: keyPath] ?? ""
+            } set: { newValue in
+                update { $0[keyPath: keyPath] = newValue.isEmpty ? nil : newValue }
+            }) {
+                Text(allTitle).tag("")
+                ForEach(options) { option in
+                    Text(option.title).tag(option.value ?? "")
+                }
+            }
+        } label: {
+            SearchFilterChipLabel(
+                title: value.map { SearchOptionCatalog.title(for: $0, in: options) } ?? category,
+                isActive: value != nil
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var dateMenu: some View {
+        let normalized = criteria.normalized()
+        let title = normalized.date.map { SearchOptionCatalog.title(for: $0, in: SearchOption.dateOptions) }
+            ?? normalized.releaseDateText
+        return Menu {
+            // With a year chosen no range is ticked, and 全部 clears the year too.
+            Picker("日期范围", selection: Binding {
+                criteria.releaseYear == nil ? criteria.date ?? "" : Self.yearChosenTag
+            } set: { value in
+                update {
+                    $0.setDatePreset(value.isEmpty ? nil : value)
+                    if value.isEmpty { $0.setReleaseYear(nil) }
+                }
+            }) {
+                Text("全部").tag("")
+                ForEach(SearchOption.dateOptions) { option in
+                    Text(option.title).tag(option.value ?? "")
+                }
+            }
+
+            Picker("年份", selection: Binding {
+                criteria.releaseYear ?? 0
+            } set: { value in
+                update { $0.setReleaseYear(value == 0 ? nil : value) }
+            }) {
+                Text("全部").tag(0)
+                ForEach(SearchCriteria.releaseYearOptions, id: \.self) { year in
+                    Text("\(String(year)) 年").tag(year) // String: no digit grouping ("2,025")
+                }
+            }
+            .pickerStyle(.menu)
+
+            Picker("月份", selection: Binding {
+                criteria.releaseMonth ?? 0
+            } set: { value in
+                update { $0.setReleaseMonth(value == 0 ? nil : value) }
+            }) {
+                Text("全年").tag(0)
+                ForEach(1...12, id: \.self) { month in
+                    Text(Calendar.current.shortStandaloneMonthSymbols[month - 1]).tag(month)
+                }
+            }
+            .pickerStyle(.menu)
+        } label: {
+            SearchFilterChipLabel(title: title ?? String(localized: "时间"), isActive: title != nil)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private static let yearChosenTag = "year"
+
+    /// Applies a change and searches again, unless the choice is the one already made.
+    private func update(_ change: (inout SearchCriteria) -> Void) {
+        var next = criteria
+        change(&next)
+        guard next.normalized() != criteria.normalized() else { return }
+        criteria = next
+        onChange()
+    }
+
+    private func pickerChip(_ picked: PickedSections) -> some View {
+        let count = criteria.normalized()[keyPath: picked.keyPath].count
+        return Button {
+            pickedSections = picked
+        } label: {
+            SearchFilterChipLabel(title: picked.title, count: count > 0 ? count : nil, isActive: count > 0)
+        }
+        .buttonStyle(.plain)
+    }
+
+    enum PickedSections: String, Identifiable {
+        case tags
+        case brands
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .tags: String(localized: "标签")
+            case .brands: String(localized: "厂商")
+            }
+        }
+
+        var sections: [SearchOptionSection] {
+            switch self {
+            case .tags: SearchOptionCatalog.tagSections
+            case .brands: SearchOptionCatalog.brandSections
+            }
+        }
+
+        var keyPath: WritableKeyPath<SearchCriteria, [String]> {
+            switch self {
+            case .tags: \.tags
+            case .brands: \.brands
+            }
+        }
     }
 }
+
+/// A capsule of Liquid Glass, filled with the accent color while its filter is set.
+private struct SearchFilterChipLabel: View {
+    let title: String
+    var count: Int?
+    let isActive: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .lineLimit(1)
+                .contentTransition(.interpolate)
+            if let count {
+                Text(count, format: .number)
+                    .monospacedDigit()
+            }
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+        }
+        .font(.subheadline.weight(isActive ? .semibold : .regular))
+        .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        // The tint is a fill over the glass rather than the glass's own tint, which
+        // only caught up with a change a second or two later.
+        .background(Color.accentColor.opacity(isActive ? 1 : 0), in: .capsule)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .fixedSize()
+    }
+}
+
+/// Tags or brands: changes apply when the sheet is confirmed.
+private struct SearchOptionPickerSheet: View {
+    let title: String
+    let sections: [SearchOptionSection]
+    let onDone: ([String]) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: [String]
+
+    init(title: String, sections: [SearchOptionSection], selectedValues: [String], onDone: @escaping ([String]) -> Void) {
+        self.title = title
+        self.sections = sections
+        self.onDone = onDone
+        _draft = State(initialValue: selectedValues)
+    }
+
+    var body: some View {
+        NavigationStack {
+            SearchOptionSelectionView(title: title, sections: sections, selectedValues: $draft)
+                .hanaSheetChrome(title: title)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {
+                            dismiss()
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        SheetActionButton(title: "完成", systemImage: "checkmark") {
+                            dismiss()
+                            onDone(draft)
+                        }
+                    }
+                }
+        }
+    }
+}
+#endif
