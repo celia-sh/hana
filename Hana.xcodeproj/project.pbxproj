@@ -16,6 +16,7 @@
 		F44DB4B02FB7A0000C55FF9 /* SearchContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */; };
 		D0A1B2C32FC0000000000002 /* DownloadRecordSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B2C32FC0000000000001 /* DownloadRecordSyncTests.swift */; };
 		F44DB4B22FB7A0000C55FF9 /* VideoDeduplicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */; };
+		F44DB4D02FB7A0000C55FF9 /* FullscreenOrientationRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4D12FB7A0000C55FF9 /* FullscreenOrientationRuleTests.swift */; };
 		F44DB4B42FB7A0000C55FF9 /* DuplicateVideoParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */; };
 		F44DB4B62FB7A0000C55FF9 /* duplicate-video-lists.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4B72FB7A0000C55FF9 /* duplicate-video-lists.html */; };
 		F44DB4AE2FB762000C55FF9 /* DownloadDirectoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4AF2FB762000C55FF9 /* DownloadDirectoryTests.swift */; };
@@ -64,6 +65,7 @@
 		D0A1B2C32FC0000000000001 /* DownloadRecordSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRecordSyncTests.swift; sourceTree = "<group>"; };
 		F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchContractTests.swift; sourceTree = "<group>"; };
 		F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDeduplicationTests.swift; sourceTree = "<group>"; };
+		F44DB4D12FB7A0000C55FF9 /* FullscreenOrientationRuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenOrientationRuleTests.swift; sourceTree = "<group>"; };
 		F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateVideoParserTests.swift; sourceTree = "<group>"; };
 		F44DB4B72FB7A0000C55FF9 /* duplicate-video-lists.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "duplicate-video-lists.html"; sourceTree = "<group>"; };
 		F44DB4AF2FB762000C55FF9 /* DownloadDirectoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadDirectoryTests.swift; sourceTree = "<group>"; };
@@ -167,6 +169,7 @@
 				F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */,
 				F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */,
 				F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */,
+				F44DB4D12FB7A0000C55FF9 /* FullscreenOrientationRuleTests.swift */,
 				F44DB4AF2FB762000C55FF9 /* DownloadDirectoryTests.swift */,
 				F44DB4C02FB780000C55FF9 /* SeriesParserTests.swift */,
 				F44DB4B02FB770000C55FF9 /* SessionCookieStoreTests.swift */,
@@ -356,6 +359,7 @@
 				F44DB4B42FB7A0000C55FF9 /* DuplicateVideoParserTests.swift in Sources */,
 				F44DB4B02FB7A0000C55FF9 /* SearchContractTests.swift in Sources */,
 				F44DB4B22FB7A0000C55FF9 /* VideoDeduplicationTests.swift in Sources */,
+				F44DB4D02FB7A0000C55FF9 /* FullscreenOrientationRuleTests.swift in Sources */,
 				F44DB4AE2FB762000C55FF9 /* DownloadDirectoryTests.swift in Sources */,
 				F44DB4C52FB780000C55FF9 /* SeriesParserTests.swift in Sources */,
 				F44DB4B12FB770000C55FF9 /* SessionCookieStoreTests.swift in Sources */,
