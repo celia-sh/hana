@@ -44,8 +44,8 @@ struct SearchScreen: View {
             Task { await search(reset: true) }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
 #if os(macOS)
+            ToolbarItem(placement: .primaryAction) {
                 SearchFilterToolbarButton(
                     isPresented: $isFilterPresented,
                     criteria: $criteria,
@@ -53,9 +53,14 @@ struct SearchScreen: View {
                 ) {
                     Task { await search(reset: true) }
                 }
+            }
 #endif
 
-                if isShowingSearchHistory {
+            // A whole item, not a view inside a group: the iPhone Duo's vertical
+            // bar kept a conditional view after it went away, so the trash stayed
+            // over the results and a tap there cleared the history.
+            if isShowingSearchHistory {
+                ToolbarItem(placement: .primaryAction) {
                     ToolbarIconButton(title: "清理搜索历史", systemImage: "trash", role: .destructive) {
                         clearAllHistories()
                     }
