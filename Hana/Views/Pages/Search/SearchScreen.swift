@@ -43,8 +43,17 @@ struct SearchScreen: View {
         .onSubmit(of: .search) {
             Task { await search(reset: true) }
         }
+#if os(iOS)
+        // In compact width the search tab has no bar: its field lives in the tab
+        // bar, and a large title that collapsed when the field activated made the
+        // page jump and flash. In regular width the field is in the bar, so it stays.
+        // The history is cleared from its section header either way.
+        .toolbarVisibility(
+            recordsHistory && horizontalSizeClass == .compact ? .hidden : .automatic,
+            for: .navigationBar
+        )
+#else
         .toolbar {
-#if os(macOS)
             ToolbarItem(placement: .primaryAction) {
                 SearchFilterToolbarButton(
                     isPresented: $isFilterPresented,
@@ -54,11 +63,7 @@ struct SearchScreen: View {
                     Task { await search(reset: true) }
                 }
             }
-#endif
 
-            // A whole item, not a view inside a group: the iPhone Duo's vertical
-            // bar kept a conditional view after it went away, so the trash stayed
-            // over the results and a tap there cleared the history.
             if isShowingSearchHistory {
                 ToolbarItem(placement: .primaryAction) {
                     ToolbarIconButton(title: "清理搜索历史", systemImage: "trash", role: .destructive) {
@@ -67,6 +72,7 @@ struct SearchScreen: View {
                 }
             }
         }
+#endif
         .hanaToast($toastMessage)
         .task {
             guard !hasLoadedInitialCriteria else { return }
@@ -106,7 +112,7 @@ struct SearchScreen: View {
         VideoList { layout in
             switch state {
             case .idle:
-                SearchHistorySection(histories: recentHistories, onSelect: apply) { offsets in
+                SearchHistorySection(histories: recentHistories, onSelect: apply, onClear: clearAllHistories) { offsets in
                     deleteHistories(at: offsets, from: recentHistories)
                 }
             case .loaded(let videos) where !videos.isEmpty:
@@ -138,6 +144,10 @@ struct SearchScreen: View {
         } action: { width in
             listWidth = width
         }
+        // Pinned: with the automatic style, the edge effect behind the chips
+        // dropped out whenever the chip row bounced past its start, so the
+        // background flashed while the chips were dragged.
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .safeAreaBar(edge: .top) {
             SearchFilterChips(criteria: $criteria, sideMargin: sideMargin) {
                 Task { await search(reset: true) }
@@ -379,11 +389,13 @@ struct SearchFilterToolbarButton: View {
 struct SearchHistorySection: View {
     let histories: [AdvancedSearchHistoryRecord]
     let onSelect: (AdvancedSearchHistoryRecord) -> Void
+    /// Shown as a Clear button in the header when set.
+    var onClear: (() -> Void)?
     let onDelete: (IndexSet) -> Void
 
     var body: some View {
         if !histories.isEmpty {
-            Section("最近搜索") {
+            Section {
                 ForEach(histories) { history in
                     Button {
                         onSelect(history)
@@ -393,6 +405,16 @@ struct SearchHistorySection: View {
                     .buttonStyle(.plain)
                 }
                 .onDelete(perform: onDelete)
+            } header: {
+                HStack {
+                    Text("最近搜索")
+                    Spacer()
+                    if let onClear {
+                        Button("清除", action: onClear)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(Text("清理搜索历史"))
+                    }
+                }
             }
         }
     }
