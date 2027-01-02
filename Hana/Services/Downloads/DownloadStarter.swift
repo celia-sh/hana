@@ -34,22 +34,17 @@ enum DownloadStarter {
         )
 
         do {
-            let file = try await downloadClient.download(request) { snapshot in
-                DownloadRecordSynchronizer.apply(snapshot, to: item)
-                try? modelContext.save()
-            }
-            item.downloadStatus = .completed
-            item.localFileURLString = file.fileURL.absoluteString
-            item.completedAt = .now
-            item.progress = 1
-            item.downloadedByteCount = file.byteCount
-            item.expectedByteCount = file.byteCount
-            item.backgroundTaskUpdatedAt = .now
-            item.errorMessage = nil
+            // The engine holds the transfer state; `DownloadRecordSynchronizer` writes
+            // the finished file into the record.
+            _ = try await downloadClient.download(request)
+            return
         } catch {
-            if let snapshot = downloadClient.persistedTask(id: item.id) {
-                DownloadRecordSynchronizer.apply(snapshot, to: item)
-            } else if siteSession.handle(error) {
+            // The engine shows what happened to a task it has; an item deleted while
+            // it downloaded has nothing left to update.
+            guard downloadClient.persistedTask(id: item.id) == nil,
+                  item.modelContext != nil,
+                  !item.isDeleted else { return }
+            if siteSession.handle(error) {
                 item.downloadStatus = .needsVerification
             } else if error is CancellationError
                         || (error as? URLError)?.code == .cancelled {

@@ -296,13 +296,15 @@ nonisolated struct DownloadTaskStateStore {
         return task
     }
 
-    func markNotificationSent(requestID: String, sentAt: Date) throws {
+    @discardableResult
+    func markNotificationSent(requestID: String, sentAt: Date) throws -> PersistedDownloadTask? {
         var tasks = try readTasks()
-        guard var task = tasks.first(where: { $0.id == requestID }) else { return }
+        guard var task = tasks.first(where: { $0.id == requestID }) else { return nil }
         task.notificationSentAt = sentAt
         task.updatedAt = .now
         replace(task, in: &tasks)
         try writeTasks(tasks)
+        return task
     }
 
     func removeTask(requestID: String) throws {

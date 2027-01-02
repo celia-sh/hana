@@ -14,6 +14,7 @@
 		F44DB4B12FB762000C55FF9 /* BackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B02FB762000C55FF9 /* BackupServiceTests.swift */; };
 		F44DB4B12FB763000C55FF9 /* DownloadResumeStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B02FB763000C55FF9 /* DownloadResumeStateTests.swift */; };
 		F44DB4B02FB7A0000C55FF9 /* SearchContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */; };
+		D0A1B2C32FC0000000000002 /* DownloadRecordSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B2C32FC0000000000001 /* DownloadRecordSyncTests.swift */; };
 		F44DB4B22FB7A0000C55FF9 /* VideoDeduplicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */; };
 		F44DB4B42FB7A0000C55FF9 /* DuplicateVideoParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */; };
 		F44DB4B62FB7A0000C55FF9 /* duplicate-video-lists.html in Resources */ = {isa = PBXBuildFile; fileRef = F44DB4B72FB7A0000C55FF9 /* duplicate-video-lists.html */; };
@@ -60,6 +61,7 @@
 		F44DB4A12FB762000C55FF9 /* AppBuildInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBuildInfoTests.swift; sourceTree = "<group>"; };
 		F44DB4B02FB762000C55FF9 /* BackupServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupServiceTests.swift; sourceTree = "<group>"; };
 		F44DB4B02FB763000C55FF9 /* DownloadResumeStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadResumeStateTests.swift; sourceTree = "<group>"; };
+		D0A1B2C32FC0000000000001 /* DownloadRecordSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRecordSyncTests.swift; sourceTree = "<group>"; };
 		F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchContractTests.swift; sourceTree = "<group>"; };
 		F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDeduplicationTests.swift; sourceTree = "<group>"; };
 		F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateVideoParserTests.swift; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				F4A11D012FB900000C55FF9 /* CompleteGridRowsTests.swift */,
 				F44DB4B02FB762000C55FF9 /* BackupServiceTests.swift */,
 				F44DB4B02FB763000C55FF9 /* DownloadResumeStateTests.swift */,
+				D0A1B2C32FC0000000000001 /* DownloadRecordSyncTests.swift */,
 				F44DB4B52FB7A0000C55FF9 /* DuplicateVideoParserTests.swift */,
 				F44DB4B12FB7A0000C55FF9 /* SearchContractTests.swift */,
 				F44DB4B32FB7A0000C55FF9 /* VideoDeduplicationTests.swift */,
@@ -349,6 +352,7 @@
 				F4A11D022FB900000C55FF9 /* CompleteGridRowsTests.swift in Sources */,
 				F44DB4B12FB762000C55FF9 /* BackupServiceTests.swift in Sources */,
 				F44DB4B12FB763000C55FF9 /* DownloadResumeStateTests.swift in Sources */,
+				D0A1B2C32FC0000000000002 /* DownloadRecordSyncTests.swift in Sources */,
 				F44DB4B42FB7A0000C55FF9 /* DuplicateVideoParserTests.swift in Sources */,
 				F44DB4B02FB7A0000C55FF9 /* SearchContractTests.swift in Sources */,
 				F44DB4B22FB7A0000C55FF9 /* VideoDeduplicationTests.swift in Sources */,

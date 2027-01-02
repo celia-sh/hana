@@ -173,6 +173,15 @@ final class PlaylistItemRecord {
     }
 }
 
+/// A video in the download library. While `DownloadClient` has a task for it, the
+/// transfer state (progress, pause, failure) lives in the task and
+/// `DownloadItemState` combines the two for display; the record keeps what lasts:
+/// the video, the group, and the finished file.
+///
+/// `progress`, `downloadedByteCount`/`expectedByteCount` before completion, and the
+/// `background…` and `completionNotificationSentAt` fields were a copy of the task in
+/// 1.2.1 and earlier. They are no longer written while a download runs and stay only
+/// so existing stores open without a migration.
 @Model
 final class DownloadQueueRecord {
     @Attribute(.unique) var id: String
