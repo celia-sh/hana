@@ -304,6 +304,7 @@ struct SubscriptionsScreen: View {
     }
 
     private func loadSubscriptions(page: Int, append: Bool) async {
+        let previousState = state
         if append {
             guard !isLoadingMore else { return }
             isLoadingMore = true
@@ -322,9 +323,11 @@ struct SubscriptionsScreen: View {
                 state = .loaded(newPage)
             }
             currentPage = page
+        } catch is CancellationError {
+            // Switching tabs while the page loads cancels `.task`; see HomeScreen.
+            if !append { state = previousState }
         } catch {
             if append, case .loaded = state {
-                guard !(error is CancellationError) else { return }
                 loadMoreError = InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession)
             } else {
                 state = .failed(InfiniteScrollPreload.failureMessage(for: error, session: services.siteSession))
