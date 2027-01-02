@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 import SwiftUI
 
@@ -90,7 +91,7 @@ struct HKeyframeManagementScreen: View {
             )
             modelContext.insert(record)
             try modelContext.save()
-            toastMessage = .success("已导入 \(record.title)")
+            toastMessage = .success(String(localized: "已导入 \(record.title)"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }
@@ -363,7 +364,7 @@ struct HKeyframeRecordDetailScreen: View {
                         .font(.body.monospacedDigit())
                         .frame(width: 120, alignment: .leading)
 
-                    Text(keyframe.prompt ?? "无")
+                    Text(keyframe.prompt ?? String(localized: "无"))
                         .foregroundStyle(keyframe.prompt == nil ? .secondary : .primary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -423,7 +424,7 @@ struct HKeyframeRecordDetailScreen: View {
         }
     }
 
-    private func macOSFieldLabel(_ text: String) -> some View {
+    private func macOSFieldLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .foregroundStyle(.secondary)
             .frame(width: 64, alignment: .trailing)
@@ -433,7 +434,7 @@ struct HKeyframeRecordDetailScreen: View {
     private func copyShareText() {
         do {
             Pasteboard.string = try HKeyframeLibrary.shareText(for: record)
-            toastMessage = .success("已复制到剪贴板")
+            toastMessage = .success(String(localized: "已复制到剪贴板"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }

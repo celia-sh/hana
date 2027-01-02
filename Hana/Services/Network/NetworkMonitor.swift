@@ -18,13 +18,13 @@ final class NetworkMonitor {
     var statusTitle: String {
         switch status {
         case .satisfied:
-            "已连接"
+            String(localized: "已连接")
         case .unsatisfied:
-            "未连接"
+            String(localized: "未连接")
         case .requiresConnection:
-            "需要连接"
+            String(localized: "需要连接")
         @unknown default:
-            "未知"
+            String(localized: "未知")
         }
     }
 

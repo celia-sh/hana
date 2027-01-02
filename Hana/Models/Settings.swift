@@ -68,11 +68,11 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system:
-            "跟随系统"
+            String(localized: "跟随系统")
         case .light:
-            "浅色"
+            String(localized: "浅色")
         case .dark:
-            "深色"
+            String(localized: "深色")
         }
     }
 
@@ -150,17 +150,17 @@ enum ThemeColor: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .pink:
-            "粉色"
+            String(localized: "粉色")
         case .blue:
-            "蓝色"
+            String(localized: "蓝色")
         case .purple:
-            "紫色"
+            String(localized: "紫色")
         case .orange:
-            "橙色"
+            String(localized: "橙色")
         case .green:
-            "绿色"
+            String(localized: "绿色")
         case .teal:
-            "青色"
+            String(localized: "青色")
         }
     }
 
@@ -193,9 +193,9 @@ enum NetworkProxyMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system:
-            "系统设置"
+            String(localized: "系统设置")
         case .direct:
-            "直连"
+            String(localized: "直连")
         case .http:
             "HTTP"
         case .socks:
@@ -278,13 +278,13 @@ nonisolated enum DownloadDirectoryError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalidBookmark:
-            "外部下载目录授权已损坏，请重新选择目录。"
+            String(localized: "外部下载目录授权已损坏，请重新选择目录。")
         case .staleBookmark:
-            "外部下载目录授权已失效，请重新选择目录。"
+            String(localized: "外部下载目录授权已失效，请重新选择目录。")
         case .accessDenied:
-            "无法访问外部下载目录，请重新选择该目录后再试。"
+            String(localized: "无法访问外部下载目录，请重新选择该目录后再试。")
         case .directoryNotConfigured:
-            "请先选择外部下载目录。"
+            String(localized: "请先选择外部下载目录。")
         }
     }
 }
@@ -336,9 +336,9 @@ nonisolated enum DownloadDirectoryPreference {
 
     nonisolated static func displayName(defaults: UserDefaults = .standard) -> String {
         do {
-            return try resolvedExternalDirectory(defaults: defaults)?.lastPathComponent ?? "应用目录"
+            return try resolvedExternalDirectory(defaults: defaults)?.lastPathComponent ?? String(localized: "应用目录")
         } catch {
-            return "需要重新选择"
+            return String(localized: "需要重新选择")
         }
     }
 
@@ -403,11 +403,11 @@ enum VideoLanguagePreference: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .automatic:
-            "自动"
+            String(localized: "自动")
         case .zhHans:
-            "简体中文"
+            String(localized: "简体中文")
         case .zhHant:
-            "繁体中文"
+            String(localized: "繁体中文")
         }
     }
 

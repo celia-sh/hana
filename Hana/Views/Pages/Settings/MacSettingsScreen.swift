@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -161,7 +162,7 @@ struct MacSettingsPageChrome: ViewModifier {
     /// Where the toolbar's leading items start: past the window buttons.
     private static let windowButtonsWidth: CGFloat = 78
 
-    let title: String
+    let title: Text
     let isSubpage: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -178,7 +179,7 @@ struct MacSettingsPageChrome: ViewModifier {
                             }
                             .labelStyle(.iconOnly)
                         }
-                        Text(title)
+                        title
                             .font(.headline)
                     }
                     .padding(.leading, Self.sidebarWidth - Self.windowButtonsWidth)
@@ -214,7 +215,7 @@ struct MacGeneralSettingsScreen: View {
         Form {
             Section("外观") {
                 MacSettingsOptionPicker(
-                    title: "主题",
+                    title: String(localized: "主题"),
                     options: AppearanceMode.allCases,
                     selection: appearanceModeBinding,
                     animateSelection: false

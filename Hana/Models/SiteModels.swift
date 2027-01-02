@@ -58,7 +58,7 @@ struct SearchCriteria: Hashable, Codable, Sendable {
     var summary: String {
         let items = activeFilters
         if items.isEmpty {
-            return "搜索"
+            return String(localized: "搜索")
         }
         return items.joined(separator: " · ")
     }
@@ -74,27 +74,27 @@ struct SearchCriteria: Hashable, Codable, Sendable {
             items.append(criteria.query)
         }
         if let genre = criteria.genre {
-            items.append("类型：\(genre)")
+            items.append(String(localized: "类型：\(SearchOptionCatalog.title(for: genre, in: SearchOption.genres))"))
         }
         if let sort = criteria.sort {
-            items.append("排序：\(sort)")
+            items.append(String(localized: "排序：\(SearchOptionCatalog.title(for: sort, in: SearchOption.sortOptions))"))
         }
         if let date = criteria.date {
-            items.append("日期：\(date)")
+            items.append(String(localized: "日期：\(SearchOptionCatalog.title(for: date, in: SearchOption.dateOptions))"))
         } else if let releaseDateText = criteria.releaseDateText {
-            items.append("日期：\(releaseDateText)")
+            items.append(String(localized: "日期：\(releaseDateText)"))
         }
         if let duration = criteria.duration {
-            items.append("时长：\(duration)")
+            items.append(String(localized: "时长：\(SearchOptionCatalog.title(for: duration, in: SearchOption.durationOptions))"))
         }
         let visibleTags = criteria.tags.filter { tag in
             criteria.query.isEmpty || !SearchOptionCatalog.tagSearchKey(tag, matches: criteria.query)
         }
         if !visibleTags.isEmpty {
-            items.append("标签：\(visibleTags.joined(separator: "、"))")
+            items.append(String(localized: "标签：\(visibleTags.map { SearchOptionCatalog.title(for: $0, in: SearchOptionCatalog.tagSections) }.joined(separator: String(localized: "、", comment: "Separator between list items")))"))
         }
         if !criteria.brands.isEmpty {
-            items.append("厂商：\(criteria.brands.joined(separator: "、"))")
+            items.append(String(localized: "厂商：\(criteria.brands.map { SearchOptionCatalog.title(for: $0, in: SearchOptionCatalog.brandSections) }.joined(separator: String(localized: "、", comment: "Separator between list items")))"))
         }
         return items
     }
@@ -137,15 +137,26 @@ struct SearchCriteria: Hashable, Codable, Sendable {
         if let date = criteria.date {
             return date
         }
-        return criteria.releaseDateText
+        return criteria.releaseDateQueryValue
     }
 
-    var releaseDateText: String? {
+    /// The site's own date label, sent as `date=`; never localize it.
+    private var releaseDateQueryValue: String? {
         guard let releaseYear else { return nil }
         if let releaseMonth {
             return "\(releaseYear) 年 \(releaseMonth) 月"
         }
         return "\(releaseYear) 年"
+    }
+
+    /// The same date for display, in the UI language.
+    var releaseDateText: String? {
+        guard let releaseYear else { return nil }
+        if let releaseMonth,
+           let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: releaseYear, month: releaseMonth)) {
+            return date.formatted(.dateTime.year().month())
+        }
+        return String(localized: "\(releaseYear) 年")
     }
 
     private func normalizedOptional(_ value: String?) -> String? {
@@ -254,7 +265,7 @@ struct VideoItem: Identifiable, Hashable, Sendable {
 
     static let placeholders: [VideoItem] = [
         VideoItem(
-            title: "等待首页解析",
+            title: String(localized: "等待首页解析"),
             coverURL: nil,
             videoCode: "placeholder-home",
             duration: nil,

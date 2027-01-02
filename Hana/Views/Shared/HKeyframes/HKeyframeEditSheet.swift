@@ -2,13 +2,13 @@ import SwiftUI
 
 struct HKeyframeEditSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let title: String
+    let title: LocalizedStringKey
     let onSave: (HKeyframeEntry) -> Void
     @State private var positionMilliseconds: Int64
     @State private var promptText: String
 
     init(
-        title: String,
+        title: LocalizedStringKey,
         initialPositionMilliseconds: Int64,
         initialPrompt: String = "",
         onSave: @escaping (HKeyframeEntry) -> Void
@@ -136,7 +136,7 @@ struct HKeyframeEditSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func macOSFieldLabel(_ text: String) -> some View {
+    private func macOSFieldLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .foregroundStyle(.secondary)
             .frame(width: 72, alignment: .trailing)

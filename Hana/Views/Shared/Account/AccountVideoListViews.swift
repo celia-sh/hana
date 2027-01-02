@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -13,11 +14,11 @@ enum AccountVideoListSort: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .siteOrder:
-            "站点顺序"
+            String(localized: "站点顺序")
         case .title:
-            "标题"
+            String(localized: "标题")
         case .videoCode:
-            "视频编号"
+            String(localized: "视频编号")
         }
     }
 
@@ -64,9 +65,9 @@ struct AccountVideoListScreen: View {
                 }
             } else {
                 LoginRequiredView(
-                    title: "需要登录",
+                    title: String(localized: "需要登录"),
                     message: loginMessage,
-                    actionTitle: "登录站点",
+                    actionTitle: String(localized: "登录站点"),
                     action: openLogin
                 )
             }
@@ -301,7 +302,7 @@ struct AccountVideoListScreen: View {
                 await loadCurrent(page: 1, append: false)
             } catch {
                 if services.siteSession.handle(error) {
-                    state = .failed("需要 Cloudflare 验证")
+                    state = .failed(String(localized: "需要 Cloudflare 验证"))
                 } else {
                     state = .failed(error.localizedDescription)
                 }
@@ -353,7 +354,7 @@ struct AccountVideoListScreen: View {
             if !append, case .loaded = previousState {
                 state = previousState
                 if services.siteSession.handle(error) {
-                    alertMessage = .error("需要 Cloudflare 验证")
+                    alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
                 } else {
                     alertMessage = .error(error.localizedDescription)
                 }
@@ -382,7 +383,7 @@ struct AccountVideoListScreen: View {
 
     private func deleteVideos(_ videos: [VideoItem], from page: AccountVideoList) async {
         guard let csrfToken = page.csrfToken else {
-            alertMessage = .error("当前页面没有删除表单，请刷新后重试。")
+            alertMessage = .error(String(localized: "当前页面没有删除表单，请刷新后重试。"))
             return
         }
         guard !videos.isEmpty else { return }
@@ -409,10 +410,10 @@ struct AccountVideoListScreen: View {
                 maxPage: page.maxPage
             ))
             selectedVideoCodes.subtract(removedCodes)
-            toastMessage = .success("已删除 \(removedCodes.count) 个视频")
+            toastMessage = .success(String(localized: "已删除 \(removedCodes.count) 个视频"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }

@@ -371,7 +371,7 @@ final class DownloadClient {
                 _ = try? stateStore.markQueued(
                     request: snapshot.request,
                     sessionIdentifier: Self.backgroundSessionIdentifier,
-                    errorDescription: "重新排队时应用已退出，将重新开始下载。",
+                    errorDescription: String(localized: "重新排队时应用已退出，将重新开始下载。"),
                     preserveQueuePosition: true
                 )
             }
@@ -386,7 +386,7 @@ final class DownloadClient {
             _ = try? stateStore.markFailed(
                 requestID: snapshot.id,
                 failureKind: .transient,
-                errorDescription: "后台任务已结束，可重新开始下载。",
+                errorDescription: String(localized: "后台任务已结束，可重新开始下载。"),
                 resumeData: snapshot.resumeData
             )
         }
@@ -568,7 +568,7 @@ final class DownloadClient {
                 request: request,
                 sessionIdentifier: Self.backgroundSessionIdentifier,
                 clearResumeData: true,
-                errorDescription: "无法继续旧进度，已从头开始下载。",
+                errorDescription: String(localized: "无法继续旧进度，已从头开始下载。"),
                 atFront: true
             )
             enqueue(request, atFront: true)

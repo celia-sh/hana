@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct ToastMessage: Identifiable, Equatable {
@@ -43,7 +44,7 @@ struct AlertMessage: Identifiable {
     let message: String
 
     static func error(_ message: String) -> AlertMessage {
-        AlertMessage(title: "操作失败", message: message)
+        AlertMessage(title: String(localized: "操作失败"), message: message)
     }
 }
 

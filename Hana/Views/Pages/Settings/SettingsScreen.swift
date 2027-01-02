@@ -123,8 +123,17 @@ struct MobileSettingsScreen: View {
 extension View {
     /// Title (and back button on pushed pages) for a page in the macOS settings
     /// window. Does nothing on iOS.
-    @ViewBuilder
+    func macSettingsPageChrome(_ title: LocalizedStringKey, isSubpage: Bool = false) -> some View {
+        macSettingsPageChrome(title: Text(title), isSubpage: isSubpage)
+    }
+
+    @_disfavoredOverload
     func macSettingsPageChrome(_ title: String, isSubpage: Bool = false) -> some View {
+        macSettingsPageChrome(title: Text(verbatim: title), isSubpage: isSubpage)
+    }
+
+    @ViewBuilder
+    private func macSettingsPageChrome(title: Text, isSubpage: Bool) -> some View {
 #if os(macOS)
         modifier(MacSettingsPageChrome(title: title, isSubpage: isSubpage))
 #else

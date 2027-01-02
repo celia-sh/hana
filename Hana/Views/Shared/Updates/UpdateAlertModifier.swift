@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 extension View {
@@ -24,7 +25,7 @@ private struct UpdateAlertModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                update?.title ?? "发现新版本",
+                update?.title ?? String(localized: "发现新版本"),
                 isPresented: isPresented,
                 actions: {
                     Button(openButtonTitle) {

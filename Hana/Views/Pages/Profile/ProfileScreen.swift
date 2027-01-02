@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct ProfileScreen: View {
@@ -35,28 +36,28 @@ struct ProfileScreen: View {
             Section {
                 NavigationLink(value: Route.watchHistory) {
                     ProfileNavigationRow(
-                        title: "观看记录",
+                        title: String(localized: "观看记录"),
                         systemImage: "clock.arrow.circlepath"
                     )
                 }
 
                 NavigationLink(value: Route.watchLater) {
                     ProfileNavigationRow(
-                        title: "稍后观看",
+                        title: String(localized: "稍后观看"),
                         systemImage: "text.badge.plus"
                     )
                 }
 
                 NavigationLink(value: Route.playlists) {
                     ProfileNavigationRow(
-                        title: "播放清单",
+                        title: String(localized: "播放清单"),
                         systemImage: "list.bullet.rectangle"
                     )
                 }
 
                 NavigationLink(value: Route.downloads) {
                     ProfileNavigationRow(
-                        title: "已下载的视频",
+                        title: String(localized: "已下载的视频"),
                         systemImage: "arrow.down.circle"
                     )
                 }
@@ -87,25 +88,25 @@ struct ProfileScreen: View {
                 Form {
                     MacOSProfileNavigationLink(
                         route: .watchHistory,
-                        title: "观看记录",
+                        title: String(localized: "观看记录"),
                         systemImage: "clock.arrow.circlepath"
                     )
 
                     MacOSProfileNavigationLink(
                         route: .watchLater,
-                        title: "稍后观看",
+                        title: String(localized: "稍后观看"),
                         systemImage: "text.badge.plus"
                     )
 
                     MacOSProfileNavigationLink(
                         route: .playlists,
-                        title: "播放清单",
+                        title: String(localized: "播放清单"),
                         systemImage: "list.bullet.rectangle"
                     )
 
                     MacOSProfileNavigationLink(
                         route: .downloads,
-                        title: "已下载的视频",
+                        title: String(localized: "已下载的视频"),
                         systemImage: "arrow.down.circle"
                     )
 
@@ -144,8 +145,8 @@ struct ProfileScreen: View {
             } label: {
                 HStack {
                     ProfileAccountHeader(
-                        displayName: "未登录",
-                        subtitle: "登录后可同步订阅、收藏和账号列表",
+                        displayName: String(localized: "未登录"),
+                        subtitle: String(localized: "登录后可同步订阅、收藏和账号列表"),
                         avatarURL: nil
                     )
                     Text("登录")

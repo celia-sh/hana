@@ -211,7 +211,7 @@ private struct WatchHistoryRow: View {
         if item.progress > 1 {
             items.append(VideoMetadataItem(formatTime(item.progress), systemImage: "play.circle"))
         }
-        items.append(VideoMetadataItem(item.watchDate.hanaChineseDateTimeText))
+        items.append(VideoMetadataItem(item.watchDate.hanaDateTimeText))
         return items
     }
 

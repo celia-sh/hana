@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -110,7 +111,7 @@ struct DownloadSettingsScreen: View {
             try DownloadDirectoryPreference.saveExternalDirectory(url)
             try services.downloadClient.refreshExternalDirectoryAccess()
             refreshDownloadDirectoryName()
-            toastMessage = .success("已选择 \(url.lastPathComponent)")
+            toastMessage = .success(String(localized: "已选择 \(url.lastPathComponent)"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }
@@ -121,7 +122,7 @@ struct DownloadSettingsScreen: View {
         do {
             try services.downloadClient.refreshExternalDirectoryAccess()
             refreshDownloadDirectoryName()
-            toastMessage = .success("已改回应用目录")
+            toastMessage = .success(String(localized: "已改回应用目录"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }
@@ -139,8 +140,8 @@ struct DownloadSettingsScreen: View {
         do {
             let count = try services.downloadClient.exportDownloadsToExternalDirectory()
             toastMessage = count > 0
-                ? .success("已导出 \(count) 个文件")
-                : .info("应用目录中没有可导出的下载文件")
+                ? .success(String(localized: "已导出 \(count) 个文件"))
+                : .info(String(localized: "应用目录中没有可导出的下载文件"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }
@@ -150,8 +151,8 @@ struct DownloadSettingsScreen: View {
         do {
             let count = try services.downloadClient.importDownloadsFromExternalDirectory()
             toastMessage = count > 0
-                ? .success("已导入 \(count) 个文件")
-                : .info("外部目录中没有可导入的下载文件")
+                ? .success(String(localized: "已导入 \(count) 个文件"))
+                : .info(String(localized: "外部目录中没有可导入的下载文件"))
         } catch {
             alertMessage = .error(error.localizedDescription)
         }
@@ -159,9 +160,9 @@ struct DownloadSettingsScreen: View {
 
     private func refreshDownloadDirectoryName() {
         do {
-            downloadDirectoryName = try DownloadDirectoryPreference.resolvedExternalDirectory()?.lastPathComponent ?? "应用目录"
+            downloadDirectoryName = try DownloadDirectoryPreference.resolvedExternalDirectory()?.lastPathComponent ?? String(localized: "应用目录")
         } catch {
-            downloadDirectoryName = "需要重新选择"
+            downloadDirectoryName = String(localized: "需要重新选择")
             alertMessage = .error(error.localizedDescription)
         }
     }

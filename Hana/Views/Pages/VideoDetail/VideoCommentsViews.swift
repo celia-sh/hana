@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,15 +16,15 @@ enum CommentSort: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .latest:
-            "最新"
+            String(localized: "最新")
         case .earliest:
-            "最早"
+            String(localized: "最早")
         case .mostReplies:
-            "回复最多"
+            String(localized: "回复最多")
         case .mostLikes:
-            "赞最多"
+            String(localized: "赞最多")
         case .mostDislikes:
-            "踩最多"
+            String(localized: "踩最多")
         }
     }
 
@@ -272,12 +273,12 @@ struct CommentsSection: View {
     }
 
     private var commentCountText: String {
-        guard let page = currentCommentsPage else { return "加载中" }
+        guard let page = currentCommentsPage else { return String(localized: "加载中") }
         return page.hasMore ? "\(page.comments.count)+" : "\(page.comments.count)"
     }
 
     private var commentCountCaption: String {
-        currentCommentsPage == nil ? commentCountText : "\(commentCountText) 条评论"
+        currentCommentsPage == nil ? commentCountText : String(localized: "\(commentCountText) 条评论")
     }
 
     private var taskKey: String {
@@ -307,7 +308,7 @@ struct CommentsSection: View {
             // this one was cancelled with the old view.
             guard generation == loadGeneration else { return }
             if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+                state = .failed(String(localized: "需要 Cloudflare 验证"))
             } else {
                 state = .failed(error.localizedDescription)
             }
@@ -364,7 +365,7 @@ struct CommentsSection: View {
             return
         }
         guard let page else {
-            alertMessage = .error("评论还没有加载完成。")
+            alertMessage = .error(String(localized: "评论还没有加载完成。"))
             return
         }
         draftTarget = CommentDraftTarget(targetCode: targetCode, parent: parent, commentsPage: page)
@@ -376,7 +377,7 @@ struct CommentsSection: View {
             return
         }
         guard comment.reportableID != nil, comment.reportableType != nil else {
-            alertMessage = .error("这条评论无法举报。")
+            alertMessage = .error(String(localized: "这条评论无法举报。"))
             return
         }
         reportTarget = comment
@@ -400,7 +401,7 @@ struct CommentsSection: View {
             )
         }
         await loadComments()
-        toastMessage = .success(target.parent == nil ? "评论已发送" : "回复已发送")
+        toastMessage = .success(target.parent == nil ? String(localized: "评论已发送") : String(localized: "回复已发送"))
     }
 
     private func submitReport(_ reason: String, comment: Comment) async throws {
@@ -414,7 +415,7 @@ struct CommentsSection: View {
             redirectURL: redirectURL,
             csrfToken: page.csrfToken
         )
-        toastMessage = .success("举报已发送")
+        toastMessage = .success(String(localized: "举报已发送"))
     }
 
     private func toggleReaction(_ comment: Comment, page: CommentsPage, isPositive: Bool) {
@@ -429,7 +430,7 @@ struct CommentsSection: View {
             } catch {
                 updateComment(comment)
                 if services.siteSession.handle(error) {
-                    alertMessage = .error("需要 Cloudflare 验证")
+                    alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
                 } else {
                     alertMessage = .error(error.localizedDescription)
                 }
@@ -455,9 +456,9 @@ struct CommentDraftTarget: Identifiable {
 
     var title: String {
         if let parent {
-            "回复 \(parent.username)"
+            String(localized: "回复 \(parent.username)")
         } else {
-            "写评论"
+            String(localized: "写评论")
         }
     }
 }
@@ -542,7 +543,7 @@ struct CommentThreadView: View {
                 }
             }
         }
-        .hanaSheetChrome(title: "回复")
+        .hanaSheetChrome(title: String(localized: "回复"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 SheetActionButton(title: "关闭", systemImage: "xmark", role: .cancel) {
@@ -581,7 +582,7 @@ struct CommentThreadView: View {
             state = .loaded(CommentsPage(comments: page.comments, currentUserID: currentUserID, csrfToken: csrfToken))
         } catch {
             if services.siteSession.handle(error) {
-                state = .failed("需要 Cloudflare 验证")
+                state = .failed(String(localized: "需要 Cloudflare 验证"))
             } else {
                 state = .failed(error.localizedDescription)
             }
@@ -606,7 +607,7 @@ struct CommentThreadView: View {
             return
         }
         guard comment.reportableID != nil, comment.reportableType != nil else {
-            alertMessage = .error("这条评论无法举报。")
+            alertMessage = .error(String(localized: "这条评论无法举报。"))
             return
         }
         reportTarget = comment
@@ -617,7 +618,7 @@ struct CommentThreadView: View {
         guard let replyID else { throw NetworkError.invalidResponse }
         try await services.repository.postCommentReply(commentID: replyID, text: text, csrfToken: target.commentsPage.csrfToken)
         await loadReplies()
-        toastMessage = .success("回复已发送")
+        toastMessage = .success(String(localized: "回复已发送"))
     }
 
     private func submitReport(_ reason: String, comment: Comment) async throws {
@@ -631,7 +632,7 @@ struct CommentThreadView: View {
             redirectURL: redirectURL,
             csrfToken: csrfToken
         )
-        toastMessage = .success("举报已发送")
+        toastMessage = .success(String(localized: "举报已发送"))
     }
 
     private func toggleReaction(_ comment: Comment, page: CommentsPage, isPositive: Bool) {
@@ -645,7 +646,7 @@ struct CommentThreadView: View {
                 try await services.repository.setCommentLike(comment, isPositive: isPositive, csrfToken: page.csrfToken)
             } catch {
                 updateComment(comment)
-                alertMessage = .error(services.siteSession.handle(error) ? "需要 Cloudflare 验证" : error.localizedDescription)
+                alertMessage = .error(services.siteSession.handle(error) ? String(localized: "需要 Cloudflare 验证") : error.localizedDescription)
             }
         }
     }
@@ -681,7 +682,7 @@ struct CommentRow: View {
                     Text(comment.username)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
-                    Text(comment.date)
+                    Text(SiteDisplayText.relativeTime(comment.date))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
@@ -730,10 +731,10 @@ struct CommentReportReason: Identifiable, Hashable {
     var id: String { key }
 
     static let all: [CommentReportReason] = [
-        CommentReportReason(title: "煽动仇恨或恶意内容", key: "煽動仇恨或惡意內容"),
-        CommentReportReason(title: "暴力或令人反感的内容", key: "暴力或令人反感的內容"),
-        CommentReportReason(title: "广告内容或垃圾内容", key: "廣告內容或垃圾內容"),
-        CommentReportReason(title: "其他检举理由", key: "其他檢舉理由")
+        CommentReportReason(title: String(localized: "煽动仇恨或恶意内容"), key: "煽動仇恨或惡意內容"),
+        CommentReportReason(title: String(localized: "暴力或令人反感的内容"), key: "暴力或令人反感的內容"),
+        CommentReportReason(title: String(localized: "广告内容或垃圾内容"), key: "廣告內容或垃圾內容"),
+        CommentReportReason(title: String(localized: "其他检举理由"), key: "其他檢舉理由")
     ]
 }
 
@@ -770,7 +771,7 @@ struct CommentReportSheet: View {
                     }
                 }
             }
-            .hanaSheetChrome(title: "举报评论")
+            .hanaSheetChrome(title: String(localized: "举报评论"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetActionButton(title: "取消", systemImage: "xmark", role: .cancel) {

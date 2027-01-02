@@ -24,21 +24,21 @@ enum NetworkError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            "URL 无效"
+            String(localized: "URL 无效")
         case .invalidResponse:
-            "服务器响应无效"
+            String(localized: "服务器响应无效")
         case .authenticationFailed:
-            "登录失败，请检查账号和密码"
+            String(localized: "登录失败，请检查账号和密码")
         case .httpStatus(let statusCode, _):
             "HTTP \(statusCode)"
         case .cloudflareChallenge:
-            "需要 Cloudflare 验证"
+            String(localized: "需要 Cloudflare 验证")
         case .cloudflareVerificationCancelled:
-            "已取消站点验证"
+            String(localized: "已取消站点验证")
         case .cloudflareVerificationFailed:
-            "站点验证未生效，请重试或更换网络"
+            String(localized: "站点验证未生效，请重试或更换网络")
         case .invalidTextEncoding:
-            "页面编码解析失败"
+            String(localized: "页面编码解析失败")
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct DetailSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -19,10 +19,16 @@ struct DetailSection<Content: View>: View {
 
 struct FlowTags: View {
     let tags: [String]
+    var displayText: (String) -> String
     var routeForTag: ((String) -> Route?)?
 
-    init(tags: [String], routeForTag: ((String) -> Route?)? = nil) {
+    init(
+        tags: [String],
+        displayText: @escaping (String) -> String = { $0 },
+        routeForTag: ((String) -> Route?)? = nil
+    ) {
         self.tags = tags
+        self.displayText = displayText
         self.routeForTag = routeForTag
     }
 
@@ -54,7 +60,7 @@ struct FlowTags: View {
     }
 
     private func tagLabel(_ tag: String) -> some View {
-        Text(tag)
+        Text(displayText(tag))
             .font(.caption)
             .lineLimit(1)
             .truncationMode(.tail)
@@ -70,7 +76,7 @@ struct FlowTags: View {
 
     private func copyTagButton(_ tag: String) -> some View {
         Button {
-            Pasteboard.string = tag
+            Pasteboard.string = displayText(tag)
         } label: {
             Label("复制标签", systemImage: "doc.on.doc")
         }
@@ -103,7 +109,7 @@ struct VideoTagStrip: View {
                 }
 
                 if !isCollapsed {
-                    FlowTags(tags: tags) { tag in
+                    FlowTags(tags: tags, displayText: SearchOptionCatalog.displayLabel(forSiteLabel:)) { tag in
                         .search(SearchOptionCatalog.searchCriteria(forDetailTag: tag))
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))

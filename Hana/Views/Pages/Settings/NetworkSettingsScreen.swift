@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -35,7 +36,7 @@ struct NetworkSettingsScreen: View {
                 }
                 if let date = services.siteSession.lastCookieSyncAt {
                     LabeledContent {
-                        Text(date.hanaChineseDateTimeText)
+                        Text(date.hanaDateTimeText)
                     } label: {
                         Label("同步时间", systemImage: "clock.arrow.circlepath")
                     }
@@ -47,7 +48,7 @@ struct NetworkSettingsScreen: View {
                 }
                 if let date = services.siteSession.lastCloudflareVerifiedAt {
                     LabeledContent {
-                        Text(date.hanaChineseDateTimeText)
+                        Text(date.hanaDateTimeText)
                     } label: {
                         Label("验证时间", systemImage: "checkmark.shield")
                     }
@@ -188,11 +189,11 @@ struct NetworkSettingsScreen: View {
 
     private func applyNetworkSettings() async {
         guard !services.downloadClient.hasActiveDownloads else {
-            alertMessage = .error("有下载进行中，完成或取消后再应用网络设置")
+            alertMessage = .error(String(localized: "有下载进行中，完成或取消后再应用网络设置"))
             return
         }
         guard selectedProxyMode.requiresEndpoint == false || proxyPort > 0 else {
-            alertMessage = .error("代理端口无效")
+            alertMessage = .error(String(localized: "代理端口无效"))
             return
         }
 
@@ -200,7 +201,7 @@ struct NetworkSettingsScreen: View {
         defer { isApplyingNetworkSettings = false }
         await services.siteSession.invalidateCloudflareVerification()
         reloadServices(services.httpClient.baseURL)
-        toastMessage = .success("网络设置已应用")
+        toastMessage = .success(String(localized: "网络设置已应用"))
     }
 
     private func runLatencyTests() async {
@@ -249,7 +250,7 @@ struct NetworkSettingsScreen: View {
             return SiteLatencyResult(
                 url: url,
                 milliseconds: milliseconds,
-                status: statusCode.map { "HTTP \($0)" } ?? "响应有效",
+                status: statusCode.map { "HTTP \($0)" } ?? String(localized: "响应有效"),
                 isReachable: statusCode.map { (200..<500).contains($0) } ?? true
             )
         } catch {
@@ -266,24 +267,24 @@ struct NetworkSettingsScreen: View {
     private func applySiteBaseURL(_ value: String) {
         guard let normalized = SiteBaseURL.normalized(value),
               let url = URL(string: normalized) else {
-            alertMessage = .error("地址无效")
+            alertMessage = .error(String(localized: "地址无效"))
             return
         }
         if services.httpClient.baseURL.absoluteString == normalized {
             storedSiteBaseURL = normalized
             selectedBaseURL = normalized
-            toastMessage = .info("当前正在使用该地址")
+            toastMessage = .info(String(localized: "当前正在使用该地址"))
             return
         }
         guard !services.downloadClient.hasActiveDownloads else {
             selectedBaseURL = services.httpClient.baseURL.absoluteString
-            alertMessage = .error("有下载进行中，完成或取消后再切换站点")
+            alertMessage = .error(String(localized: "有下载进行中，完成或取消后再切换站点"))
             return
         }
         storedSiteBaseURL = normalized
         selectedBaseURL = normalized
         reloadServices(url)
-        toastMessage = .success("已切换到 \(url.host() ?? normalized)")
+        toastMessage = .success(String(localized: "已切换到 \(url.host() ?? normalized)"))
     }
 }
 

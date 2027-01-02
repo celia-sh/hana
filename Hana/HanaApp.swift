@@ -5,6 +5,7 @@
 //  Created by Kanscape on 2026/5/16.
 //
 
+import Foundation
 import SwiftUI
 import SwiftData
 #if canImport(AppKit) && os(macOS)
@@ -155,7 +156,7 @@ private final class SettingsWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "设置"
+        window.title = String(localized: "设置")
         window.titleVisibility = .visible
         window.titlebarAppearsTransparent = false
         window.isOpaque = true

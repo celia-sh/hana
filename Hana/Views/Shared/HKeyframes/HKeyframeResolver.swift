@@ -1,3 +1,4 @@
+import Foundation
 struct HKeyframeResolvedRecord {
     let videoCode: String
     let title: String
@@ -20,7 +21,7 @@ enum HKeyframeResolver {
             return HKeyframeResolvedRecord(
                 videoCode: shared.videoCode,
                 title: shared.title,
-                sourceTitle: "共享库 · \(shared.author ?? "未知作者")",
+                sourceTitle: String(localized: "共享库 · \(shared.author ?? String(localized: "未知作者"))"),
                 isShared: true,
                 keyframes: shared.entries
             )
@@ -30,7 +31,7 @@ enum HKeyframeResolver {
             return HKeyframeResolvedRecord(
                 videoCode: local.videoCode,
                 title: local.title,
-                sourceTitle: "本地记录",
+                sourceTitle: String(localized: "本地记录"),
                 isShared: false,
                 keyframes: local.keyframes
             )
@@ -40,7 +41,7 @@ enum HKeyframeResolver {
             return HKeyframeResolvedRecord(
                 videoCode: shared.videoCode,
                 title: shared.title,
-                sourceTitle: "共享库 · \(shared.author ?? "未知作者")",
+                sourceTitle: String(localized: "共享库 · \(shared.author ?? String(localized: "未知作者"))"),
                 isShared: true,
                 keyframes: shared.entries
             )

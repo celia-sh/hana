@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -52,14 +53,14 @@ struct LocalDataSettingsScreen: View {
 
             Section("数据管理") {
                 LocalDataDeletionButton(
-                    title: "删除观看历史",
+                    title: String(localized: "删除观看历史"),
                     systemImage: "clock.arrow.circlepath",
                     count: watchHistory.count,
                     target: .watchHistory,
                     pendingDeletion: $pendingDeletion
                 )
                 LocalDataDeletionButton(
-                    title: "删除搜索历史",
+                    title: String(localized: "删除搜索历史"),
                     systemImage: "magnifyingglass",
                     // Each search writes a record to both tables; count what the search tab lists.
                     count: advancedSearchHistory.count,
@@ -67,21 +68,21 @@ struct LocalDataSettingsScreen: View {
                     pendingDeletion: $pendingDeletion
                 )
                 LocalDataDeletionButton(
-                    title: "删除下载记录与文件",
+                    title: String(localized: "删除下载记录与文件"),
                     systemImage: "arrow.down.circle",
                     count: downloadQueue.count,
                     target: .downloads,
                     pendingDeletion: $pendingDeletion
                 )
                 LocalDataDeletionButton(
-                    title: "删除 HKeyframes",
+                    title: String(localized: "删除 HKeyframes"),
                     systemImage: "bookmark",
                     count: hKeyframeRecords.count,
                     target: .hKeyframes,
                     pendingDeletion: $pendingDeletion
                 )
                 LocalDataDeletionButton(
-                    title: "删除全部本地数据",
+                    title: String(localized: "删除全部本地数据"),
                     systemImage: "trash",
                     count: totalRecordCount,
                     target: .all,
@@ -109,7 +110,7 @@ struct LocalDataSettingsScreen: View {
             handleBackupImport(result)
         }
         .hanaDestructiveAlert(
-            pendingDeletion?.confirmationTitle ?? "删除数据",
+            pendingDeletion?.confirmationTitle ?? String(localized: "删除数据"),
             isPresented: deletionDialogBinding
         ) {
             if let pendingDeletion {
@@ -174,13 +175,13 @@ struct LocalDataSettingsScreen: View {
             try modelContext.save()
             pendingDeletion = nil
             if let downloadDeletionError {
-                let prefix = target == .all ? "其他本地数据已删除；" : ""
+                let prefix = target == .all ? String(localized: "其他本地数据已删除；") : ""
                 let message =
-                    "\(prefix)部分下载文件未能删除，相关下载记录已保留："
+                    String(localized: "\(prefix)部分下载文件未能删除，相关下载记录已保留：")
                     + downloadDeletionError.localizedDescription
                 alertMessage = .error(message)
             } else {
-                toastMessage = .success("\(target.title)已删除")
+                toastMessage = .success(String(localized: "\(target.title)已删除"))
             }
         } catch {
             alertMessage = .error(error.localizedDescription)
@@ -208,7 +209,7 @@ struct LocalDataSettingsScreen: View {
         exportDocument = nil
         switch result {
         case .success:
-            toastMessage = .success("备份已导出")
+            toastMessage = .success(String(localized: "备份已导出"))
         case .failure(let error) where isUserCancellation(error):
             break
         case .failure(let error):
@@ -300,37 +301,37 @@ enum LocalDataDeletionTarget: Identifiable, Equatable {
     var title: String {
         switch self {
         case .watchHistory:
-            "观看历史"
+            String(localized: "观看历史")
         case .searchHistory:
-            "搜索历史"
+            String(localized: "搜索历史")
         case .downloads:
-            "下载记录与文件"
+            String(localized: "下载记录与文件")
         case .hKeyframes:
             "HKeyframes"
         case .all:
-            "全部本地数据"
+            String(localized: "全部本地数据")
         }
     }
 
     var confirmationTitle: String {
-        "确认删除\(title)"
+        String(localized: "确认删除\(title)")
     }
 
     var confirmationMessage: String {
         switch self {
         case .downloads:
-            "会删除下载记录，并尝试删除本地视频文件。"
+            String(localized: "会删除下载记录，并尝试删除本地视频文件。")
         case .hKeyframes:
-            "会删除本机保存的 HKeyframes。"
+            String(localized: "会删除本机保存的 HKeyframes。")
         case .all:
-            "会删除观看历史、搜索历史、下载记录、HKeyframes，并尝试删除本地视频文件。"
+            String(localized: "会删除观看历史、搜索历史、下载记录、HKeyframes，并尝试删除本地视频文件。")
         default:
-            "该操作只影响本机保存的数据。"
+            String(localized: "该操作只影响本机保存的数据。")
         }
     }
 
     var actionTitle: String {
-        "删除\(title)"
+        String(localized: "删除\(title)")
     }
 }
 

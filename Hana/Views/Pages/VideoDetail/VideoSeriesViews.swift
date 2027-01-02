@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -110,34 +111,42 @@ private struct VideoSeriesCard: View {
       items.append(VideoMetadataItem(duration, systemImage: "clock"))
     }
     if let views = video.views {
-      items.append(VideoMetadataItem(views, systemImage: "eye"))
+      items.append(VideoMetadataItem(SiteDisplayText.views(views), systemImage: "eye"))
     }
     return items
   }
 
   private var attributionText: String? {
-    joinedMetadata([video.author, video.category])
+    joinedMetadata([video.author, displayCategory])
   }
 
   private var detailText: String? {
-    joinedMetadata([video.rating, video.uploadTime])
+    joinedMetadata([video.rating, displayUploadTime])
+  }
+
+  private var displayCategory: String? {
+    video.category.map { SearchOptionCatalog.displayLabel(forSiteLabel: $0) }
+  }
+
+  private var displayUploadTime: String? {
+    video.uploadTime.map { SiteDisplayText.relativeTime($0) }
   }
 
   private var accessibilityValue: String {
     var values = [String]()
     if video.isCurrent {
-      values.append("当前播放")
+      values.append(String(localized: "当前播放"))
     }
     values.append(
       contentsOf: [
         video.duration,
-        video.views,
+        video.views.map { SiteDisplayText.views($0) },
         video.rating,
         video.author,
-        video.category,
-        video.uploadTime,
+        displayCategory,
+        displayUploadTime,
       ].compactMap { $0 })
-    return values.joined(separator: "，")
+    return values.joined(separator: String(localized: "，", comment: "Separator between spoken values"))
   }
 
   private func joinedMetadata(_ values: [String?]) -> String? {

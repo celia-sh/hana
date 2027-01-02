@@ -158,7 +158,7 @@ nonisolated struct DownloadTaskStateStore {
         task.expectedByteCount = expectedByteCount > 0 ? expectedByteCount : nil
         task.progress = progress(downloaded: fileOffset, expected: task.expectedByteCount) ?? task.progress
         task.errorDescription = fileOffset == 0 && previousDownloadedByteCount > 0
-            ? "服务器不支持继续旧进度，已从头开始下载。"
+            ? String(localized: "服务器不支持继续旧进度，已从头开始下载。")
             : nil
         task.updatedAt = .now
         replace(task, in: &tasks)
@@ -186,7 +186,7 @@ nonisolated struct DownloadTaskStateStore {
         }
         task.localFileURLString = nil
         task.errorDescription = resumeData == nil
-            ? "服务器未提供可恢复数据，再次开始会从头下载。"
+            ? String(localized: "服务器未提供可恢复数据，再次开始会从头下载。")
             : nil
         task.updatedAt = .now
         task.completedAt = nil
@@ -217,7 +217,7 @@ nonisolated struct DownloadTaskStateStore {
         task.createdFromResumeData = nil
         task.localFileURLString = nil
         task.errorDescription = resumeData == nil
-            ? "\(errorDescription)\n再次开始会从头下载。"
+            ? String(localized: "\(errorDescription)\n再次开始会从头下载。")
             : errorDescription
         task.updatedAt = .now
         task.completedAt = nil

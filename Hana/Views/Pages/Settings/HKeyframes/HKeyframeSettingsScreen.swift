@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 import SwiftUI
 
@@ -46,7 +47,7 @@ struct HKeyframeSettingsScreen: View {
                 }
                 NavigationLink {
                     SharedHKeyframeLibraryScreen()
-                        .macSettingsPageChrome("共享 HKeyframes", isSubpage: true)
+                        .macSettingsPageChrome(String(localized: "共享 HKeyframes"), isSubpage: true)
                 } label: {
                     Label("浏览共享库", systemImage: "books.vertical")
                 }
@@ -55,7 +56,7 @@ struct HKeyframeSettingsScreen: View {
             Section("本地管理") {
                 NavigationLink {
                     HKeyframeManagementScreen()
-                        .macSettingsPageChrome("本地 HKeyframes", isSubpage: true)
+                        .macSettingsPageChrome(String(localized: "本地 HKeyframes"), isSubpage: true)
                 } label: {
                     Label("管理本地 HKeyframes", systemImage: "list.bullet.rectangle")
                 }
@@ -88,7 +89,7 @@ private struct SharedHKeyframeLibraryScreen: View {
 
     private var groups: [SharedHKeyframeGroup] {
         Dictionary(grouping: records) { record in
-            record.group?.nilIfEmpty ?? "未分组"
+            record.group?.nilIfEmpty ?? String(localized: "未分组")
         }
         .map { title, records in
             SharedHKeyframeGroup(

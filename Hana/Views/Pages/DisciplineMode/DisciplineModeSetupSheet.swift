@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct DisciplineModeSetupSheet: View {
@@ -24,7 +25,7 @@ struct DisciplineModeSetupSheet: View {
                     activeConfigurationSection
                 }
             }
-            .hanaSheetChrome(title: "自律模式")
+            .hanaSheetChrome(title: String(localized: "自律模式"))
             .disciplineModeNavigationTitleStyle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -97,7 +98,7 @@ struct DisciplineModeSetupSheet: View {
         switch draftMode {
         case .weekly:
             Section("星期") {
-                LabeledContent("循环周期", value: "7 天")
+                LabeledContent("循环周期", value: String(localized: "\(DisciplineModeWeeklyConfiguration.cycleLengthDays) 天"))
                 DisciplineModeAllowedDaysGrid(
                     cycleLengthDays: DisciplineModeWeeklyConfiguration.cycleLengthDays,
                     allowedDayNumbers: $weeklyAllowedWeekdayNumbers,
@@ -113,7 +114,7 @@ struct DisciplineModeSetupSheet: View {
         case .recurring:
             Section("周期") {
                 Stepper(value: $cycleLengthDays, in: 2...30) {
-                    LabeledContent("循环周期", value: "\(cycleLengthDays) 天")
+                    LabeledContent("循环周期", value: String(localized: "\(cycleLengthDays) 天"))
                 }
                 DisciplineModeAllowedDaysGrid(
                     cycleLengthDays: cycleLengthDays,
@@ -173,7 +174,7 @@ struct DisciplineModeSetupSheet: View {
     private var weekdayAccessibilityLabels: [Int: String] {
         Dictionary(
             uniqueKeysWithValues: (1...DisciplineModeWeeklyConfiguration.cycleLengthDays).map { weekdayNumber in
-                (weekdayNumber, "星期\(DisciplineModeFormatting.weekdayShortText(for: weekdayNumber))")
+                (weekdayNumber, DisciplineModeFormatting.weekdayFullText(for: weekdayNumber))
             }
         )
     }
@@ -206,13 +207,13 @@ struct DisciplineModeSetupSheet: View {
         switch draftMode {
         case .weekly:
             let weekdays = DisciplineModeFormatting.weekdayListText(for: weeklyAllowedWeekdayNumbers)
-            return "按星期\n允许使用：\(weekdays)。\n其它日期无法进入。"
+            return String(localized: "按星期\n允许使用：\(weekdays)。\n其它日期无法进入。")
         case .recurring:
-            let days = recurringAllowedDayNumbers.sorted().map { "第 \($0) 天" }.joined(separator: "、")
-            return "\(cycleLengthDays) 天循环\n允许使用：\(days)。\n其它日期无法进入。"
+            let days = recurringAllowedDayNumbers.sorted().map { String(localized: "第 \($0) 天") }.joined(separator: DisciplineModeFormatting.listSeparator)
+            return String(localized: "\(cycleLengthDays) 天循环\n允许使用：\(days)。\n其它日期无法进入。")
         case .single:
             let until = Date.now.addingTimeInterval(singleDuration.totalSeconds)
-            return "将锁定至 \(DisciplineModeFormatting.chineseDateTimeText(for: until))。"
+            return String(localized: "将锁定至 \(DisciplineModeFormatting.dateTimeText(for: until))。")
         }
     }
 
@@ -222,18 +223,18 @@ struct DisciplineModeSetupSheet: View {
 
     private var activeConfigurationText: String {
         guard let configuration = disciplineModeStore.configuration else {
-            return "暂无配置。"
+            return String(localized: "暂无配置。")
         }
 
         switch configuration.mode {
         case .single(let until):
-            return "单次锁定至 \(DisciplineModeFormatting.chineseDateTimeText(for: until))。"
+            return String(localized: "单次锁定至 \(DisciplineModeFormatting.dateTimeText(for: until))。")
         case .weekly(let weekly):
             let weekdays = DisciplineModeFormatting.weekdayListText(for: weekly.allowedWeekdayNumbers)
-            return "每周；允许使用：\(weekdays)。"
+            return String(localized: "每周；允许使用：\(weekdays)。")
         case .recurring(let recurring):
-            let days = recurring.allowedDayNumbers.sorted().map { "第 \($0) 天" }.joined(separator: "、")
-            return "\(recurring.cycleLengthDays) 天循环；允许使用：\(days)。"
+            let days = recurring.allowedDayNumbers.sorted().map { String(localized: "第 \($0) 天") }.joined(separator: DisciplineModeFormatting.listSeparator)
+            return String(localized: "\(recurring.cycleLengthDays) 天循环；允许使用：\(days)。")
         }
     }
 

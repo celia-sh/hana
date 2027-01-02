@@ -50,4 +50,57 @@ struct SearchContractTests {
                 .compactMap(\.value) == ["丸子頭", "哥德"]
         )
     }
+
+    @Test("release date filter sends the site's label whatever the UI language")
+    func releaseDateRequestValue() {
+        func dateValue(year: Int, month: Int?) -> String? {
+            SiteEndpoint.search(criteria: SearchCriteria(releaseYear: year, releaseMonth: month))
+                .queryItems.first { $0.name == "date" }?.value
+        }
+        #expect(dateValue(year: 2024, month: 5) == "2024 年 5 月")
+        #expect(dateValue(year: 2024, month: nil) == "2024 年")
+    }
+}
+
+struct SiteDisplayTextTests {
+    // Strings as the site showed them on 2027-01-02.
+    @Test("view counts follow the UI language")
+    func viewCounts() {
+        #expect(SiteDisplayText.views("22.7万次", in: .english) == "227K views")
+        #expect(SiteDisplayText.views("220.3万次", in: .english) == "2.2M views")
+        #expect(SiteDisplayText.views("5501次", in: .english) == "5.5K views")
+        #expect(SiteDisplayText.views("1次", in: .english) == "1 view")
+        #expect(SiteDisplayText.views("22.7萬次", in: .simplifiedChinese) == "22.7万次")
+        #expect(SiteDisplayText.views("22.7万次", in: .traditionalChinese) == "22.7萬次")
+        #expect(SiteDisplayText.views("unknown", in: .english) == "unknown")
+    }
+
+    @Test("relative times follow the UI language")
+    func relativeTimes() {
+        #expect(SiteDisplayText.relativeTime("2個月前", in: .english) == "2 months ago")
+        #expect(SiteDisplayText.relativeTime("1個月前", in: .english) == "1 month ago")
+        #expect(SiteDisplayText.relativeTime("3天前", in: .english) == "3 days ago")
+        #expect(SiteDisplayText.relativeTime("2個月前", in: .simplifiedChinese) == "2个月前")
+        #expect(SiteDisplayText.relativeTime("5分钟前", in: .traditionalChinese) == "5分鐘前")
+        #expect(SiteDisplayText.relativeTime("2026-10-03", in: .english) == "2026-10-03")
+    }
+
+    @Test("banner metadata rewrites each part and keeps the author")
+    func bannerLine() {
+        #expect(
+            SiteDisplayText.metadataLine("MaTen • 29.2万次觀看 • 2個月前", in: .english)
+                == "MaTen • 292K views • 2 months ago"
+        )
+        #expect(
+            SiteDisplayText.metadataLine("MaTen • 29.2万次觀看 • 2個月前", in: .simplifiedChinese)
+                == "MaTen • 29.2万次观看 • 2个月前"
+        )
+    }
+
+    @Test("video tags in either Chinese show the same title; unknown tags stay")
+    func tagLabels() {
+        #expect(SearchOptionCatalog.displayLabel(forSiteLabel: "裏番") == SearchOptionCatalog.displayLabel(forSiteLabel: "里番"))
+        #expect(SearchOptionCatalog.displayLabel(forSiteLabel: "丸子頭") == SearchOptionCatalog.displayLabel(forSiteLabel: "丸子头"))
+        #expect(SearchOptionCatalog.displayLabel(forSiteLabel: "不存在的标签") == "不存在的标签")
+    }
 }

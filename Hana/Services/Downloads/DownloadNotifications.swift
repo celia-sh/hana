@@ -17,8 +17,8 @@ enum DownloadNotifications {
         }
 
         let content = UNMutableNotificationContent()
-        content.title = "下载完成"
-        content.body = "\(request.title) \(request.quality) 已保存"
+        content.title = String(localized: "下载完成")
+        content.body = String(localized: "\(request.title) \(request.quality) 已保存")
         if let byteCount = file.byteCount {
             content.subtitle = ByteCountFormatStyle().format(byteCount)
         }

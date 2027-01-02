@@ -1,15 +1,24 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
 #if os(macOS)
-enum MacOSSearchFilterPane: String, CaseIterable, Identifiable {
-    case basic = "基础"
-    case tags = "标签"
-    case brands = "厂商"
+enum MacOSSearchFilterPane: CaseIterable, Identifiable {
+    case basic
+    case tags
+    case brands
 
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .basic: String(localized: "基础")
+        case .tags: String(localized: "标签")
+        case .brands: String(localized: "厂商")
+        }
+    }
 }
 
 struct MacOSSearchFilterPopover: View {
@@ -72,7 +81,7 @@ struct MacOSSearchFilterPopover: View {
         case .brands:
             count = draft.brands.count
         }
-        return count > 0 ? "\(pane.rawValue) \(count)" : pane.rawValue
+        return count > 0 ? "\(pane.title) \(count)" : pane.title
     }
 
     @ViewBuilder
@@ -88,13 +97,13 @@ struct MacOSSearchFilterPopover: View {
             )
         case .tags:
             MacOSSearchOptionPane(
-                title: "标签",
+                title: String(localized: "标签"),
                 sections: SearchOptionCatalog.tagSections,
                 selectedValues: $draft.tags
             )
         case .brands:
             MacOSSearchOptionPane(
-                title: "厂商",
+                title: String(localized: "厂商"),
                 sections: SearchOptionCatalog.brandSections,
                 selectedValues: $draft.brands
             )
@@ -212,7 +221,7 @@ struct MacOSSearchBasicFilterPane: View {
                 Picker("月份", selection: releaseMonthSelection) {
                     Text("全年").tag(0)
                     ForEach(1...12, id: \.self) { month in
-                        Text("\(month) 月").tag(month)
+                        Text(Calendar.current.shortStandaloneMonthSymbols[month - 1]).tag(month)
                     }
                 }
 
@@ -284,7 +293,7 @@ struct MacOSSearchOptionPane: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if !selectedValues.isEmpty {
-                        optionGroup("已选择") {
+                        optionGroup(Text("已选择")) {
                             ForEach(selectedValues, id: \.self) { value in
                                 MacOSSearchOptionChip(title: displayTitle(for: value), isSelected: true) {
                                     remove(value)
@@ -299,7 +308,7 @@ struct MacOSSearchOptionPane: View {
                         ContentUnavailableView(emptyOptionsTitle, systemImage: "magnifyingglass")
                     } else {
                         ForEach(displayedSections) { section in
-                            optionGroup(sections.count > 1 ? section.title : nil) {
+                            optionGroup(sections.count > 1 ? Text(section.title) : nil) {
                                 ForEach(section.options) { option in
                                     MacOSSearchOptionChip(title: option.title, isSelected: false) {
                                         toggle(option)
@@ -315,10 +324,10 @@ struct MacOSSearchOptionPane: View {
         }
     }
 
-    private func optionGroup<Chips: View>(_ title: String?, @ViewBuilder chips: () -> Chips) -> some View {
+    private func optionGroup<Chips: View>(_ title: Text?, @ViewBuilder chips: () -> Chips) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title)
+                title
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -329,7 +338,7 @@ struct MacOSSearchOptionPane: View {
     }
 
     private var emptyOptionsTitle: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "所有选项都已选择" : "没有匹配选项"
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "所有选项都已选择") : String(localized: "没有匹配选项")
     }
 
     private func toggle(_ option: SearchOption) {
@@ -347,10 +356,7 @@ struct MacOSSearchOptionPane: View {
     }
 
     private func displayTitle(for value: String) -> String {
-        sections.lazy
-            .flatMap(\.options)
-            .first { $0.value == value }?
-            .title ?? value
+        SearchOptionCatalog.title(for: value, in: sections)
     }
 
     private func normalized(_ values: [String]) -> [String] {

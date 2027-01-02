@@ -3,7 +3,7 @@ import SwiftUI
 /// A toolbar action that always carries both a title and a symbol, so the system can
 /// pick the right representation (icon in bars, title in overflow menus and vertical bars).
 struct ToolbarIconButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var role: ButtonRole? = nil
     let action: () -> Void
@@ -16,7 +16,7 @@ struct ToolbarIconButton: View {
 /// A sheet's cancel / confirm / destructive action. iOS shows the symbol in the sheet's
 /// bar; macOS shows a titled push button, which is what macOS sheets use.
 struct SheetActionButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var role: ButtonRole? = nil
     var isWorking = false

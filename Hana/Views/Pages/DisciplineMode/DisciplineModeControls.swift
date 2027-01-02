@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 enum DisciplineModeDraftMode: String, CaseIterable, Identifiable {
@@ -10,11 +11,11 @@ enum DisciplineModeDraftMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .weekly:
-            "按星期"
+            String(localized: "按星期")
         case .recurring:
-            "按周期"
+            String(localized: "按周期")
         case .single:
-            "仅单次"
+            String(localized: "仅单次")
         }
     }
 }
@@ -60,7 +61,7 @@ struct DisciplineModeAllowedDaysGrid: View {
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(accessibilityLabels[day] ?? "第 \(day) 天")
+                .accessibilityLabel(accessibilityLabels[day] ?? String(localized: "第 \(day) 天"))
                 .accessibilityAddTraits(isAllowed ? .isSelected : [])
             }
         }

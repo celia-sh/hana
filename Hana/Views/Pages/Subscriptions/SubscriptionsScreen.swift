@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -23,9 +24,9 @@ struct SubscriptionsScreen: View {
                 content
             } else {
                 LoginRequiredView(
-                    title: "需要登录",
-                    message: "登录后可查看订阅的作者和更新。",
-                    actionTitle: "登录站点",
+                    title: String(localized: "需要登录"),
+                    message: String(localized: "登录后可查看订阅的作者和更新。"),
+                    actionTitle: String(localized: "登录站点"),
                     action: openLogin
                 )
             }
@@ -267,10 +268,10 @@ struct SubscriptionsScreen: View {
                 maxPage: page.maxPage
             ))
             selectedArtistIDs.subtract(removedIDs)
-            toastMessage = .success("已取消 \(removedIDs.count) 个订阅")
+            toastMessage = .success(String(localized: "已取消 \(removedIDs.count) 个订阅"))
         } catch {
             if services.siteSession.handle(error) {
-                alertMessage = .error("需要 Cloudflare 验证")
+                alertMessage = .error(String(localized: "需要 Cloudflare 验证"))
             } else {
                 alertMessage = .error(error.localizedDescription)
             }
@@ -299,7 +300,7 @@ struct SubscriptionsScreen: View {
             return (subscription.userID, subscription.artistID, video.csrfToken ?? pageCSRFToken)
         }
 
-        throw ParseError.missingRequiredField("\(artist.name) 的订阅表单")
+        throw ParseError.missingRequiredField(String(localized: "\(artist.name) 的订阅表单"))
     }
 
     private func loadSubscriptions(page: Int, append: Bool) async {

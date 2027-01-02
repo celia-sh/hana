@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -44,42 +45,42 @@ enum SettingsCategory {
     var title: String {
         switch self {
         case .general:
-            "常规"
+            String(localized: "常规")
         case .playback:
-            "播放"
+            String(localized: "settings.playback", defaultValue: "播放")
         case .hKeyframes:
             "HKeyframes"
         case .downloads:
-            "下载"
+            String(localized: "下载")
         case .appearance:
-            "外观"
+            String(localized: "外观")
         case .network:
-            "网络与站点"
+            String(localized: "网络与站点")
         case .localData:
-            "本地数据"
+            String(localized: "本地数据")
         case .about:
-            "关于"
+            String(localized: "关于")
         }
     }
 
     var description: String {
         switch self {
         case .general:
-            "主题、色彩和演示模式"
+            String(localized: "主题、色彩和演示模式")
         case .playback:
-            "清晰度、字幕、手势和播放记录"
+            String(localized: "清晰度、字幕、手势和播放记录")
         case .hKeyframes:
-            "播放提醒、共享关键帧和本地管理"
+            String(localized: "播放提醒、共享关键帧和本地管理")
         case .downloads:
-            "下载质量、并发、网络提醒和目录"
+            String(localized: "下载质量、并发、网络提醒和目录")
         case .appearance:
-            "跟随系统，或固定浅色、深色"
+            String(localized: "跟随系统，或固定浅色、深色")
         case .network:
-            "站点地址、代理、测速和验证"
+            String(localized: "站点地址、代理、测速和验证")
         case .localData:
-            "查看数量，删除本机保存的记录"
+            String(localized: "查看数量，删除本机保存的记录")
         case .about:
-            "版本、更新检查和项目页面"
+            String(localized: "版本、更新检查和项目页面")
         }
     }
 

@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -66,13 +67,13 @@ private struct SettingsAppInfo {
 
         return SettingsAppInfo(
             name: name,
-            versionText: displayVersion.isEmpty ? "版本未知" : displayVersion,
+            versionText: displayVersion.isEmpty ? String(localized: "版本未知") : displayVersion,
             icon: primaryIcon(in: bundle)
         )
     }
 
     static var displayVersionText: String {
-        current.versionText == "版本未知" ? "" : current.versionText
+        current.versionText == String(localized: "版本未知") ? "" : current.versionText
     }
 
     private static func primaryIcon(in bundle: Bundle) -> SettingsPlatformImage? {
