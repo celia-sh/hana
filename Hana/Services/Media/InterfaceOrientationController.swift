@@ -15,58 +15,93 @@ import UIKit
 ///   has finished turns the interface.
 /// - Narrowing the supported orientations alone doesn't turn it.
 ///
-/// Only full-screen, fixed-size iPhone scenes are turned, and never on a phone
-/// with a hinge (the iPhone Duo). A resizable scene (iPad, the Duo's inner
-/// screen) ignores supported orientations. On the Duo, a request made on the
-/// cover screen is replayed after the next unfold and pins the inner screen
-/// sideways (seen 2026-12-31: full screen on the cover, back, unfold; also
-/// blurbery/vivid's docs/app-design.md, "iPhone Duo > Orientation"). Clearing the
-/// preference with an empty mask afterwards did not stop it, so the Duo gets no
-/// request at all; AVKit's full screen still turns with the device there when
-/// the orientation lock is off.
+/// Only full-screen, fixed-size iPhone scenes are turned, and never on the
+/// iPhone Duo. A resizable scene (iPad, the Duo's inner screen) ignores
+/// supported orientations. On the Duo, a request made on the cover screen is
+/// replayed after the next unfold and pins the inner screen sideways (seen
+/// 2026-12-31: full screen on the cover, back, unfold). Clearing the preference
+/// with an empty mask afterwards did not stop it, so the Duo gets no request at
+/// all; AVKit's full screen still turns with the device there when the
+/// orientation lock is off.
 @MainActor
 enum InterfaceOrientationController {
     private static let normalMask: UIInterfaceOrientationMask =
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
     private static var currentMask = normalMask
-    private static var holdsLandscape = false
-    private static var deviceHasHinge = false
+    private static var hasTurnedToLandscape = false
+    private static var task: Task<Void, Never>?
+
+    /// By model, not `UIHingeInteraction`: on a device, iPhones that don't fold
+    /// can report a hinge too (seen on iOS 27.3.1), and then stopped turning.
+    private static let isFoldable: Bool = {
+        var model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]
+        if model == nil {
+            var info = utsname()
+            uname(&info)
+            model = withUnsafeBytes(of: &info.machine) { bytes in
+                String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+            }
+        }
+        return model == "iPhone19,4"
+    }()
 
     static var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         currentMask
     }
 
-    /// Call with a view that will be in a window before full screen can start.
-    static func watchForHinge(on view: UIView) {
-        guard #available(iOS 27.1, *), !deviceHasHinge else { return }
-        view.addInteraction(UIHingeInteraction { _, update in
-            if update.hinge != nil { deviceHasHinge = true }
-        })
-    }
-
-    /// Call once AVKit's full-screen presentation has finished and the video's
-    /// size is known.
-    static func videoFullscreenDidBegin(videoSize: CGSize) {
-        guard FullscreenOrientationRule.turnsToLandscape(videoSize: videoSize) else { return }
-        let scene = foregroundScene
-        guard let scene, canTurn(scene) else { return }
-        holdsLandscape = true
-        turn(scene, to: .landscape)
+    /// Call once AVKit's full-screen presentation has finished. Keeps the
+    /// interface matching the video until full screen ends: the size stays zero
+    /// until the video has loaded, however long that takes, and a request can be
+    /// refused or overtaken by an earlier one that is still being carried out.
+    static func videoFullscreenDidBegin(videoSize: @escaping @MainActor () -> CGSize) {
+        task?.cancel()
+        task = Task {
+            var lastKnownSize = CGSize.zero
+            while !Task.isCancelled {
+                let size = videoSize()
+                // Zero again while the item is being replaced.
+                if size != .zero { lastKnownSize = size }
+                turnIfNeeded(toLandscape: FullscreenOrientationRule.turnsToLandscape(videoSize: lastKnownSize))
+                try? await Task.sleep(for: checkInterval)
+            }
+        }
     }
 
     /// Call once AVKit's full-screen dismissal has finished.
     static func videoFullscreenDidEnd() {
-        guard holdsLandscape else { return }
-        holdsLandscape = false
-        let scene = foregroundScene
-        guard let scene, canTurn(scene) else {
-            // The scene moved to one that ignores orientation (the Duo was
-            // unfolded during playback): only drop the landscape mask.
-            currentMask = normalMask
-            setNeedsUpdateOfSupportedInterfaceOrientations(in: scene)
-            return
+        task?.cancel()
+        task = Task {
+            // Until it has stayed upright for a second, not just once.
+            var uprightChecks = 0
+            while !Task.isCancelled, hasTurnedToLandscape {
+                uprightChecks = turnIfNeeded(toLandscape: false) ? uprightChecks + 1 : 0
+                if uprightChecks == 5 {
+                    hasTurnedToLandscape = false
+                    return
+                }
+                try? await Task.sleep(for: checkInterval)
+            }
         }
-        turn(scene, to: normalMask)
+    }
+
+    private static let checkInterval = Duration.milliseconds(200)
+
+    /// Returns whether the interface already has the wanted orientation. With no
+    /// active scene (Control Center is down, the app is in the background) there
+    /// is nothing to ask, and the next check tries again.
+    @discardableResult
+    private static func turnIfNeeded(toLandscape landscape: Bool) -> Bool {
+        guard let scene = foregroundScene else { return false }
+        // Whatever was turned is always turned back; what never was (iPad, the
+        // Duo) is left alone.
+        guard landscape ? canTurnToLandscape(scene) : hasTurnedToLandscape else { return true }
+        let mask = landscape ? .landscape : normalMask
+        if currentMask == mask, scene.effectiveGeometry.interfaceOrientation.isLandscape == landscape {
+            return true
+        }
+        if landscape { hasTurnedToLandscape = true }
+        turn(scene, to: mask)
+        return false
     }
 
     /// AVKit's views aren't reliably in a window around its full-screen
@@ -78,11 +113,12 @@ enum InterfaceOrientationController {
             .first { $0.activationState == .foregroundActive }
     }
 
-    private static func canTurn(_ scene: UIWindowScene) -> Bool {
+    private static func canTurnToLandscape(_ scene: UIWindowScene) -> Bool {
         UIDevice.current.userInterfaceIdiom == .phone
-            && !deviceHasHinge
+            && !isFoldable
             && scene.sizeRestrictions == nil
-            && scene.traitCollection.horizontalSizeClass == .compact
+            // The largest iPhones are regular width once they are in landscape.
+            && (currentMask == .landscape || scene.traitCollection.horizontalSizeClass == .compact)
     }
 
     private static func turn(_ scene: UIWindowScene, to mask: UIInterfaceOrientationMask) {
