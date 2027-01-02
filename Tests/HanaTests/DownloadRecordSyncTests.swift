@@ -155,10 +155,79 @@ struct DownloadRecordSyncTests {
         #expect(oldRecord.mediaURLString == newRequest.mediaURL.absoluteString)
     }
 
-    private func request(id: String) -> DownloadRequest {
+    @Test("adding a download again replaces the old record and its task, unless the address is the same")
+    func replacingRecordRemovesItsTask() async throws {
+        let environment = try makeEnvironment()
+        defer { environment.cleanup() }
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let oldRequest = request(id: "old-address", videoCode: "shared")
+        let keptRequest = request(id: "same-address", videoCode: "kept")
+        for request in [oldRequest, keptRequest] {
+            _ = try store.markQueued(request: request, sessionIdentifier: "test")
+            _ = try store.markPaused(requestID: request.id, resumeData: Data([1]))
+        }
+        await environment.client.restoreBackgroundTasks()
+        let context = environment.container.mainContext
+        context.insert(makeRecord(id: oldRequest.id, request: oldRequest))
+        context.insert(makeRecord(id: keptRequest.id, request: keptRequest))
+        try context.save()
+
+        let newRecord = makeRecord(id: "new-address", request: request(id: "new-address", videoCode: "shared"))
+        DownloadRecordSynchronizer.replaceRecords(
+            with: newRecord,
+            downloadClient: environment.client,
+            modelContext: context
+        )
+        DownloadRecordSynchronizer.replaceRecords(
+            with: makeRecord(id: keptRequest.id, request: keptRequest),
+            downloadClient: environment.client,
+            modelContext: context
+        )
+
+        let ids = Set(try context.fetch(FetchDescriptor<DownloadQueueRecord>()).map(\.id))
+        #expect(ids == ["new-address", keptRequest.id])
+        #expect(environment.client.persistedTask(id: oldRequest.id) == nil)
+        #expect(try store.task(id: oldRequest.id) == nil)
+        #expect(environment.client.persistedTask(id: keptRequest.id)?.resumeData == Data([1]))
+    }
+
+    @Test("of two tasks left for one video and quality, the newer one keeps the record", arguments: [false, true])
+    func leftoverTaskDoesNotTakeOverRecord(recordHasNewerTask: Bool) async throws {
+        let environment = try makeEnvironment()
+        defer { environment.cleanup() }
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let older = request(id: "older", videoCode: "shared")
+        let newer = request(id: "newer", videoCode: "shared")
+        for request in [older, newer] {
+            _ = try store.markQueued(request: request, sessionIdentifier: "test")
+            _ = try store.markPaused(requestID: request.id, resumeData: Data([1]))
+            try await Task.sleep(for: .milliseconds(1100)) // dates in tasks.json keep whole seconds
+        }
+        await environment.client.restoreBackgroundTasks()
+        let context = environment.container.mainContext
+        let recordRequest = recordHasNewerTask ? newer : older
+        let record = makeRecord(id: recordRequest.id, request: recordRequest)
+        context.insert(record)
+        try context.save()
+        var records = [record]
+
+        _ = DownloadRecordSynchronizer.syncEngineTasks(
+            downloadClient: environment.client,
+            modelContext: context,
+            records: &records
+        )
+
+        #expect(records.count == 1)
+        #expect(record.id == newer.id)
+        #expect(environment.client.persistedTask(id: newer.id) != nil)
+        #expect(environment.client.persistedTask(id: older.id) == nil)
+        #expect(try store.task(id: older.id) == nil)
+    }
+
+    private func request(id: String, videoCode: String? = nil) -> DownloadRequest {
         DownloadRequest(
             id: id,
-            videoCode: "video-\(id)",
+            videoCode: videoCode ?? "video-\(id)",
             title: "Title \(id)",
             coverURLString: nil,
             quality: "720P",

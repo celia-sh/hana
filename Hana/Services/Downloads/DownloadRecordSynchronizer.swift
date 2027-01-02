@@ -93,8 +93,34 @@ enum DownloadRecordSynchronizer {
         }
     }
 
+    /// Adds a download from the detail page, replacing the records for the same video
+    /// and quality. Their tasks go with them, so none is left to attach itself to the
+    /// new record later; a task with the new record's ID (same address) carries over.
+    static func replaceRecords(
+        with record: DownloadQueueRecord,
+        downloadClient: DownloadClient,
+        modelContext: ModelContext
+    ) {
+        let videoCode = record.videoCode
+        let quality = record.quality
+        let sameVideoAndQuality = #Predicate<DownloadQueueRecord> { item in
+            item.videoCode == videoCode && item.quality == quality
+        }
+        let replaced = (try? modelContext.fetch(FetchDescriptor(predicate: sameVideoAndQuality))) ?? []
+        for old in replaced where old.id != record.id {
+            try? downloadClient.remove(id: old.id)
+        }
+        try? modelContext.delete(model: DownloadQueueRecord.self, where: sameVideoAndQuality)
+        modelContext.insert(record)
+        try? modelContext.save()
+    }
+
     /// Gives every engine task a record (matching by ID, then by video and quality) and
     /// writes finished ones into it. The transfer state itself stays in the engine.
+    ///
+    /// Two unfinished tasks for one video and quality mean one was left by a record that
+    /// was replaced (builds before `replaceRecords` kept them); the newer one stays with
+    /// the record and the other is removed, instead of the leftover taking the record over.
     static func syncEngineTasks(
         downloadClient: DownloadClient,
         modelContext: ModelContext,
@@ -103,11 +129,26 @@ enum DownloadRecordSynchronizer {
     ) -> (changed: Bool, completedTaskIDs: [String]) {
         var changed = false
         var completedTaskIDs: [String] = []
+        var supersededTaskIDs = Set<String>()
         for task in downloadClient.persistedTasks() where !completedOnly || task.status == .completed {
+            guard !supersededTaskIDs.contains(task.id) else { continue }
             let request = task.request
+            let idMatch = records.first { $0.id == task.id }
+            let keyMatch = idMatch == nil
+                ? records.first { downloadRecordKey(videoCode: $0.videoCode, quality: $0.quality) == downloadRecordKey(videoCode: request.videoCode, quality: request.quality) }
+                : nil
+            if let keyMatch,
+               task.status != .completed,
+               let ownTask = downloadClient.persistedTask(id: keyMatch.id),
+               !supersededTaskIDs.contains(ownTask.id) {
+                if ownTask.createdAt >= task.createdAt {
+                    supersededTaskIDs.insert(task.id)
+                    continue
+                }
+                supersededTaskIDs.insert(ownTask.id)
+            }
             let record: DownloadQueueRecord
-            if let existing = records.first(where: { $0.id == task.id })
-                ?? records.first(where: { downloadRecordKey(videoCode: $0.videoCode, quality: $0.quality) == downloadRecordKey(videoCode: request.videoCode, quality: request.quality) }) {
+            if let existing = idMatch ?? keyMatch {
                 record = existing
                 changed = update(&existing.id, to: task.id) || changed
                 changed = update(&existing.title, to: request.title) || changed
@@ -139,7 +180,10 @@ enum DownloadRecordSynchronizer {
             completedTaskIDs.append(task.id)
             changed = true
         }
-        return (changed, completedTaskIDs)
+        for id in supersededTaskIDs {
+            try? downloadClient.remove(id: id)
+        }
+        return (changed || !supersededTaskIDs.isEmpty, completedTaskIDs)
     }
 
     private static func update<Value: Equatable>(_ value: inout Value, to newValue: Value) -> Bool {

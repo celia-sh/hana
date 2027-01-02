@@ -417,16 +417,11 @@ struct VideoDetailScreen: View {
             quality: link.quality,
             mediaURLString: link.url.absoluteString
         )
-        let videoCode = video.videoCode
-        let quality = link.quality
-        try? modelContext.delete(
-            model: DownloadQueueRecord.self,
-            where: #Predicate<DownloadQueueRecord> { item in
-                item.videoCode == videoCode && item.quality == quality
-            }
+        DownloadRecordSynchronizer.replaceRecords(
+            with: record,
+            downloadClient: services.downloadClient,
+            modelContext: modelContext
         )
-        modelContext.insert(record)
-        try? modelContext.save()
 
         guard startDownloadsImmediately else { return }
         startAutomaticDownload(record)
