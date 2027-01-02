@@ -110,7 +110,8 @@ struct AccountVideoListScreen: View {
                         } label: {
                             Label("选择", systemImage: "checklist")
                         }
-                        .disabled(services.siteSession.userID == nil)
+                        // Same as Subscriptions: nothing to select until the list has loaded.
+                        .disabled(loadedVideosAreEmpty)
                     }
 
                 }
@@ -255,6 +256,11 @@ struct AccountVideoListScreen: View {
 
     private var isEditing: Bool {
         isSelectionModeActive
+    }
+
+    private var loadedVideosAreEmpty: Bool {
+        guard case .loaded(let page) = state else { return true }
+        return page.videos.isEmpty
     }
 
     private var currentVisibleVideos: [VideoItem] {
