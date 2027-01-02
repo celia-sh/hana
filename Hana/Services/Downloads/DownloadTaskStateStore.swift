@@ -105,7 +105,7 @@ nonisolated struct DownloadTaskStateStore {
         task.status = .running
         task.downloadedByteCount = downloadedByteCount ?? task.downloadedByteCount
         task.expectedByteCount = expectedByteCount ?? task.expectedByteCount
-        task.progress = progress(downloaded: task.downloadedByteCount, expected: task.expectedByteCount) ?? task.progress
+        task.progress = Self.progress(downloaded: task.downloadedByteCount, expected: task.expectedByteCount) ?? task.progress
         task.localFileURLString = nil
         task.resumeData = nil
         task.failureKind = nil
@@ -129,15 +129,52 @@ nonisolated struct DownloadTaskStateStore {
         guard var task = tasks.first(where: { $0.id == requestID }) else {
             return nil
         }
+        Self.applyProgress(
+            to: &task,
+            taskIdentifier: taskIdentifier,
+            downloadedByteCount: downloadedByteCount,
+            expectedByteCount: expectedByteCount
+        )
+        replace(task, in: &tasks)
+        try writeTasks(tasks)
+        return task
+    }
+
+    /// What a progress callback changes. The engine applies it in memory and
+    /// saves the result with `saveProgress(of:)` at most about once a second.
+    static func applyProgress(
+        to task: inout PersistedDownloadTask,
+        taskIdentifier: Int,
+        downloadedByteCount: Int64,
+        expectedByteCount: Int64
+    ) {
         task.taskIdentifier = taskIdentifier
         task.status = .running
         task.downloadedByteCount = downloadedByteCount
         task.expectedByteCount = expectedByteCount > 0 ? expectedByteCount : nil
         task.progress = progress(downloaded: downloadedByteCount, expected: task.expectedByteCount) ?? task.progress
         task.updatedAt = .now
-        replace(task, in: &tasks)
-        try writeTasks(tasks)
-        return task
+    }
+
+    /// Writes the progress fields of tasks already in the file in one write.
+    /// Tasks no longer in the file (removed meanwhile) are skipped.
+    func saveProgress(of updatedTasks: [PersistedDownloadTask]) throws {
+        var tasks = try readTasks()
+        var didChange = false
+        for updated in updatedTasks {
+            guard var task = tasks.first(where: { $0.id == updated.id }) else { continue }
+            task.taskIdentifier = updated.taskIdentifier
+            task.status = updated.status
+            task.downloadedByteCount = updated.downloadedByteCount
+            task.expectedByteCount = updated.expectedByteCount
+            task.progress = updated.progress
+            task.updatedAt = updated.updatedAt
+            replace(task, in: &tasks)
+            didChange = true
+        }
+        if didChange {
+            try writeTasks(tasks)
+        }
     }
 
     @discardableResult
@@ -156,7 +193,7 @@ nonisolated struct DownloadTaskStateStore {
         task.status = .running
         task.downloadedByteCount = fileOffset
         task.expectedByteCount = expectedByteCount > 0 ? expectedByteCount : nil
-        task.progress = progress(downloaded: fileOffset, expected: task.expectedByteCount) ?? task.progress
+        task.progress = Self.progress(downloaded: fileOffset, expected: task.expectedByteCount) ?? task.progress
         task.errorDescription = fileOffset == 0 && previousDownloadedByteCount > 0
             ? String(localized: "服务器不支持继续旧进度，已从头开始下载。")
             : nil
@@ -337,7 +374,7 @@ nonisolated struct DownloadTaskStateStore {
         task.expectedByteCount = nil
     }
 
-    private func progress(downloaded: Int64?, expected: Int64?) -> Double? {
+    private static func progress(downloaded: Int64?, expected: Int64?) -> Double? {
         guard let downloaded,
               let expected,
               expected > 0 else {

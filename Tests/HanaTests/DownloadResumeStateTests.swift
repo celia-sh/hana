@@ -538,6 +538,47 @@ struct DownloadResumeStateTests {
         #expect(environment.client.activeDownloadCount == 0)
     }
 
+    @Test("progress reaches the file within a second, or before any other write")
+    func throttledProgressSave() async throws {
+        ControlledDownloadURLProtocol.reset()
+        let environment = makeClientEnvironment(concurrency: 1)
+        defer { environment.cleanup() }
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let first = request(id: "progress-first")
+        let firstTask = Task { try? await environment.client.download(first) }
+        defer { firstTask.cancel() }
+
+        #expect(await waitUntil {
+            environment.client.persistedTask(id: first.id)?.downloadedByteCount == 1
+        })
+        #expect(try store.task(id: first.id)?.downloadedByteCount == nil)
+
+        let second = request(id: "progress-second")
+        let secondTask = Task { try? await environment.client.download(second) }
+        defer { secondTask.cancel() }
+        #expect(await waitUntil { (try? store.task(id: second.id)) != nil })
+        #expect(try store.task(id: first.id)?.downloadedByteCount == 1)
+        #expect(try store.task(id: first.id)?.expectedByteCount == 1024)
+    }
+
+    @Test("progress is saved on its own after about a second")
+    func delayedProgressSave() async throws {
+        ControlledDownloadURLProtocol.reset()
+        let environment = makeClientEnvironment(concurrency: 1)
+        defer { environment.cleanup() }
+        let store = DownloadTaskStateStore(stateDirectoryURL: environment.rootURL)
+        let request = request(id: "progress-delayed")
+        let task = Task { try? await environment.client.download(request) }
+        defer { task.cancel() }
+
+        #expect(await waitUntil {
+            environment.client.persistedTask(id: request.id)?.downloadedByteCount == 1
+        })
+        #expect(await waitUntil(timeout: .seconds(3)) {
+            (try? store.task(id: request.id))??.downloadedByteCount == 1
+        })
+    }
+
     @Test("restore starts queued tasks but leaves paused tasks stopped")
     func restoreQueuedAndPausedTasks() async throws {
         ControlledDownloadURLProtocol.reset()
