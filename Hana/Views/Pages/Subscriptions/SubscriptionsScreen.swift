@@ -111,7 +111,7 @@ struct SubscriptionsScreen: View {
                                             .buttonStyle(.plain)
                                             .disabled(isUnsubscribing)
                                         } else {
-                                            NavigationLink(value: Route.lockedSearch(.artist(name: artist.name, genre: nil))) {
+                                            RouteLink(.lockedSearch(.artist(name: artist.name, genre: nil))) {
                                                 SubscriptionArtistPill(
                                                     artist: artist,
                                                     isSelected: false,

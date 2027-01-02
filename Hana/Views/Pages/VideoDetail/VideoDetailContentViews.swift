@@ -107,7 +107,7 @@ struct VideoArtistSection: View {
             if let artist = currentArtist {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 12) {
-                        NavigationLink(value: Route.lockedSearch(.artist(
+                        RouteLink(.lockedSearch(.artist(
                             name: artist.name,
                             genre: SearchOptionCatalog.genreSearchKey(matching: artist.genre)
                         ))) {

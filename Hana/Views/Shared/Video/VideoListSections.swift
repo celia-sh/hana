@@ -191,14 +191,14 @@ struct VideoSections<Header: View>: View {
             .accessibilityLabel(video.title)
             .accessibilityValue(isSelected ? "已选择" : "未选择")
         } else if isCard {
-            NavigationLink(value: Route.video(video.videoCode)) {
+            RouteLink(.video(video.videoCode)) {
                 label(nil)
             }
             .buttonStyle(.plain)
             // Inside a List every link gets its own chevron otherwise.
             .navigationLinkIndicatorVisibility(.hidden)
         } else {
-            NavigationLink(value: Route.video(video.videoCode)) {
+            RouteLink(.video(video.videoCode)) {
                 label(nil)
             }
         }

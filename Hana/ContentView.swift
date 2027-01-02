@@ -26,7 +26,7 @@ struct ContentView: View {
     @Query(sort: \DownloadQueueRecord.createdAt, order: .reverse) private var downloadQueue: [DownloadQueueRecord]
     @State private var selectedTab: AppTab = .discover
 #if os(macOS)
-    @State private var macOSNavigationPaths: [AppTab: [Route]] = [:]
+    @State private var macOSNavigationPaths: [AppTab: [RouteEntry]] = [:]
 #endif
 
 #if !os(macOS)
@@ -141,28 +141,28 @@ struct ContentView: View {
             Tab("发现", systemImage: "sparkles", value: AppTab.discover) {
                 NavigationStack {
                     HomeScreen()
-                        .navigationDestination(for: Route.self, destination: destination)
+                        .navigationDestination(for: RouteEntry.self) { destination($0.route) }
                 }
             }
 
             Tab("订阅", systemImage: "play.rectangle.on.rectangle", value: AppTab.subscriptions) {
                 NavigationStack {
                     SubscriptionsScreen()
-                        .navigationDestination(for: Route.self, destination: destination)
+                        .navigationDestination(for: RouteEntry.self) { destination($0.route) }
                 }
             }
 
             Tab("收藏", systemImage: "heart", value: AppTab.favorites) {
                 NavigationStack {
                     FavoritesScreen()
-                        .navigationDestination(for: Route.self, destination: destination)
+                        .navigationDestination(for: RouteEntry.self) { destination($0.route) }
                 }
             }
 
             Tab(value: AppTab.profile) {
                 NavigationStack {
                     ProfileScreen()
-                        .navigationDestination(for: Route.self, destination: destination)
+                        .navigationDestination(for: RouteEntry.self) { destination($0.route) }
                 }
             } label: {
                 ProfileTabLabel()
@@ -171,7 +171,7 @@ struct ContentView: View {
             Tab("搜索", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 NavigationStack {
                     SearchScreen()
-                        .navigationDestination(for: Route.self, destination: destination)
+                        .navigationDestination(for: RouteEntry.self) { destination($0.route) }
                 }
             }
         }
@@ -183,13 +183,13 @@ struct ContentView: View {
     private func macOSTabStack(_ tab: AppTab) -> some View {
         NavigationStack(path: macOSNavigationPath(for: tab)) {
             tabContent(for: tab)
-                .navigationDestination(for: Route.self) { route in
-                    routeView(route, in: tab)
+                .navigationDestination(for: RouteEntry.self) { entry in
+                    routeView(entry.route, in: tab)
                 }
         }
     }
 
-    private func macOSNavigationPath(for tab: AppTab) -> Binding<[Route]> {
+    private func macOSNavigationPath(for tab: AppTab) -> Binding<[RouteEntry]> {
         Binding {
             macOSNavigationPaths[tab] ?? []
         } set: { path in
@@ -225,7 +225,7 @@ struct ContentView: View {
 #if os(macOS)
             VideoDetailScreen(
                 videoCode: code,
-                isNavigationTop: tab == selectedTab && macOSNavigationPaths[selectedTab]?.last == .video(code)
+                isNavigationTop: tab == selectedTab && macOSNavigationPaths[selectedTab]?.last?.route == .video(code)
             )
 #else
             VideoDetailScreen(videoCode: code)

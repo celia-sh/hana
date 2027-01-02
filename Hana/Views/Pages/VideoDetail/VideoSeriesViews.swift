@@ -25,10 +25,17 @@ struct VideoSeriesSection: View {
         EdgeFadingScrollView(margin: horizontalScrollOverflow + 1) {
           LazyHStack(alignment: .top, spacing: 12) {
             ForEach(series.videos) { video in
-              NavigationLink(value: Route.video(video.videoCode)) {
-                VideoSeriesCard(video: video)
+              Group {
+                // The page already shows it; a link would push it again.
+                if video.isCurrent {
+                  VideoSeriesCard(video: video)
+                } else {
+                  RouteLink(.video(video.videoCode)) {
+                    VideoSeriesCard(video: video)
+                  }
+                  .buttonStyle(.plain)
+                }
               }
-              .buttonStyle(.plain)
               .id(video.videoCode)
             }
           }

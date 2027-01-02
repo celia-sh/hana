@@ -236,7 +236,7 @@ struct PlaylistsScreen: View {
 
     @ViewBuilder
     private func playlistRow(_ playlist: PlaylistSummary) -> some View {
-        NavigationLink(value: Route.remotePlaylist(playlist)) {
+        RouteLink(.remotePlaylist(playlist)) {
             RemotePlaylistRow(playlist: playlist)
         }
     }
@@ -562,7 +562,7 @@ struct PlaylistDetailScreen: View {
                 ContentUnavailableView("清单暂无视频", systemImage: "list.bullet.rectangle")
             } else {
                 ForEach(items) { item in
-                    NavigationLink(value: Route.video(item.videoCode)) {
+                    RouteLink(.video(item.videoCode)) {
                         SavedVideoRow(
                             title: item.title,
                             videoCode: item.videoCode,

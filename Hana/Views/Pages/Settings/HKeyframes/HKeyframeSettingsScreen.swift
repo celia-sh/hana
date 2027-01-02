@@ -114,7 +114,7 @@ private struct SharedHKeyframeLibraryScreen: View {
                     ForEach(groups) { group in
                         Section {
                             ForEach(group.records) { record in
-                                NavigationLink(value: Route.video(record.videoCode)) {
+                                RouteLink(.video(record.videoCode)) {
                                     SharedHKeyframeRecordRow(record: record)
                                 }
                             }

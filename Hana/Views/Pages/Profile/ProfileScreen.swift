@@ -34,28 +34,28 @@ struct ProfileScreen: View {
             }
 
             Section {
-                NavigationLink(value: Route.watchHistory) {
+                RouteLink(.watchHistory) {
                     ProfileNavigationRow(
                         title: String(localized: "观看记录"),
                         systemImage: "clock.arrow.circlepath"
                     )
                 }
 
-                NavigationLink(value: Route.watchLater) {
+                RouteLink(.watchLater) {
                     ProfileNavigationRow(
                         title: String(localized: "稍后观看"),
                         systemImage: "text.badge.plus"
                     )
                 }
 
-                NavigationLink(value: Route.playlists) {
+                RouteLink(.playlists) {
                     ProfileNavigationRow(
                         title: String(localized: "播放清单"),
                         systemImage: "list.bullet.rectangle"
                     )
                 }
 
-                NavigationLink(value: Route.downloads) {
+                RouteLink(.downloads) {
                     ProfileNavigationRow(
                         title: String(localized: "已下载的视频"),
                         systemImage: "arrow.down.circle"
@@ -64,7 +64,7 @@ struct ProfileScreen: View {
             }
 
             Section {
-                NavigationLink(value: Route.settings) {
+                RouteLink(.settings) {
                     Label("设置", systemImage: "gearshape")
                 }
             }
@@ -181,7 +181,7 @@ private struct MacOSProfileNavigationLink: View {
     let systemImage: String
 
     var body: some View {
-        NavigationLink(value: route) {
+        RouteLink(route) {
             Label(title, systemImage: systemImage)
         }
     }
